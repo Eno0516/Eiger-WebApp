@@ -87,8 +87,9 @@ func RequireCircleAdmin(repo domainrepo.CircleMemberRepository) func(http.Handle
 	}
 }
 
-// RequireSystemAdminOrCircleAdmin は system_admin、または指定サークルの circle_admin のみ通すミドルウェア。
-func RequireSystemAdminOrCircleAdmin(repo domainrepo.CircleMemberRepository) func(http.Handler) http.Handler {
+// RequireSystemAdminOrCircleAdminByParam は system_admin、または
+// URLパラメータ paramName から取得した circleID に対する circle_admin のみ通すミドルウェア。
+func RequireSystemAdminOrCircleAdminByParam(repo domainrepo.CircleMemberRepository, paramName string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			claims, ok := ClaimsFromContext(r.Context())
@@ -100,8 +101,46 @@ func RequireSystemAdminOrCircleAdmin(repo domainrepo.CircleMemberRepository) fun
 				next.ServeHTTP(w, r)
 				return
 			}
-			circleID := chi.URLParam(r, "id")
+			circleID := chi.URLParam(r, paramName)
 			member, err := repo.FindByCircleAndUser(r.Context(), circleID, claims.UserID)
+			if err != nil || member.Role != entity.CircleRoleAdmin {
+				writeForbidden(w)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+// RequireSystemAdminOrCircleAdmin は system_admin、または指定サークル
+// （URLパラメータ "id"）の circle_admin のみ通すミドルウェア。
+func RequireSystemAdminOrCircleAdmin(repo domainrepo.CircleMemberRepository) func(http.Handler) http.Handler {
+	return RequireSystemAdminOrCircleAdminByParam(repo, "id")
+}
+
+// RequireSystemAdminOrCircleAdminForEvent は system_admin、または
+// URLパラメータ "id"（イベントID）を eventRepo.FindByID で解決した CircleID に対する
+// circle_admin のみ通すミドルウェア。イベントが存在しない場合は他ルートと同様に
+// 403 を返す（存在有無を一般ユーザーに開示しない）。
+func RequireSystemAdminOrCircleAdminForEvent(eventRepo domainrepo.EventRepository, circleMemberRepo domainrepo.CircleMemberRepository) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			claims, ok := ClaimsFromContext(r.Context())
+			if !ok {
+				writeUnauthorized(w)
+				return
+			}
+			if claims.IsSystemAdmin {
+				next.ServeHTTP(w, r)
+				return
+			}
+			eventID := chi.URLParam(r, "id")
+			ev, err := eventRepo.FindByID(r.Context(), eventID)
+			if err != nil {
+				writeForbidden(w)
+				return
+			}
+			member, err := circleMemberRepo.FindByCircleAndUser(r.Context(), ev.CircleID, claims.UserID)
 			if err != nil || member.Role != entity.CircleRoleAdmin {
 				writeForbidden(w)
 				return
