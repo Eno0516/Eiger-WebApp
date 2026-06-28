@@ -4,5 +4,9 @@ properties:
     type: string
     description: JWT アクセストークン
     example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+  is_new_user:
+    type: boolean
+    description: 初期登録未完了の新規ユーザーかどうか
 required:
   - token
+  - is_new_user

@@ -1,0 +1,65 @@
+patch:
+  summary: サークルメンバーのロール変更
+  operationId: updateCircleMemberRole
+  tags:
+    - circles
+  security:
+    - BearerAuth: []
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: サークルID
+    - name: userId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: 対象のユーザーID
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          required: [role]
+          properties:
+            role:
+              type: string
+              enum: [admin, member, visitor]
+              example: "member"
+  responses:
+    "200":
+      description: 更新成功
+      content:
+        application/json:
+          schema:
+            $ref: "../../../../../components/schemas/MessageResponse.yaml"
+    "400":
+      description: バリデーションエラー
+      content:
+        application/json:
+          schema:
+            $ref: "../../../../../components/schemas/Error.yaml"
+    "401":
+      description: 認証エラー
+      content:
+        application/json:
+          schema:
+            $ref: "../../../../../components/schemas/Error.yaml"
+    "403":
+      description: 権限エラー（circle_admin のみ）
+      content:
+        application/json:
+          schema:
+            $ref: "../../../../../components/schemas/Error.yaml"
+    "404":
+      description: メンバーが存在しない
+      content:
+        application/json:
+          schema:
+            $ref: "../../../../../components/schemas/Error.yaml"

@@ -1,6 +1,6 @@
 post:
-  summary: ログイン
-  operationId: login
+  summary: LINEログイン認証
+  operationId: lineAuth
   tags:
     - auth
   requestBody:
@@ -9,17 +9,15 @@ post:
       application/json:
         schema:
           type: object
-          required: [email, password]
+          required: [id_token]
           properties:
-            email:
+            id_token:
               type: string
-              format: email
-              example: "yamada@example.com"
-            password:
-              type: string
+              description: LINE LIFF から取得した ID Token
+              example: "eyJhbGciOiJSUzI1NiIsImtpZCI6Ij..."
   responses:
     "200":
-      description: ログイン成功
+      description: 認証成功
       content:
         application/json:
           schema:
@@ -31,7 +29,7 @@ post:
           schema:
             $ref: "../../components/schemas/Error.yaml"
     "401":
-      description: 認証失敗（メールアドレスまたはパスワードが不正）
+      description: ID Token が無効
       content:
         application/json:
           schema:

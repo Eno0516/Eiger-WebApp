@@ -1,0 +1,8 @@
+type: object
+properties:
+  display_name:
+    type: string
+    description: 登録された表示名（ニックネーム）
+    example: "山田太郎"
+required:
+  - display_name

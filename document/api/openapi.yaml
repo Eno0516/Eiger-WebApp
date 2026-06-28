@@ -9,16 +9,18 @@ servers:
     description: ローカル開発環境
 
 paths:
-  /auth/register:
-    $ref: "./paths/auth/register.yaml"
-  /auth/login:
-    $ref: "./paths/auth/login.yaml"
+  /auth/line:
+    $ref: "./paths/auth/line.yaml"
+  /auth/logout:
+    $ref: "./paths/auth/logout.yaml"
+  /auth/signup:
+    $ref: "./paths/auth/signup.yaml"
   /users:
     $ref: "./paths/users/index.yaml"
   /users/{id}:
     $ref: "./paths/users/{id}.yaml"
-  /admin/users/{id}/role:
-    $ref: "./paths/admin/users/{id}/role.yaml"
+  /users/{id}/display-name:
+    $ref: "./paths/users/{id}/display-name.yaml"
   /circles:
     $ref: "./paths/circles/index.yaml"
   /circles/{id}:
@@ -29,6 +31,8 @@ paths:
     $ref: "./paths/circles/{id}/members/index.yaml"
   /circles/{id}/members/{userId}/approve:
     $ref: "./paths/circles/{id}/members/{userId}/approve.yaml"
+  /circles/{id}/members/{userId}/role:
+    $ref: "./paths/circles/{id}/members/{userId}/role.yaml"
   /circles/{circleId}/events:
     $ref: "./paths/circles/{circleId}/events/index.yaml"
   /events/{id}/apply:
@@ -39,6 +43,10 @@ paths:
     $ref: "./paths/events/{id}/participants/index.yaml"
   /events/{id}/participants/{userId}:
     $ref: "./paths/events/{id}/participants/{userId}.yaml"
+  /events/{id}/my-status:
+    $ref: "./paths/events/{id}/my-status.yaml"
+  /events/{id}/confirmed-members:
+    $ref: "./paths/events/{id}/confirmed-members.yaml"
 
 components:
   securitySchemes:
@@ -53,6 +61,8 @@ components:
       $ref: "./components/schemas/Error.yaml"
     LoginResponse:
       $ref: "./components/schemas/LoginResponse.yaml"
+    RegisterResponse:
+      $ref: "./components/schemas/RegisterResponse.yaml"
     MessageResponse:
       $ref: "./components/schemas/MessageResponse.yaml"
     Circle:
@@ -63,3 +73,7 @@ components:
       $ref: "./components/schemas/Event.yaml"
     EventParticipant:
       $ref: "./components/schemas/EventParticipant.yaml"
+    MyEventParticipation:
+      $ref: "./components/schemas/MyEventParticipation.yaml"
+    ConfirmedMember:
+      $ref: "./components/schemas/ConfirmedMember.yaml"

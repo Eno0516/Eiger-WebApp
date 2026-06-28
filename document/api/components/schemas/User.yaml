@@ -4,13 +4,16 @@ properties:
     type: string
     format: uuid
     example: "01234567-89ab-cdef-0123-456789abcdef"
-  name:
+  display_name:
     type: string
+    description: 表示名（ニックネーム）。初期登録未完了の場合は空文字。
     example: "山田太郎"
-  email:
-    type: string
-    format: email
-    example: "yamada@example.com"
+  is_registered:
+    type: boolean
+    description: 初期登録（LIFFフォーム）完了フラグ
+  is_system_admin:
+    type: boolean
+    description: サークル作成権限を持つスーパー管理者フラグ
   created_at:
     type: string
     format: date-time
@@ -19,7 +22,8 @@ properties:
     format: date-time
 required:
   - id
-  - name
-  - email
+  - display_name
+  - is_registered
+  - is_system_admin
   - created_at
   - updated_at

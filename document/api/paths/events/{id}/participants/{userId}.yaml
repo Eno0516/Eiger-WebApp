@@ -47,6 +47,12 @@ patch:
         application/json:
           schema:
             $ref: "../../../../components/schemas/Error.yaml"
+    "403":
+      description: 権限エラー（circle_admin のみ）
+      content:
+        application/json:
+          schema:
+            $ref: "../../../../components/schemas/Error.yaml"
     "404":
       description: 参加者が存在しない
       content:

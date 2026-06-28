@@ -1,0 +1,8 @@
+type: object
+properties:
+  status:
+    type: string
+    enum: [none, applied, confirmed, rejected]
+    example: "applied"
+required:
+  - status

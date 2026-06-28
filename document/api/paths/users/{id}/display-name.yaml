@@ -1,8 +1,8 @@
 patch:
-  summary: ユーザーロール更新（管理者専用）
-  operationId: updateUserRole
+  summary: 表示名（ニックネーム）の更新
+  operationId: updateDisplayName
   tags:
-    - admin
+    - users
   security:
     - BearerAuth: []
   parameters:
@@ -12,47 +12,46 @@ patch:
       schema:
         type: string
         format: uuid
-      description: 対象ユーザーID
+      description: ユーザーID
   requestBody:
     required: true
     content:
       application/json:
         schema:
           type: object
-          required: [role]
+          required: [display_name]
           properties:
-            role:
+            display_name:
               type: string
-              enum: [pending, member, admin]
-              example: "member"
+              example: "たろう"
   responses:
     "200":
       description: 更新成功
       content:
         application/json:
           schema:
-            $ref: "../../../../components/schemas/MessageResponse.yaml"
+            $ref: "../../../components/schemas/User.yaml"
     "400":
       description: バリデーションエラー
       content:
         application/json:
           schema:
-            $ref: "../../../../components/schemas/Error.yaml"
+            $ref: "../../../components/schemas/Error.yaml"
     "401":
       description: 認証エラー
       content:
         application/json:
           schema:
-            $ref: "../../../../components/schemas/Error.yaml"
+            $ref: "../../../components/schemas/Error.yaml"
     "403":
-      description: 権限不足（admin ロール必須）
+      description: 権限エラー（本人のみ更新可能）
       content:
         application/json:
           schema:
-            $ref: "../../../../components/schemas/Error.yaml"
+            $ref: "../../../components/schemas/Error.yaml"
     "404":
       description: ユーザーが存在しない
       content:
         application/json:
           schema:
-            $ref: "../../../../components/schemas/Error.yaml"
+            $ref: "../../../components/schemas/Error.yaml"
