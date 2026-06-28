@@ -12,6 +12,7 @@
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0"
   },
   "dependencies": {
+    "@eiger/gen": "*",
     "@eiger/shared": "*",
     "@emotion/react": "^11.13.0",
     "@emotion/styled": "^11.13.0",

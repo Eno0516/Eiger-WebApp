@@ -18,9 +18,12 @@
     "noFallthroughCasesInSwitch": true,
     "baseUrl": "src",
     "paths": {
-      "@app/*":      ["app/*"],
-      "@features/*": ["features/*"],
-      "@pages/*":    ["pages/*"]
+      "@app/*":           ["app/*"],
+      "@features/*":      ["features/*"],
+      "@pages/*":         ["pages/*"],
+      "@eiger/shared/*":  ["../../../packages/shared/src/*"],
+      "@eiger/gen":       ["../../../gen/src/index.ts"],
+      "@eiger/gen/*":     ["../../../gen/src/*"]
     }
   },
   "include": ["src"]

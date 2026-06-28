@@ -3,15 +3,20 @@
   "private": true,
   "workspaces": [
     "apps/*",
-    "packages/*"
+    "packages/*",
+    "gen"
   ],
   "scripts": {
-    "dev:user":   "npm run dev  --workspace=apps/user",
-    "dev:admin":  "npm run dev  --workspace=apps/admin",
+    "dev:user": "npm run dev  --workspace=apps/user",
+    "dev:admin": "npm run dev  --workspace=apps/admin",
     "build:user": "npm run build --workspace=apps/user",
-    "build:admin":"npm run build --workspace=apps/admin",
-    "build":      "npm run build --workspaces --if-present",
-    "test":       "npm run test --workspaces --if-present",
-    "lint":       "npm run lint --workspaces --if-present"
+    "build:admin": "npm run build --workspace=apps/admin",
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "generate": "orval --config orval.config.ts"
+  },
+  "devDependencies": {
+    "orval": "^7.13.2"
   }
 }
