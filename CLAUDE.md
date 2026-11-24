@@ -16,7 +16,7 @@
 
 - **目的**: サークル向けミニアプリ群を束ねる AI プラットフォーム（`platform`）と、その配下のミニアプリ（第1弾: 車の予約）
 - **構成**: モノレポ（`backend/` Go、`frontend/` React・npm workspaces）
-- **ミニアプリ方式**: 同一フロントアプリ内のモジュール（iframe は使わない）
+- **ミニアプリ方式**: `miniapps/<name>/` に backend / frontend を独立して置き、本体から登録する（iframe は使わない）
 - **UI**: MUI のみ（nucleus-ui は使わない）
 
 ---
@@ -62,6 +62,24 @@ frontend/
 - features の中身は **index.ts 経由でのみ** import する（相対パス・エイリアス `@features/*/*` の深い import は禁止）
   - index.ts は page が必要とするもの（hooks・表示専用コンポーネント・型）だけを公開する
   - feature 同士の依存も index.ts 経由に限る
+
+---
+
+## ミニアプリ（`miniapps/`）
+
+```
+miniapps/<name>/
+├── backend/     # 独立した Go モジュール（go.work でつなぐ）。migrations/ もここに置く
+└── frontend/    # 独立した npm パッケージ
+```
+
+- ミニアプリは **本体の内部に触れない**。本体からは次の入口だけを使う
+  - backend: `Register(router, deps)` のみ公開。認証・メンバー判定はミニアプリ側が interface を定義し、本体が実装して渡す（本体の `internal` は import しない）
+  - frontend: `manifest` とエントリ `Panel` のみ公開し、本体の registry に1か所だけ登録する
+- デプロイは1つのバイナリのまま（サービスは分けない）
+- マイグレーションはミニアプリごとに分け、テーブルには接頭辞（例: `car_`）を付け、版管理の表も本体と分ける
+- ミニアプリ内の層の規約・フロントの規約（pages/index・hooks の呼び出し位置）は、本体と同じものを適用する
+- サークルごとの違いは、コードの分岐ではなく **設定** で吸収する
 
 ---
 
