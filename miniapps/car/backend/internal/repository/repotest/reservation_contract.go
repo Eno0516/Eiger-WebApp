@@ -5,6 +5,8 @@ package repotest
 import (
 	"context"
 	"errors"
+	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -59,8 +61,9 @@ func equal(a, b []string) bool {
 	return true
 }
 
-// RunReservationRepositoryContract は ReservationRepository の契約テスト。newRepo は毎回、空の repository を返すこと。
-func RunReservationRepositoryContract(t *testing.T, newRepo func() repository.ReservationRepository) {
+// RunReservationRepositoryContract は ReservationRepository の契約テスト。
+// newRepo は、呼ばれるたびに、空の repository を返すこと。
+func RunReservationRepositoryContract(t *testing.T, newRepo func(t *testing.T) repository.ReservationRepository) {
 	ctx := context.Background()
 	save := func(t *testing.T, repo repository.ReservationRepository, s spec) error {
 		t.Helper()
@@ -74,7 +77,7 @@ func RunReservationRepositoryContract(t *testing.T, newRepo func() repository.Re
 	}
 
 	t.Run("保存した予約を ID で取得できる", func(t *testing.T) {
-		repo := newRepo()
+		repo := newRepo(t)
 		mustSave(t, repo, spec{"r1", "car-1", "circle-1", "m1", 10, 12, entity.StatusReserved})
 		got, err := repo.FindByID(ctx, "r1")
 		if err != nil {
@@ -86,13 +89,13 @@ func RunReservationRepositoryContract(t *testing.T, newRepo func() repository.Re
 	})
 
 	t.Run("存在しない ID は ErrNotFound になる", func(t *testing.T) {
-		if _, err := newRepo().FindByID(ctx, "none"); !errors.Is(err, domain.ErrNotFound) {
+		if _, err := newRepo(t).FindByID(ctx, "none"); !errors.Is(err, domain.ErrNotFound) {
 			t.Errorf("ErrNotFound を期待: %v", err)
 		}
 	})
 
 	t.Run("同じ車の予約中の時間帯と重なる予約は保存できない", func(t *testing.T) {
-		repo := newRepo()
+		repo := newRepo(t)
 		mustSave(t, repo, spec{"r1", "car-1", "circle-1", "m1", 10, 12, entity.StatusReserved})
 		err := save(t, repo, spec{"r2", "car-1", "circle-1", "m2", 11, 13, entity.StatusReserved})
 		if !errors.Is(err, domain.ErrReservationConflict) {
@@ -104,7 +107,7 @@ func RunReservationRepositoryContract(t *testing.T, newRepo func() repository.Re
 	})
 
 	t.Run("キャンセル済みの予約と重なっていても保存できる", func(t *testing.T) {
-		repo := newRepo()
+		repo := newRepo(t)
 		mustSave(t, repo, spec{"r1", "car-1", "circle-1", "m1", 10, 12, entity.StatusCancelled})
 		if err := save(t, repo, spec{"r2", "car-1", "circle-1", "m2", 11, 13, entity.StatusReserved}); err != nil {
 			t.Errorf("保存できるはず: %v", err)
@@ -112,7 +115,7 @@ func RunReservationRepositoryContract(t *testing.T, newRepo func() repository.Re
 	})
 
 	t.Run("別の車なら、時間帯が重なっていても保存できる", func(t *testing.T) {
-		repo := newRepo()
+		repo := newRepo(t)
 		mustSave(t, repo, spec{"r1", "car-1", "circle-1", "m1", 10, 12, entity.StatusReserved})
 		if err := save(t, repo, spec{"r2", "car-2", "circle-1", "m2", 11, 13, entity.StatusReserved}); err != nil {
 			t.Errorf("保存できるはず: %v", err)
@@ -120,7 +123,7 @@ func RunReservationRepositoryContract(t *testing.T, newRepo func() repository.Re
 	})
 
 	t.Run("同じ予約を更新して保存しても、自分自身とは衝突しない", func(t *testing.T) {
-		repo := newRepo()
+		repo := newRepo(t)
 		mustSave(t, repo, spec{"r1", "car-1", "circle-1", "m1", 10, 12, entity.StatusReserved})
 		if err := save(t, repo, spec{"r1", "car-1", "circle-1", "m1", 10, 12, entity.StatusInUse}); err != nil {
 			t.Fatalf("更新できるはず: %v", err)
@@ -132,7 +135,7 @@ func RunReservationRepositoryContract(t *testing.T, newRepo func() repository.Re
 	})
 
 	t.Run("車の予約を、期間と重なるものだけで取得できる(接しているだけは含まない)", func(t *testing.T) {
-		repo := newRepo()
+		repo := newRepo(t)
 		mustSave(t, repo, spec{"in", "car-1", "circle-1", "m1", 10, 12, entity.StatusReserved})
 		mustSave(t, repo, spec{"touch", "car-1", "circle-1", "m1", 12, 14, entity.StatusReserved})
 		mustSave(t, repo, spec{"other-car", "car-2", "circle-1", "m1", 10, 12, entity.StatusReserved})
@@ -146,7 +149,7 @@ func RunReservationRepositoryContract(t *testing.T, newRepo func() repository.Re
 	})
 
 	t.Run("サークルの予約を、期間で絞り、開始の早い順に取得できる", func(t *testing.T) {
-		repo := newRepo()
+		repo := newRepo(t)
 		mustSave(t, repo, spec{"late", "car-1", "circle-1", "m1", 14, 16, entity.StatusReserved})
 		mustSave(t, repo, spec{"early", "car-2", "circle-1", "m1", 9, 11, entity.StatusReserved})
 		mustSave(t, repo, spec{"outside", "car-1", "circle-1", "m1", 20, 22, entity.StatusReserved})
@@ -160,8 +163,38 @@ func RunReservationRepositoryContract(t *testing.T, newRepo func() repository.Re
 		}
 	})
 
+	t.Run("同じ車の重なる時間帯を同時に保存しようとしても、1 件だけ保存される", func(t *testing.T) {
+		repo := newRepo(t)
+		const n = 8
+		errs := make(chan error, n)
+		var wg sync.WaitGroup
+		for i := 0; i < n; i++ {
+			wg.Add(1)
+			go func(i int) {
+				defer wg.Done()
+				errs <- repo.Save(ctx, mk(t, spec{fmt.Sprintf("r%d", i), "car-1", "circle-1", "m1", 10, 12, entity.StatusReserved}))
+			}(i)
+		}
+		wg.Wait()
+		close(errs)
+		saved, conflicts := 0, 0
+		for err := range errs {
+			switch {
+			case err == nil:
+				saved++
+			case errors.Is(err, domain.ErrReservationConflict):
+				conflicts++
+			default:
+				t.Errorf("想定外のエラー: %v", err)
+			}
+		}
+		if saved != 1 || conflicts != n-1 {
+			t.Errorf("1 件だけ保存され、残りは ErrReservationConflict のはず: 保存=%d 競合=%d", saved, conflicts)
+		}
+	})
+
 	t.Run("メンバーの予約だけを、開始の早い順に取得できる", func(t *testing.T) {
-		repo := newRepo()
+		repo := newRepo(t)
 		mustSave(t, repo, spec{"b", "car-1", "circle-1", "m1", 14, 16, entity.StatusReserved})
 		mustSave(t, repo, spec{"a", "car-2", "circle-1", "m1", 9, 11, entity.StatusReturned})
 		mustSave(t, repo, spec{"others", "car-1", "circle-1", "m2", 20, 22, entity.StatusReserved})
