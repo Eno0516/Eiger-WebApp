@@ -23,7 +23,7 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.23'
+          go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
 
       - name: Download modules
@@ -32,8 +32,18 @@ jobs:
       - name: Vet
         run: go vet ./...
 
+      # build tag 付きのテストもコンパイルが通るかを確認する（integration は実 DB が要るため実行はしない）
+      - name: Vet (api / integration tests)
+        run: |
+          go vet -tags=api ./tests/api/...
+          go vet -tags=integration ./tests/integration/...
+
       - name: Test
         run: go test -race -coverprofile=coverage.out ./...
+
+      # API テスト: repository/memory を DI して HTTP のインターフェースを検証する（DB 不要）
+      - name: Test (api)
+        run: go test -race -tags=api ./tests/api/...
 
       - name: Upload coverage
         uses: actions/upload-artifact@v4
@@ -54,7 +64,7 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.23'
+          go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
 
       - name: Build binary
