@@ -84,6 +84,28 @@ describe('useEventParticipants', () => {
   })
 
   describe('正常系', () => {
+    it('イベント ID を渡して参加者一覧を取得する', () => {
+      // Arrange
+      const queryClient = new QueryClient()
+
+      // Act
+      renderHook(() => useEventParticipants('circle-1', 'event-1'), { wrapper: createWrapper(queryClient) })
+
+      // Assert
+      expect(mockUseListEventParticipants).toHaveBeenCalledWith('event-1')
+    })
+
+    it('サークル ID を渡してイベント一覧を取得する', () => {
+      // Arrange
+      const queryClient = new QueryClient()
+
+      // Act
+      renderHook(() => useEventParticipants('circle-1', 'event-1'), { wrapper: createWrapper(queryClient) })
+
+      // Assert
+      expect(mockUseListEvents).toHaveBeenCalledWith('circle-1')
+    })
+
     it('API の参加者を EventParticipant[] に変換して返す', () => {
       // Arrange
       const queryClient = new QueryClient()

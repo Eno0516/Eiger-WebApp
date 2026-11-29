@@ -97,6 +97,39 @@ describe('useEventPageData', () => {
   })
 
   describe('正常系', () => {
+    it('サークル ID を渡してイベント一覧を取得する', () => {
+      // Arrange
+      const queryClient = new QueryClient()
+
+      // Act
+      renderHook(() => useEventPageData('circle-1', 'event-1'), { wrapper: createWrapper(queryClient) })
+
+      // Assert
+      expect(mockUseListEvents).toHaveBeenCalledWith('circle-1')
+    })
+
+    it('イベント ID を渡して自分の参加状況を取得する', () => {
+      // Arrange
+      const queryClient = new QueryClient()
+
+      // Act
+      renderHook(() => useEventPageData('circle-1', 'event-1'), { wrapper: createWrapper(queryClient) })
+
+      // Assert
+      expect(mockUseGetMyEventParticipation).toHaveBeenCalledWith('event-1')
+    })
+
+    it('イベント ID を渡して確定メンバーを取得する', () => {
+      // Arrange
+      const queryClient = new QueryClient()
+
+      // Act
+      renderHook(() => useEventPageData('circle-1', 'event-1'), { wrapper: createWrapper(queryClient) })
+
+      // Assert
+      expect(mockUseListConfirmedMembers).toHaveBeenCalledWith('event-1')
+    })
+
     it('API のイベントを EventDetail（date は YYYY-MM-DD）に変換して返す', () => {
       // Arrange
       const queryClient = new QueryClient()
