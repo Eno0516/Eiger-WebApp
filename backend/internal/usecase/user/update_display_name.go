@@ -3,6 +3,7 @@ package user
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/rs/zerolog"
 
@@ -33,6 +34,10 @@ func NewUpdateDisplayNameUseCase(userRepo domainrepo.UserRepository, log zerolog
 
 // Execute は display_name を更新して更新後のユーザー情報を返す。
 func (uc *UpdateDisplayNameUseCase) Execute(ctx context.Context, input UpdateDisplayNameInput) (*UpdateDisplayNameOutput, error) {
+	if strings.TrimSpace(input.DisplayName) == "" {
+		return nil, apperrors.NewBadRequest("validation failed", nil)
+	}
+
 	u, err := uc.userRepo.FindByID(ctx, input.UserID)
 	if err != nil {
 		return nil, err

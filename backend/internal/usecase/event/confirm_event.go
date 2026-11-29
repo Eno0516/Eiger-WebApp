@@ -41,6 +41,7 @@ func (uc *ConfirmEventUseCase) Execute(ctx context.Context, input ConfirmEventIn
 	// confirmed_at を記録
 	now := time.Now()
 	ev.ConfirmedAt = &now
+	ev.UpdatedAt = now
 	if err := uc.eventRepo.Update(ctx, ev); err != nil {
 		return fmt.Errorf("update event: %w", err)
 	}

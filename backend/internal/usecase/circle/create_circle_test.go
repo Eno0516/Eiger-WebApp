@@ -36,29 +36,33 @@ func (m *mockCircleRepo) Update(_ context.Context, _ *entity.Circle) error { ret
 func (m *mockCircleRepo) Delete(_ context.Context, _ string) error         { return m.deleteErr }
 
 func TestCreateCircleUseCase_Execute(t *testing.T) {
-	t.Run("success - サークルが作成される", func(t *testing.T) {
-		// Arrange
-		repo := &mockCircleRepo{createErr: nil}
-		uc := NewCreateCircleUseCase(repo)
+	t.Run("正常系", func(t *testing.T) {
+		t.Run("サークルが作成される", func(t *testing.T) {
+			// Arrange
+			repo := &mockCircleRepo{createErr: nil}
+			uc := NewCreateCircleUseCase(repo)
 
-		// Act
-		result, err := uc.Execute(context.Background(), CreateCircleInput{Name: "テストサークル"})
+			// Act
+			result, err := uc.Execute(context.Background(), CreateCircleInput{Name: "テストサークル"})
 
-		// Assert
-		require.NoError(t, err)
-		assert.Equal(t, "テストサークル", result.Name)
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, "テストサークル", result.Name)
+		})
 	})
 
-	t.Run("empty name - ErrBadRequest が返る", func(t *testing.T) {
-		// Arrange
-		repo := &mockCircleRepo{}
-		uc := NewCreateCircleUseCase(repo)
+	t.Run("異常系", func(t *testing.T) {
+		t.Run("名前が空の場合 ErrBadRequest が返る", func(t *testing.T) {
+			// Arrange
+			repo := &mockCircleRepo{}
+			uc := NewCreateCircleUseCase(repo)
 
-		// Act
-		_, err := uc.Execute(context.Background(), CreateCircleInput{Name: ""})
+			// Act
+			_, err := uc.Execute(context.Background(), CreateCircleInput{Name: ""})
 
-		// Assert
-		require.Error(t, err)
-		assert.Equal(t, 400, apperrors.HTTPStatusCode(err))
+			// Assert
+			require.Error(t, err)
+			assert.Equal(t, 400, apperrors.HTTPStatusCode(err))
+		})
 	})
 }

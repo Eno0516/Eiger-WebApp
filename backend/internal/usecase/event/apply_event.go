@@ -17,15 +17,23 @@ type ApplyEventInput struct {
 // ApplyEventUseCase はフォーム回答後にユーザーが参加申請する（applied レコード作成）。
 // フォーム送信とは別に呼び出す（案B: 2回叩く方式）。
 type ApplyEventUseCase struct {
+	eventRepo       domainrepo.EventRepository
 	participantRepo domainrepo.EventParticipantRepository
 }
 
-func NewApplyEventUseCase(repo domainrepo.EventParticipantRepository) *ApplyEventUseCase {
-	return &ApplyEventUseCase{participantRepo: repo}
+func NewApplyEventUseCase(eventRepo domainrepo.EventRepository, participantRepo domainrepo.EventParticipantRepository) *ApplyEventUseCase {
+	return &ApplyEventUseCase{eventRepo: eventRepo, participantRepo: participantRepo}
 }
 
-// Execute は参加申請レコードを作成する。既に申請済みの場合は 409 を返す。
+// Execute は参加申請レコードを作成する。イベントが存在しない場合は 404、
+// 既に申請済みの場合は 409 を返す。
 func (uc *ApplyEventUseCase) Execute(ctx context.Context, input ApplyEventInput) error {
+	if _, err := uc.eventRepo.FindByID(ctx, input.EventID); err != nil {
+		if isNotFound(err) {
+			return apperrors.NewNotFound("event not found", err)
+		}
+		return err
+	}
 	existing, err := uc.participantRepo.FindByEventAndUser(ctx, input.EventID, input.UserID)
 	if err != nil && !isNotFound(err) {
 		return err

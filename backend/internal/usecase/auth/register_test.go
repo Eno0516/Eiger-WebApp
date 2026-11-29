@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
+	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/rs/zerolog"
 
 	"github.com/enoro/eiger-webapp/backend/internal/domain/entity"
 	domainrepo "github.com/enoro/eiger-webapp/backend/internal/domain/repository"
@@ -63,102 +63,106 @@ func seedUser(t *testing.T, repo domainrepo.UserRepository, u *entity.User) *ent
 // --- テストケース ---
 
 func TestRegisterUseCase_Execute(t *testing.T) {
-	t.Run("success - UserProfile が作成され is_registered が true になる", func(t *testing.T) {
-		// Arrange
-		userRepo := memory.NewUserRepository()
-		u := seedUser(t, userRepo, &entity.User{LineUserID: "line-user-1"})
-		uc := newTestRegisterUseCase(userRepo, &mockUserProfileRepo{})
+	t.Run("正常系", func(t *testing.T) {
+		t.Run("UserProfile が作成され is_registered が true になる", func(t *testing.T) {
+			// Arrange
+			userRepo := memory.NewUserRepository()
+			u := seedUser(t, userRepo, &entity.User{LineUserID: "line-user-1"})
+			uc := newTestRegisterUseCase(userRepo, &mockUserProfileRepo{})
 
-		input := RegisterInput{
-			UserID:      u.ID,
-			DisplayName: "テスト太郎",
-			University:  "○○大学",
-			Faculty:     "工学部",
-			Grade:       2,
-		}
+			input := RegisterInput{
+				UserID:      u.ID,
+				DisplayName: "テスト太郎",
+				University:  "○○大学",
+				Faculty:     "工学部",
+				Grade:       2,
+			}
 
-		// Act
-		out, err := uc.Execute(context.Background(), input)
+			// Act
+			out, err := uc.Execute(context.Background(), input)
 
-		// Assert
-		require.NoError(t, err)
-		assert.Equal(t, "テスト太郎", out.Profile.DisplayName)
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, "テスト太郎", out.Profile.DisplayName)
 
-		updated, err := userRepo.FindByID(context.Background(), u.ID)
-		require.NoError(t, err)
-		assert.True(t, updated.IsRegistered)
+			updated, err := userRepo.FindByID(context.Background(), u.ID)
+			require.NoError(t, err)
+			assert.True(t, updated.IsRegistered)
+		})
 	})
 
-	t.Run("already registered - ErrConflict が返る", func(t *testing.T) {
-		// Arrange
-		userRepo := memory.NewUserRepository()
-		u := seedUser(t, userRepo, &entity.User{LineUserID: "line-user-2"})
-		u.IsRegistered = true
-		_, err := userRepo.Update(context.Background(), u)
-		require.NoError(t, err)
+	t.Run("異常系", func(t *testing.T) {
+		t.Run("登録済みの場合 ErrConflict が返る", func(t *testing.T) {
+			// Arrange
+			userRepo := memory.NewUserRepository()
+			u := seedUser(t, userRepo, &entity.User{LineUserID: "line-user-2"})
+			u.IsRegistered = true
+			_, err := userRepo.Update(context.Background(), u)
+			require.NoError(t, err)
 
-		uc := newTestRegisterUseCase(userRepo, &mockUserProfileRepo{})
-		input := RegisterInput{
-			UserID: u.ID, DisplayName: "テスト花子", University: "○○大学", Faculty: "文学部", Grade: 1,
-		}
+			uc := newTestRegisterUseCase(userRepo, &mockUserProfileRepo{})
+			input := RegisterInput{
+				UserID: u.ID, DisplayName: "テスト花子", University: "○○大学", Faculty: "文学部", Grade: 1,
+			}
 
-		// Act
-		_, err = uc.Execute(context.Background(), input)
+			// Act
+			_, err = uc.Execute(context.Background(), input)
 
-		// Assert
-		require.Error(t, err)
-		assert.Equal(t, 409, apperrors.HTTPStatusCode(err))
-	})
+			// Assert
+			require.Error(t, err)
+			assert.Equal(t, 409, apperrors.HTTPStatusCode(err))
+		})
 
-	t.Run("user not found - ErrNotFound が返る", func(t *testing.T) {
-		// Arrange
-		userRepo := memory.NewUserRepository()
-		uc := newTestRegisterUseCase(userRepo, &mockUserProfileRepo{})
-		input := RegisterInput{
-			UserID: "non-existent-id", DisplayName: "テスト", University: "○○大学", Faculty: "理学部", Grade: 3,
-		}
+		t.Run("ユーザーが存在しない場合 ErrNotFound が返る", func(t *testing.T) {
+			// Arrange
+			userRepo := memory.NewUserRepository()
+			uc := newTestRegisterUseCase(userRepo, &mockUserProfileRepo{})
+			input := RegisterInput{
+				UserID: "non-existent-id", DisplayName: "テスト", University: "○○大学", Faculty: "理学部", Grade: 3,
+			}
 
-		// Act
-		_, err := uc.Execute(context.Background(), input)
+			// Act
+			_, err := uc.Execute(context.Background(), input)
 
-		// Assert
-		require.Error(t, err)
-		assert.ErrorIs(t, err, apperrors.ErrNotFound)
-	})
+			// Assert
+			require.Error(t, err)
+			assert.ErrorIs(t, err, apperrors.ErrNotFound)
+		})
 
-	t.Run("validation error - DisplayName が空のとき ErrBadRequest が返る", func(t *testing.T) {
-		// Arrange
-		userRepo := memory.NewUserRepository()
-		u := seedUser(t, userRepo, &entity.User{LineUserID: "line-user-3"})
-		uc := newTestRegisterUseCase(userRepo, &mockUserProfileRepo{})
-		input := RegisterInput{
-			UserID: u.ID, DisplayName: "", University: "○○大学", Faculty: "法学部", Grade: 2,
-		}
+		t.Run("DisplayName が空の場合 ErrBadRequest が返る", func(t *testing.T) {
+			// Arrange
+			userRepo := memory.NewUserRepository()
+			u := seedUser(t, userRepo, &entity.User{LineUserID: "line-user-3"})
+			uc := newTestRegisterUseCase(userRepo, &mockUserProfileRepo{})
+			input := RegisterInput{
+				UserID: u.ID, DisplayName: "", University: "○○大学", Faculty: "法学部", Grade: 2,
+			}
 
-		// Act
-		_, err := uc.Execute(context.Background(), input)
+			// Act
+			_, err := uc.Execute(context.Background(), input)
 
-		// Assert
-		require.Error(t, err)
-		assert.Equal(t, 400, apperrors.HTTPStatusCode(err))
-	})
+			// Assert
+			require.Error(t, err)
+			assert.Equal(t, 400, apperrors.HTTPStatusCode(err))
+		})
 
-	t.Run("profile create error - ErrInternal が返る", func(t *testing.T) {
-		// Arrange
-		userRepo := memory.NewUserRepository()
-		u := seedUser(t, userRepo, &entity.User{LineUserID: "line-user-4"})
-		profileRepo := &mockUserProfileRepo{createErr: apperrors.NewInternal("db error", nil)}
-		uc := newTestRegisterUseCase(userRepo, profileRepo)
-		input := RegisterInput{
-			UserID: u.ID, DisplayName: "テスト次郎", University: "○○大学", Faculty: "経済学部", Grade: 4,
-		}
+		t.Run("プロフィール作成に失敗した場合 ErrInternal が返る", func(t *testing.T) {
+			// Arrange
+			userRepo := memory.NewUserRepository()
+			u := seedUser(t, userRepo, &entity.User{LineUserID: "line-user-4"})
+			profileRepo := &mockUserProfileRepo{createErr: apperrors.NewInternal("db error", nil)}
+			uc := newTestRegisterUseCase(userRepo, profileRepo)
+			input := RegisterInput{
+				UserID: u.ID, DisplayName: "テスト次郎", University: "○○大学", Faculty: "経済学部", Grade: 4,
+			}
 
-		// Act
-		_, err := uc.Execute(context.Background(), input)
+			// Act
+			_, err := uc.Execute(context.Background(), input)
 
-		// Assert
-		require.Error(t, err)
-		assert.Equal(t, 500, apperrors.HTTPStatusCode(err))
+			// Assert
+			require.Error(t, err)
+			assert.Equal(t, 500, apperrors.HTTPStatusCode(err))
+		})
 	})
 }
 

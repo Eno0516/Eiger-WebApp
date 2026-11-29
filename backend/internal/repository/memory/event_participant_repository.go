@@ -26,9 +26,11 @@ func epKey(eventID, userID string) string { return eventID + ":" + userID }
 func (r *EventParticipantRepository) Upsert(ctx context.Context, p *entity.EventParticipant) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	now := time.Now()
 	if p.CreatedAt.IsZero() {
-		p.CreatedAt = time.Now()
+		p.CreatedAt = now
 	}
+	p.UpdatedAt = now
 	r.store[epKey(p.EventID, p.UserID)] = p
 	return nil
 }
@@ -41,6 +43,7 @@ func (r *EventParticipantRepository) BulkUpsert(ctx context.Context, participant
 		if p.CreatedAt.IsZero() {
 			p.CreatedAt = now
 		}
+		p.UpdatedAt = now
 		r.store[epKey(p.EventID, p.UserID)] = p
 	}
 	return nil

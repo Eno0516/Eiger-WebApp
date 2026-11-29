@@ -14,71 +14,96 @@ import (
 )
 
 // mockEventParticipantRepo は EventParticipantRepository の最小モック実装。
-type mockEventParticipantRepo struct{}
+type mockEventParticipantRepo struct {
+	upsertFn             func(ctx context.Context, p *entity.EventParticipant) error
+	bulkUpsertFn         func(ctx context.Context, participants []*entity.EventParticipant) error
+	findByEventFn        func(ctx context.Context, eventID string) ([]*entity.EventParticipant, error)
+	findByEventAndUserFn func(ctx context.Context, eventID, userID string) (*entity.EventParticipant, error)
+	findConfirmedFn      func(ctx context.Context, eventID string) ([]*entity.EventParticipant, error)
+}
 
-func (m *mockEventParticipantRepo) Upsert(_ context.Context, _ *entity.EventParticipant) error {
+func (m *mockEventParticipantRepo) Upsert(ctx context.Context, p *entity.EventParticipant) error {
+	if m.upsertFn != nil {
+		return m.upsertFn(ctx, p)
+	}
 	return nil
 }
-func (m *mockEventParticipantRepo) BulkUpsert(_ context.Context, _ []*entity.EventParticipant) error {
+func (m *mockEventParticipantRepo) BulkUpsert(ctx context.Context, participants []*entity.EventParticipant) error {
+	if m.bulkUpsertFn != nil {
+		return m.bulkUpsertFn(ctx, participants)
+	}
 	return nil
 }
-func (m *mockEventParticipantRepo) FindByEvent(_ context.Context, _ string) ([]*entity.EventParticipant, error) {
+func (m *mockEventParticipantRepo) FindByEvent(ctx context.Context, eventID string) ([]*entity.EventParticipant, error) {
+	if m.findByEventFn != nil {
+		return m.findByEventFn(ctx, eventID)
+	}
 	return nil, nil
 }
-func (m *mockEventParticipantRepo) FindByEventAndUser(_ context.Context, _, _ string) (*entity.EventParticipant, error) {
+func (m *mockEventParticipantRepo) FindByEventAndUser(ctx context.Context, eventID, userID string) (*entity.EventParticipant, error) {
+	if m.findByEventAndUserFn != nil {
+		return m.findByEventAndUserFn(ctx, eventID, userID)
+	}
 	return nil, apperrors.ErrNotFound
 }
-func (m *mockEventParticipantRepo) FindConfirmedByEvent(_ context.Context, _ string) ([]*entity.EventParticipant, error) {
+func (m *mockEventParticipantRepo) FindConfirmedByEvent(ctx context.Context, eventID string) ([]*entity.EventParticipant, error) {
+	if m.findConfirmedFn != nil {
+		return m.findConfirmedFn(ctx, eventID)
+	}
 	return nil, nil
 }
 
 func TestConfirmEventUseCase_Execute(t *testing.T) {
-	t.Run("success - イベントが確定される", func(t *testing.T) {
-		// Arrange
-		eventDate := time.Now().Add(24 * time.Hour)
-		eventRepo := &mockEventRepo{
-			findByIDFn: func(_ context.Context, id string) (*entity.Event, error) {
-				return &entity.Event{
-					ID:       id,
-					CircleID: "circle-1",
-					Title:    "テストイベント",
-					Date:     eventDate,
-				}, nil
-			},
-		}
-		participantRepo := &mockEventParticipantRepo{}
-		uc := NewConfirmEventUseCase(eventRepo, participantRepo)
+	t.Run("正常系", func(t *testing.T) {
+		t.Run("イベントが確定される", func(t *testing.T) {
+			// Arrange
+			eventDate := time.Now().Add(24 * time.Hour)
+			eventRepo := &mockEventRepo{
+				findByIDFn: func(_ context.Context, id string) (*entity.Event, error) {
+					return &entity.Event{
+						ID:       id,
+						CircleID: "circle-1",
+						Title:    "テストイベント",
+						Date:     eventDate,
+					}, nil
+				},
+			}
+			participantRepo := &mockEventParticipantRepo{}
+			uc := NewConfirmEventUseCase(eventRepo, participantRepo)
 
-		// Act
-		err := uc.Execute(context.Background(), ConfirmEventInput{EventID: "event-1"})
+			// Act
+			err := uc.Execute(context.Background(), ConfirmEventInput{EventID: "event-1"})
 
-		// Assert
-		require.NoError(t, err)
+			// Assert
+			require.NoError(t, err)
+		})
 	})
 
-	t.Run("already confirmed - ErrConflict が返る", func(t *testing.T) {
-		// Arrange
-		confirmedAt := time.Now()
-		eventDate := time.Now().Add(24 * time.Hour)
-		eventRepo := &mockEventRepo{
-			findByIDFn: func(_ context.Context, id string) (*entity.Event, error) {
-				return &entity.Event{
-					ID:          id,
-					CircleID:    "circle-1",
-					Title:       "テストイベント",
-					Date:        eventDate,
-					ConfirmedAt: &confirmedAt,
-				}, nil
-			},
-		}
-		participantRepo := &mockEventParticipantRepo{}
-		uc := NewConfirmEventUseCase(eventRepo, participantRepo)
+	t.Run("異常系", func(t *testing.T) {
+		t.Run("確定済みの場合 ErrConflict が返る", func(t *testing.T) {
+			// Arrange
+			confirmedAt := time.Now()
+			eventDate := time.Now().Add(24 * time.Hour)
+			eventRepo := &mockEventRepo{
+				findByIDFn: func(_ context.Context, id string) (*entity.Event, error) {
+					return &entity.Event{
+						ID:          id,
+						CircleID:    "circle-1",
+						Title:       "テストイベント",
+						Date:        eventDate,
+						ConfirmedAt: &confirmedAt,
+					}, nil
+				},
+			}
+			participantRepo := &mockEventParticipantRepo{}
+			uc := NewConfirmEventUseCase(eventRepo, participantRepo)
 
-		// Act
-		err := uc.Execute(context.Background(), ConfirmEventInput{EventID: "event-1"})
+			// Act
+			err := uc.Execute(context.Background(), ConfirmEventInput{EventID: "event-1"})
 
-		// Assert
-		require.Error(t, err)
-		assert.Equal(t, 409, apperrors.HTTPStatusCode(err))
+			// Assert
+			require.Error(t, err)
+			assert.Equal(t, 409, apperrors.HTTPStatusCode(err))
+		})
 	})
 }

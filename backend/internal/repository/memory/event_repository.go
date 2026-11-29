@@ -29,7 +29,9 @@ func (r *EventRepository) Create(ctx context.Context, ev *entity.Event) error {
 	if ev.ID == "" {
 		ev.ID = uuid.NewString()
 	}
-	ev.CreatedAt = time.Now()
+	now := time.Now()
+	ev.CreatedAt = now
+	ev.UpdatedAt = now
 	r.store[ev.ID] = ev
 	return nil
 }

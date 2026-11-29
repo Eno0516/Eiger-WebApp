@@ -34,55 +34,59 @@ func (m *mockEventRepo) Update(_ context.Context, _ *entity.Event) error { retur
 func (m *mockEventRepo) Delete(_ context.Context, _ string) error        { return nil }
 
 func TestCreateEventUseCase_Execute(t *testing.T) {
-	t.Run("success - イベントが作成される", func(t *testing.T) {
-		// Arrange
-		repo := &mockEventRepo{createErr: nil}
-		uc := NewCreateEventUseCase(repo)
+	t.Run("正常系", func(t *testing.T) {
+		t.Run("イベントが作成される", func(t *testing.T) {
+			// Arrange
+			repo := &mockEventRepo{createErr: nil}
+			uc := NewCreateEventUseCase(repo)
 
-		// Act
-		result, err := uc.Execute(context.Background(), CreateEventInput{
-			CircleID: "circle-1",
-			Title:    "テストイベント",
-			Date:     time.Now().Add(24 * time.Hour),
+			// Act
+			result, err := uc.Execute(context.Background(), CreateEventInput{
+				CircleID: "circle-1",
+				Title:    "テストイベント",
+				Date:     time.Now().Add(24 * time.Hour),
+			})
+
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, "テストイベント", result.Title)
+			assert.Equal(t, "circle-1", result.CircleID)
 		})
-
-		// Assert
-		require.NoError(t, err)
-		assert.Equal(t, "テストイベント", result.Title)
-		assert.Equal(t, "circle-1", result.CircleID)
 	})
 
-	t.Run("empty title - ErrBadRequest が返る", func(t *testing.T) {
-		// Arrange
-		repo := &mockEventRepo{}
-		uc := NewCreateEventUseCase(repo)
+	t.Run("異常系", func(t *testing.T) {
+		t.Run("タイトルが空の場合 ErrBadRequest が返る", func(t *testing.T) {
+			// Arrange
+			repo := &mockEventRepo{}
+			uc := NewCreateEventUseCase(repo)
 
-		// Act
-		_, err := uc.Execute(context.Background(), CreateEventInput{
-			CircleID: "circle-1",
-			Title:    "",
-			Date:     time.Now().Add(24 * time.Hour),
+			// Act
+			_, err := uc.Execute(context.Background(), CreateEventInput{
+				CircleID: "circle-1",
+				Title:    "",
+				Date:     time.Now().Add(24 * time.Hour),
+			})
+
+			// Assert
+			require.Error(t, err)
+			assert.Equal(t, 400, apperrors.HTTPStatusCode(err))
 		})
 
-		// Assert
-		require.Error(t, err)
-		assert.Equal(t, 400, apperrors.HTTPStatusCode(err))
-	})
+		t.Run("日付がゼロ値の場合 ErrBadRequest が返る", func(t *testing.T) {
+			// Arrange
+			repo := &mockEventRepo{}
+			uc := NewCreateEventUseCase(repo)
 
-	t.Run("zero date - ErrBadRequest が返る", func(t *testing.T) {
-		// Arrange
-		repo := &mockEventRepo{}
-		uc := NewCreateEventUseCase(repo)
+			// Act
+			_, err := uc.Execute(context.Background(), CreateEventInput{
+				CircleID: "circle-1",
+				Title:    "テストイベント",
+				Date:     time.Time{},
+			})
 
-		// Act
-		_, err := uc.Execute(context.Background(), CreateEventInput{
-			CircleID: "circle-1",
-			Title:    "テストイベント",
-			Date:     time.Time{},
+			// Assert
+			require.Error(t, err)
+			assert.Equal(t, 400, apperrors.HTTPStatusCode(err))
 		})
-
-		// Assert
-		require.Error(t, err)
-		assert.Equal(t, 400, apperrors.HTTPStatusCode(err))
 	})
 }
