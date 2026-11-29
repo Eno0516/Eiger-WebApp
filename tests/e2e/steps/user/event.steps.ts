@@ -9,14 +9,14 @@ Given('まだ参加申請していない', async () => {
 })
 
 Given('参加が確定している', async ({ seed, ctx }) => {
-  // TODO(Copilot): seed.participant に「ログイン中のユーザー」を渡せるようにするか検討する
-  // 注意: 画面は「イベント自体が確定済み（confirmed_at あり）」のときだけ LINE グループのリンクを出す。
-  //   参加者を confirmed にするだけでなく、イベントの確定（POST /events/{id}/confirm）も行うこと
-  await seed.participant(ctx.eventId, 'confirmed')
+  await seed.participant(ctx.eventId, ctx.userId, 'confirmed')
+  // 画面は「イベント自体が確定済み（confirmed_at あり）」のときだけ LINE グループへのリンクを出す
+  await seed.confirmEvent(ctx.eventId)
 })
 
 Given('参加が見送られている', async ({ seed, ctx }) => {
-  await seed.participant(ctx.eventId, 'rejected')
+  await seed.participant(ctx.eventId, ctx.userId, 'rejected')
+  await seed.confirmEvent(ctx.eventId)
 })
 
 // ---- When ----
@@ -31,7 +31,7 @@ When('イベント詳細ページでフォームに回答する', async ({ page,
   const popupPromise = page.waitForEvent('popup')
   await page.getByTestId(TID.eventApplyFormButton).click()
   const popup = await popupPromise
-  // TODO(Copilot): E2E ではフォームの中身は操作せず、タブを閉じるだけにするか決める
+  // E2E ではフォームの中身は操作せず、タブを閉じるだけにする（回答の保存は GAS 側の責務）
   await popup.close()
 })
 

@@ -1,16 +1,17 @@
 import { expect } from '@playwright/test'
-import { Given, When, Then, ADMIN_APP_URL } from '../fixtures'
+import { Given, When, Then, ADMIN_APP_URL, USER_APP_URL } from '../fixtures'
 import { TID } from '../testids'
 
 Given('参加申請中のユーザーがいる', async ({ seed, ctx }) => {
-  // TODO(Copilot): 申請者は registered_user にする（最後の Then でそのユーザーとしてログインし直すため）
-  await seed.participant(ctx.eventId, 'applied')
+  const { userId } = await seed.user('registered_user')
+  await seed.participant(ctx.eventId, userId, 'applied')
+  ctx.applicantUserId = userId
 })
 
 When('参加者管理画面で申請中のユーザーを参加にして確定する', async ({ page, ctx }) => {
   await page.goto(`${ADMIN_APP_URL}/admin/circles/${ctx.circleId}/events/${ctx.eventId}`)
-  // TODO(Copilot): 申請者の行を data-user-id で特定する
-  await page.getByTestId(TID.participantRow).first().getByTestId(TID.participantStatusSelect).selectOption('confirmed')
+  const row = page.locator(`[data-testid="${TID.participantRow}"][data-user-id="${ctx.applicantUserId}"]`)
+  await row.getByTestId(TID.participantStatusSelect).selectOption('confirmed')
   await page.getByTestId(TID.eventConfirmButton).click()
 })
 
@@ -18,10 +19,12 @@ Then('確定ボタンが押せなくなる', async ({ page }) => {
   await expect(page.getByTestId(TID.eventConfirmButton)).toBeDisabled()
 })
 
-Then('そのユーザーのイベント詳細ページに LINE グループへのリンクが表示される', async ({ page, ctx }) => {
-  // TODO(Copilot): 新しいブラウザコンテキストで registered_user としてログインし直してから開く
-  void page
-  void ctx
-  // 中身が空のまま @wip を外しても成功扱いにならないよう、実装するまで失敗させる
-  throw new Error('未実装のステップです')
+Then('そのユーザーのイベント詳細ページに LINE グループへのリンクが表示される', async ({ browser, signInAs, ctx }) => {
+  // 管理者とは別のブラウザ（別の localStorage）で、申請者としてログインし直して開く
+  const context = await browser.newContext()
+  const userPage = await context.newPage()
+  await signInAs(userPage, ctx.applicantUserId)
+  await userPage.goto(`${USER_APP_URL}/circles/${ctx.circleId}/events/${ctx.eventId}`)
+  await expect(userPage.getByTestId(TID.eventLineGroupLink)).toBeVisible()
+  await context.close()
 })

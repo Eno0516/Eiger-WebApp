@@ -14,7 +14,12 @@ Given('登録済みユーザーとしてログインしている', async ({ logi
 })
 
 Given('サークル管理者としてログインしている', async ({ loginAs }) => {
+  // 先に「サークルにイベントがある」でサークルを作っておくこと（そのサークルの管理者になる）
   await loginAs('circle_admin')
+})
+
+Given('システム管理者としてログインしている', async ({ loginAs }) => {
+  await loginAs('system_admin')
 })
 
 // ---- Given: テストデータ ----

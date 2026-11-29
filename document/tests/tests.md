@@ -117,6 +117,7 @@ t.Run("ユーザーが存在する場合ユーザーを返す", func(t *testing.
 
 - 各ブロックは `// Arrange` `// Act` `// Assert` のコメントで明示する
 - Act は原則1行（複数の副作用を一度に検証しない）
+- **1ケース1テスト**：1 つの `it` で確かめる結果は 1 つにする。ケース名に「〜し、〜する」と結果が 2 つ入るなら、`it` を分ける（同じ結果を複数の `expect` で確かめるのはよい。例: 一覧の各行が表示される）
 - Assert は期待値を先に書く（`want`, `got` の順）
 
 ---
@@ -275,7 +276,21 @@ Feature: イベントへの参加申請
 - 1 Scenario = 1 導線。Given は前提の状態、When はユーザーの操作、Then は結果だけを書く
 - シナリオの文は**ユーザーの言葉**で書く（ボタンの色や配置など見た目の詳細は書かない）
 - 要素は `data-testid` で探す。文言・配置を変えてもテストが壊れないようにするため、`data-testid` は消さない・変えない
-- LINE ログインは E2E 環境用の差し替えを使う（実際の LINE は操作しない）
+- LINE ログインは操作しない。E2E 用にトークンを作ってブラウザに入れる（下記「ログインとテストデータ」）
+
+### ログインとテストデータ
+
+| 仕組み | 内容 |
+|--------|------|
+| `loginAs(種類)` | ユーザーを DB に作り、バックエンドと同じ形式の JWT を `E2E_JWT_SECRET_KEY` で署名して `localStorage`（`auth_token`）に入れる。種類は `new_user` / `registered_user` / `circle_admin` / `system_admin` |
+| `seed` | ユーザー・サークル・イベント・参加者を DB に直接作る。シナリオの終わりに、作ったもの（と名前が `E2E ` で始まるサークル）を消す |
+
+| 環境変数 | 既定値 | 内容 |
+|----------|--------|------|
+| `E2E_USER_URL` | `http://localhost:5173` | ユーザー向けアプリ |
+| `E2E_ADMIN_URL` | `http://localhost:5174` | 管理画面 |
+| `E2E_DATABASE_URL` | `postgres://eiger:eiger_pass@localhost:5432/eiger_db` | バックエンドと同じ DB |
+| `E2E_JWT_SECRET_KEY` | `dev_secret_changeme` | バックエンドの `JWT_SECRET_KEY` と同じ値 |
 
 ### 構成（Playwright + playwright-bdd）
 
