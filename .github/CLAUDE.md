@@ -5,8 +5,8 @@
 | ファイル | トリガー | 内容 |
 |----------|----------|------|
 | `backend.yml` | `backend/**` の変更 | Go テスト・ビルド |
-| `frontend.yml` | `frontend/**` の変更 | Lint・テスト・ビルド |
-| `e2e.yml` | `tests/e2e/**` / `backend/**` / `frontend/**` の変更 | E2E テスト |
+| `frontend.yml` | `frontend/**` / `document/api/**` の変更 | gen/ の生成チェック・Lint・テスト・ビルド、PR で hooks 変更の警告 |
+| `e2e.yml`（未作成） | `tests/e2e/**` / `backend/**` / `frontend/**` の変更 | E2E テスト |
 
 ## ルール
 
