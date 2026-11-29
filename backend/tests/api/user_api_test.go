@@ -3,22 +3,25 @@
 package api_test
 
 import (
+	"context"
 	"net/http"
 	"testing"
 
+	"github.com/enoro/eiger-webapp/backend/gen"
 	"github.com/enoro/eiger-webapp/backend/internal/domain/entity"
 	domainrepo "github.com/enoro/eiger-webapp/backend/internal/domain/repository"
-	"github.com/enoro/eiger-webapp/backend/internal/handler/http/dto"
 	"github.com/enoro/eiger-webapp/backend/pkg/apperrors"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"context"
 )
 
-// mockUserGetRepo は FindByID のみ使う UserRepository モック（user endpoint テスト用）。
+// mockUserGetRepo は user endpoint テスト用 UserRepository モック。
 type mockUserGetRepo struct {
 	findByIDUser *entity.User
 	findByIDErr  error
+	findAllUsers []*entity.User
+	findAllErr   error
+	updateErr    error
 }
 
 func (m *mockUserGetRepo) FindByID(_ context.Context, _ string) (*entity.User, error) {
@@ -28,13 +31,16 @@ func (m *mockUserGetRepo) FindByLineUserID(_ context.Context, _ string) (*entity
 	panic("not called in these tests")
 }
 func (m *mockUserGetRepo) FindAll(_ context.Context) ([]*entity.User, error) {
-	panic("not called in these tests")
+	return m.findAllUsers, m.findAllErr
 }
 func (m *mockUserGetRepo) Create(_ context.Context, u *entity.User) (*entity.User, error) {
 	panic("not called in these tests")
 }
 func (m *mockUserGetRepo) Update(_ context.Context, u *entity.User) (*entity.User, error) {
-	panic("not called in these tests")
+	if m.updateErr != nil {
+		return nil, m.updateErr
+	}
+	return u, nil
 }
 func (m *mockUserGetRepo) Delete(_ context.Context, _ string) error {
 	panic("not called in these tests")
@@ -43,107 +49,123 @@ func (m *mockUserGetRepo) Delete(_ context.Context, _ string) error {
 var _ domainrepo.UserRepository = (*mockUserGetRepo)(nil)
 
 // =============================================================================
-// GET /users/me
-// =============================================================================
-
-func TestGetMeAPI(t *testing.T) {
-	t.Run("success - ユーザー情報が返る", func(t *testing.T) {
-		// Arrange
-		user := &entity.User{ID: "user-1", IsRegistered: true, IsSystemAdmin: false}
-		srv := newTestServer(t, apiTestConfig{
-			userRepo: &mockUserGetRepo{findByIDUser: user},
-		})
-		defer srv.Close()
-		token := makeToken(t, "user-1", false)
-
-		// Act
-		resp := doRequest(t, http.MethodGet, srv.URL+"/api/v1/users/me", token, nil)
-
-		// Assert
-		require.Equal(t, http.StatusOK, resp.StatusCode)
-		var body dto.MeResponse
-		decodeJSON(t, resp, &body)
-		assert.Equal(t, "user-1", body.ID)
-		assert.True(t, body.IsRegistered)
-	})
-
-	t.Run("no JWT - 401 が返る", func(t *testing.T) {
-		// Arrange
-		srv := newTestServer(t, apiTestConfig{userRepo: &mockUserGetRepo{}})
-		defer srv.Close()
-
-		// Act
-		resp := doRequest(t, http.MethodGet, srv.URL+"/api/v1/users/me", "", nil)
-
-		// Assert
-		assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
-	})
-
-	t.Run("user not found - 404 が返る", func(t *testing.T) {
-		// Arrange
-		srv := newTestServer(t, apiTestConfig{
-			userRepo: &mockUserGetRepo{findByIDErr: apperrors.ErrNotFound},
-		})
-		defer srv.Close()
-		token := makeToken(t, "ghost-user", false)
-
-		// Act
-		resp := doRequest(t, http.MethodGet, srv.URL+"/api/v1/users/me", token, nil)
-
-		// Assert
-		assert.Equal(t, http.StatusNotFound, resp.StatusCode)
-	})
-}
-
-// =============================================================================
 // GET /users/{id}
 // =============================================================================
 
 func TestGetUserByIDAPI(t *testing.T) {
-	t.Run("success - ユーザー情報が返る", func(t *testing.T) {
-		// Arrange
-		user := &entity.User{ID: "user-1", IsRegistered: true}
-		srv := newTestServer(t, apiTestConfig{
-			userRepo: &mockUserGetRepo{findByIDUser: user},
+	t.Run("正常系", func(t *testing.T) {
+		t.Run("ユーザー情報が返る", func(t *testing.T) {
+			// Arrange
+			const userID = "11111111-1111-1111-1111-111111111111"
+			user := &entity.User{ID: userID, IsRegistered: true}
+			srv := newTestServer(t, apiTestConfig{
+				userRepo: &mockUserGetRepo{findByIDUser: user},
+			})
+			defer srv.Close()
+			token := makeToken(t, userID, false)
+
+			// Act
+			resp := doRequest(t, http.MethodGet, srv.URL+"/api/v1/users/"+userID, token, nil)
+
+			// Assert
+			require.Equal(t, http.StatusOK, resp.StatusCode)
+			var body gen.User
+			decodeJSON(t, resp, &body)
+			assert.Equal(t, userID, body.Id.String())
 		})
-		defer srv.Close()
-		token := makeToken(t, "user-1", false)
-
-		// Act
-		resp := doRequest(t, http.MethodGet, srv.URL+"/api/v1/users/user-1", token, nil)
-
-		// Assert
-		require.Equal(t, http.StatusOK, resp.StatusCode)
-		var body dto.UserResponse
-		decodeJSON(t, resp, &body)
-		assert.Equal(t, "user-1", body.ID)
 	})
 
-	t.Run("no JWT - 401 が返る", func(t *testing.T) {
-		// Arrange
-		srv := newTestServer(t, apiTestConfig{userRepo: &mockUserGetRepo{}})
-		defer srv.Close()
+	t.Run("異常系", func(t *testing.T) {
+		t.Run("JWT がない場合 401 が返る", func(t *testing.T) {
+			// Arrange
+			srv := newTestServer(t, apiTestConfig{userRepo: &mockUserGetRepo{}})
+			defer srv.Close()
 
-		// Act
-		resp := doRequest(t, http.MethodGet, srv.URL+"/api/v1/users/user-1", "", nil)
+			// Act
+			resp := doRequest(t, http.MethodGet, srv.URL+"/api/v1/users/user-1", "", nil)
 
-		// Assert
-		assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+			// Assert
+			assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+		})
+
+		t.Run("ユーザーが存在しない場合 404 が返る", func(t *testing.T) {
+			// Arrange
+			srv := newTestServer(t, apiTestConfig{
+				userRepo: &mockUserGetRepo{findByIDErr: apperrors.ErrNotFound},
+			})
+			defer srv.Close()
+			token := makeToken(t, "caller", false)
+
+			// Act
+			resp := doRequest(t, http.MethodGet, srv.URL+"/api/v1/users/22222222-2222-2222-2222-222222222222", token, nil)
+
+			// Assert
+			assert.Equal(t, http.StatusNotFound, resp.StatusCode)
+		})
+	})
+}
+
+// =============================================================================
+// GET /users
+// =============================================================================
+
+func TestListUsersAPI(t *testing.T) {
+	t.Run("正常系", func(t *testing.T) {
+		t.Run("ユーザー一覧が返る", func(t *testing.T) {
+			// Arrange
+			users := []*entity.User{
+				{ID: "11111111-1111-1111-1111-111111111111", IsRegistered: true},
+				{ID: "22222222-2222-2222-2222-222222222222", IsRegistered: false},
+			}
+			srv := newTestServer(t, apiTestConfig{
+				userRepo: &mockUserGetRepo{findAllUsers: users},
+			})
+			defer srv.Close()
+			token := makeToken(t, "caller", false)
+
+			// Act
+			resp := doRequest(t, http.MethodGet, srv.URL+"/api/v1/users", token, nil)
+
+			// Assert
+			require.Equal(t, http.StatusOK, resp.StatusCode)
+			var body []gen.User
+			decodeJSON(t, resp, &body)
+			require.Len(t, body, 2)
+			assert.Equal(t, "11111111-1111-1111-1111-111111111111", body[0].Id.String())
+			assert.Equal(t, "22222222-2222-2222-2222-222222222222", body[1].Id.String())
+		})
+
+		t.Run("ユーザーがいない場合空のリストが返る", func(t *testing.T) {
+			// Arrange
+			srv := newTestServer(t, apiTestConfig{
+				userRepo: &mockUserGetRepo{findAllUsers: []*entity.User{}},
+			})
+			defer srv.Close()
+			token := makeToken(t, "caller", false)
+
+			// Act
+			resp := doRequest(t, http.MethodGet, srv.URL+"/api/v1/users", token, nil)
+
+			// Assert
+			require.Equal(t, http.StatusOK, resp.StatusCode)
+			var body []gen.User
+			decodeJSON(t, resp, &body)
+			assert.Empty(t, body)
+		})
 	})
 
-	t.Run("not found - 404 が返る", func(t *testing.T) {
-		// Arrange
-		srv := newTestServer(t, apiTestConfig{
-			userRepo: &mockUserGetRepo{findByIDErr: apperrors.ErrNotFound},
+	t.Run("異常系", func(t *testing.T) {
+		t.Run("JWT がない場合 401 が返る", func(t *testing.T) {
+			// Arrange
+			srv := newTestServer(t, apiTestConfig{userRepo: &mockUserGetRepo{}})
+			defer srv.Close()
+
+			// Act
+			resp := doRequest(t, http.MethodGet, srv.URL+"/api/v1/users", "", nil)
+
+			// Assert
+			assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
 		})
-		defer srv.Close()
-		token := makeToken(t, "caller", false)
-
-		// Act
-		resp := doRequest(t, http.MethodGet, srv.URL+"/api/v1/users/ghost-id", token, nil)
-
-		// Assert
-		assert.Equal(t, http.StatusNotFound, resp.StatusCode)
 	})
 }
 
@@ -152,47 +174,90 @@ func TestGetUserByIDAPI(t *testing.T) {
 // =============================================================================
 
 func TestUpdateDisplayNameAPI(t *testing.T) {
-	t.Run("not implemented - 501 が返る", func(t *testing.T) {
-		// Arrange
-		srv := newTestServer(t, apiTestConfig{userRepo: &mockUserGetRepo{}})
-		defer srv.Close()
-		token := makeToken(t, "user-1", false)
+	const userID = "11111111-1111-1111-1111-111111111111"
 
-		// Act
-		resp := doRequest(t, http.MethodPatch, srv.URL+"/api/v1/users/user-1/display-name", token,
-			dto.UpdateDisplayNameRequest{DisplayName: "新しい名前"},
-		)
+	t.Run("正常系", func(t *testing.T) {
+		t.Run("200 + 更新後のユーザーが返る", func(t *testing.T) {
+			// Arrange
+			user := &entity.User{ID: userID, LineUserID: "line-1", DisplayName: "旧名前"}
+			srv := newTestServer(t, apiTestConfig{userRepo: &mockUserGetRepo{findByIDUser: user}})
+			defer srv.Close()
+			token := makeToken(t, userID, false)
 
-		// Assert
-		assert.Equal(t, http.StatusNotImplemented, resp.StatusCode)
+			// Act
+			resp := doRequest(t, http.MethodPatch, srv.URL+"/api/v1/users/"+userID+"/display-name", token,
+				gen.UpdateDisplayNameJSONBody{DisplayName: "新しい名前"},
+			)
+
+			// Assert
+			require.Equal(t, http.StatusOK, resp.StatusCode)
+			var body gen.User
+			decodeJSON(t, resp, &body)
+			assert.Equal(t, "新しい名前", body.DisplayName)
+		})
 	})
 
-	t.Run("no JWT - 401 が返る", func(t *testing.T) {
-		// Arrange
-		srv := newTestServer(t, apiTestConfig{userRepo: &mockUserGetRepo{}})
-		defer srv.Close()
+	t.Run("異常系", func(t *testing.T) {
+		t.Run("JWT がない場合 401 が返る", func(t *testing.T) {
+			// Arrange
+			srv := newTestServer(t, apiTestConfig{userRepo: &mockUserGetRepo{}})
+			defer srv.Close()
 
-		// Act
-		resp := doRequest(t, http.MethodPatch, srv.URL+"/api/v1/users/user-1/display-name", "",
-			dto.UpdateDisplayNameRequest{DisplayName: "新しい名前"},
-		)
+			// Act
+			resp := doRequest(t, http.MethodPatch, srv.URL+"/api/v1/users/"+userID+"/display-name", "",
+				gen.UpdateDisplayNameJSONBody{DisplayName: "新しい名前"},
+			)
 
-		// Assert
-		assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
-	})
+			// Assert
+			assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+		})
 
-	t.Run("forbidden - 他ユーザーの ID を指定すると 403 が返る", func(t *testing.T) {
-		// Arrange
-		srv := newTestServer(t, apiTestConfig{userRepo: &mockUserGetRepo{}})
-		defer srv.Close()
-		token := makeToken(t, "other-user", false)
+		t.Run("他ユーザーの ID を指定した場合 403 が返る", func(t *testing.T) {
+			// Arrange
+			srv := newTestServer(t, apiTestConfig{userRepo: &mockUserGetRepo{}})
+			defer srv.Close()
+			token := makeToken(t, "22222222-2222-2222-2222-222222222222", false)
 
-		// Act
-		resp := doRequest(t, http.MethodPatch, srv.URL+"/api/v1/users/user-1/display-name", token,
-			dto.UpdateDisplayNameRequest{DisplayName: "新しい名前"},
-		)
+			// Act
+			resp := doRequest(t, http.MethodPatch, srv.URL+"/api/v1/users/"+userID+"/display-name", token,
+				gen.UpdateDisplayNameJSONBody{DisplayName: "新しい名前"},
+			)
 
-		// Assert
-		assert.Equal(t, http.StatusForbidden, resp.StatusCode)
+			// Assert
+			assert.Equal(t, http.StatusForbidden, resp.StatusCode)
+		})
+
+		t.Run("ユーザーが存在しない場合 404 が返る", func(t *testing.T) {
+			// Arrange
+			srv := newTestServer(t, apiTestConfig{
+				userRepo: &mockUserGetRepo{findByIDErr: apperrors.ErrNotFound},
+			})
+			defer srv.Close()
+			token := makeToken(t, userID, false)
+
+			// Act
+			resp := doRequest(t, http.MethodPatch, srv.URL+"/api/v1/users/"+userID+"/display-name", token,
+				gen.UpdateDisplayNameJSONBody{DisplayName: "新しい名前"},
+			)
+
+			// Assert
+			assert.Equal(t, http.StatusNotFound, resp.StatusCode)
+		})
+
+		t.Run("バリデーションエラーの場合 400 が返る", func(t *testing.T) {
+			// Arrange
+			user := &entity.User{ID: userID, LineUserID: "", DisplayName: "旧名前"}
+			srv := newTestServer(t, apiTestConfig{userRepo: &mockUserGetRepo{findByIDUser: user}})
+			defer srv.Close()
+			token := makeToken(t, userID, false)
+
+			// Act
+			resp := doRequest(t, http.MethodPatch, srv.URL+"/api/v1/users/"+userID+"/display-name", token,
+				gen.UpdateDisplayNameJSONBody{DisplayName: "新しい名前"},
+			)
+
+			// Assert
+			assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+		})
 	})
 }

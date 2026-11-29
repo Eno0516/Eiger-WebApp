@@ -69,70 +69,82 @@ func newUserRepo() *postgresrepo.UserRepository {
 
 // --- テストケース ---
 
-func TestUserRepository(t *testing.T) {
-	t.Run("create - ユーザーが作成され FindByLineUserID で取得できる", func(t *testing.T) {
-		// Arrange
-		ctx := context.Background()
-		repo := newUserRepo()
-		newUser := &entity.User{
-			LineUserID:    "line-sub-001",
-			IsSystemAdmin: false,
-		}
+func TestUserRepository_Create(t *testing.T) {
+	t.Run("正常系", func(t *testing.T) {
+		t.Run("ユーザーが作成され FindByLineUserID で取得できる", func(t *testing.T) {
+			// Arrange
+			ctx := context.Background()
+			repo := newUserRepo()
+			newUser := &entity.User{
+				LineUserID:    "line-sub-001",
+				IsSystemAdmin: false,
+			}
 
-		// Act
-		created, err := repo.Create(ctx, newUser)
+			// Act
+			created, err := repo.Create(ctx, newUser)
 
-		// Assert
-		require.NoError(t, err)
-		assert.NotEmpty(t, created.ID)
-		assert.Equal(t, "line-sub-001", created.LineUserID)
-		_ = zerolog.Nop() // import guard
+			// Assert
+			require.NoError(t, err)
+			assert.NotEmpty(t, created.ID)
+			assert.Equal(t, "line-sub-001", created.LineUserID)
+			_ = zerolog.Nop() // import guard
+		})
 	})
 
-	t.Run("find by line user id - 存在しない ID で ErrNotFound が返る", func(t *testing.T) {
-		// Arrange
-		ctx := context.Background()
-		repo := newUserRepo()
+	t.Run("異常系", func(t *testing.T) {
+		t.Run("同じ LINE ユーザー ID の場合 ErrConflict が返る", func(t *testing.T) {
+			// Arrange
+			ctx := context.Background()
+			repo := newUserRepo()
 
-		// Act
-		_, err := repo.FindByLineUserID(ctx, "nonexistent-line-id")
+			_, err := repo.Create(ctx, &entity.User{LineUserID: "line-dup-001"})
+			require.NoError(t, err)
 
-		// Assert
-		assert.ErrorIs(t, err, apperrors.ErrNotFound)
+			// Act
+			_, err = repo.Create(ctx, &entity.User{LineUserID: "line-dup-001"})
+
+			// Assert
+			assert.ErrorIs(t, err, apperrors.ErrConflict)
+		})
 	})
+}
 
-	t.Run("create duplicate - 同じ LINE ユーザー ID で ErrConflict が返る", func(t *testing.T) {
-		// Arrange
-		ctx := context.Background()
-		repo := newUserRepo()
+func TestUserRepository_FindByLineUserID(t *testing.T) {
+	t.Run("異常系", func(t *testing.T) {
+		t.Run("存在しない ID の場合 ErrNotFound が返る", func(t *testing.T) {
+			// Arrange
+			ctx := context.Background()
+			repo := newUserRepo()
 
-		_, err := repo.Create(ctx, &entity.User{LineUserID: "line-dup-001"})
-		require.NoError(t, err)
+			// Act
+			_, err := repo.FindByLineUserID(ctx, "nonexistent-line-id")
 
-		// Act
-		_, err = repo.Create(ctx, &entity.User{LineUserID: "line-dup-001"})
-
-		// Assert
-		assert.ErrorIs(t, err, apperrors.ErrConflict)
+			// Assert
+			assert.ErrorIs(t, err, apperrors.ErrNotFound)
+		})
 	})
+}
 
-	t.Run("update - DisplayName の変更が反映される", func(t *testing.T) {
-		// Arrange
-		ctx := context.Background()
-		repo := newUserRepo()
+func TestUserRepository_Update(t *testing.T) {
+	t.Run("正常系", func(t *testing.T) {
+		t.Run("DisplayName の変更が反映される", func(t *testing.T) {
+			// Arrange
+			ctx := context.Background()
+			repo := newUserRepo()
 
-		created, err := repo.Create(ctx, &entity.User{LineUserID: "line-update-001"})
-		require.NoError(t, err)
+			created, err := repo.Create(ctx, &entity.User{LineUserID: "line-update-001"})
+			require.NoError(t, err)
 
-		// Act
-		created.DisplayName = "変更後の名前"
-		updated, err := repo.Update(ctx, created)
-		require.NoError(t, err)
+			// Act
+			created.DisplayName = "変更後の名前"
+			updated, err := repo.Update(ctx, created)
+			require.NoError(t, err)
 
-		// Assert
-		found, err := repo.FindByID(ctx, updated.ID)
-		require.NoError(t, err)
-		assert.Equal(t, "変更後の名前", found.DisplayName)
+			// Assert
+			found, err := repo.FindByID(ctx, updated.ID)
+			require.NoError(t, err)
+			assert.Equal(t, "変更後の名前", found.DisplayName)
+		})
 	})
 }
 

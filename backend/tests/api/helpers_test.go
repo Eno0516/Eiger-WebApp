@@ -14,7 +14,10 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/require"
 
+	"github.com/enoro/eiger-webapp/backend/gen"
+	"github.com/enoro/eiger-webapp/backend/internal/controller"
 	httphandler "github.com/enoro/eiger-webapp/backend/internal/handler/http"
+	"github.com/enoro/eiger-webapp/backend/internal/repository/memory"
 	authuc "github.com/enoro/eiger-webapp/backend/internal/usecase/auth"
 	circleuc "github.com/enoro/eiger-webapp/backend/internal/usecase/circle"
 	eventuc "github.com/enoro/eiger-webapp/backend/internal/usecase/event"
@@ -73,24 +76,38 @@ func newTestServer(t *testing.T, cfg apiTestConfig) *httptest.Server {
 	t.Helper()
 	log := zerolog.Nop()
 	jwtGen := jwtpkg.NewGenerator(testJWTSecret, time.Hour)
+	tokenBlacklist := memory.NewTokenBlacklistRepository()
+	logoutUC := authuc.NewLogoutUseCase(tokenBlacklist)
 
 	// auth
-	var lineAuthUC *authuc.LineAuthUseCase
-	if cfg.userRepo != nil && cfg.lineVerifier != nil && cfg.jwtGenUC != nil {
-		lineAuthUC = authuc.NewLineAuthUseCase(cfg.userRepo, cfg.lineVerifier, cfg.jwtGenUC, log)
+	var lineVerifyUC *authuc.LineVerifyUseCase
+	if cfg.lineVerifier != nil {
+		lineVerifyUC = authuc.NewLineVerifyUseCase(cfg.lineVerifier)
+	}
+	var issueTokenUC *authuc.IssueTokenUseCase
+	if cfg.jwtGenUC != nil {
+		issueTokenUC = authuc.NewIssueTokenUseCase(cfg.jwtGenUC)
 	}
 	var registerUC *authuc.RegisterUseCase
 	if cfg.userRepo != nil && cfg.userProfileRepo != nil {
 		registerUC = authuc.NewRegisterUseCase(cfg.userRepo, cfg.userProfileRepo, log)
 	}
-	authHandler := httphandler.NewAuthHandler(lineAuthUC, registerUC, log)
+
+	// user
+	var getOrCreateUC *userusecase.GetOrCreateUserUseCase
+	if cfg.userRepo != nil {
+		getOrCreateUC = userusecase.NewGetOrCreateUserUseCase(cfg.userRepo, log)
+	}
 
 	// user
 	var getUserUC *userusecase.GetUserUseCase
 	if cfg.userRepo != nil {
 		getUserUC = userusecase.NewGetUserUseCase(cfg.userRepo)
 	}
-	userHandler := httphandler.NewUserHandler(nil, getUserUC, log)
+	var updateDisplayNameUC *userusecase.UpdateDisplayNameUseCase
+	if cfg.userRepo != nil {
+		updateDisplayNameUC = userusecase.NewUpdateDisplayNameUseCase(cfg.userRepo, log)
+	}
 
 	// circle use cases（admin/circle 両ハンドラで共有）
 	var listCirclesUC *circleuc.ListCirclesUseCase
@@ -106,7 +123,6 @@ func newTestServer(t *testing.T, cfg apiTestConfig) *httptest.Server {
 		updateMemberRoleUC = authuc.NewUpdateCircleMemberRoleUseCase(cfg.circleMemberRepo)
 	}
 
-	// admin handler
 	var createCircleUC *circleuc.CreateCircleUseCase
 	if cfg.circleRepo != nil {
 		createCircleUC = circleuc.NewCreateCircleUseCase(cfg.circleRepo)
@@ -115,18 +131,17 @@ func newTestServer(t *testing.T, cfg apiTestConfig) *httptest.Server {
 	if cfg.circleRepo != nil {
 		deleteCircleUC = circleuc.NewDeleteCircleUseCase(cfg.circleRepo)
 	}
-	adminHandler := httphandler.NewAdminHandler(
-		createCircleUC, listCirclesUC, deleteCircleUC,
-		getCircleMembersUC, updateMemberRoleUC, cfg.circleRepo, log,
-	)
-
-	// circle handler
 	var applyCircleUC *circleuc.ApplyCircleUseCase
 	if cfg.circleRepo != nil && cfg.circleMemberRepo != nil {
 		applyCircleUC = circleuc.NewApplyCircleUseCase(cfg.circleRepo, cfg.circleMemberRepo)
 	}
-	circleHandler := httphandler.NewCircleHandler(
-		applyCircleUC, updateMemberRoleUC, listCirclesUC, getCircleMembersUC, log,
+	var approveMemberUC *circleuc.ApproveMemberUseCase
+	if cfg.circleMemberRepo != nil {
+		approveMemberUC = circleuc.NewApproveMemberUseCase(cfg.circleMemberRepo)
+	}
+	circleController := controller.NewCircleController(
+		listCirclesUC, createCircleUC, deleteCircleUC, applyCircleUC,
+		getCircleMembersUC, approveMemberUC, updateMemberRoleUC,
 	)
 
 	// event handler
@@ -139,8 +154,8 @@ func newTestServer(t *testing.T, cfg apiTestConfig) *httptest.Server {
 		listEventsUC = eventuc.NewListEventsUseCase(cfg.eventRepo)
 	}
 	var applyEventUC *eventuc.ApplyEventUseCase
-	if cfg.eventParticipantRepo != nil {
-		applyEventUC = eventuc.NewApplyEventUseCase(cfg.eventParticipantRepo)
+	if cfg.eventRepo != nil && cfg.eventParticipantRepo != nil {
+		applyEventUC = eventuc.NewApplyEventUseCase(cfg.eventRepo, cfg.eventParticipantRepo)
 	}
 	var updateStatusUC *eventuc.UpdateParticipantStatusUseCase
 	if cfg.eventParticipantRepo != nil {
@@ -154,15 +169,21 @@ func newTestServer(t *testing.T, cfg apiTestConfig) *httptest.Server {
 	if cfg.eventRepo != nil && cfg.eventParticipantRepo != nil {
 		confirmEventUC = eventuc.NewConfirmEventUseCase(cfg.eventRepo, cfg.eventParticipantRepo)
 	}
-	eventHandler := httphandler.NewEventHandler(
+	eventController := controller.NewEventController(
+		cfg.eventRepo, cfg.eventParticipantRepo,
 		createEventUC, listEventsUC, applyEventUC,
 		updateStatusUC, bulkUpdateUC, confirmEventUC,
-		cfg.eventParticipantRepo, log,
 	)
 
+	// ── Generated server (OpenAPI strict handler) ──────────────────────────────
+	server := controller.NewServer(getUserUC, updateDisplayNameUC, lineVerifyUC, getOrCreateUC, issueTokenUC, registerUC, logoutUC, circleController, eventController, log)
+	userServer := gen.NewStrictHandlerWithOptions(server, nil, gen.StrictHTTPServerOptions{
+		RequestErrorHandlerFunc:  controller.RequestErrorHandler,
+		ResponseErrorHandlerFunc: controller.ResponseErrorHandler,
+	})
+
 	router := httphandler.NewRouter(
-		userHandler, authHandler, adminHandler, circleHandler, eventHandler,
-		cfg.circleMemberRepo, jwtGen, log,
+		userServer, cfg.circleMemberRepo, cfg.eventRepo, jwtGen, tokenBlacklist, log,
 	)
 	return httptest.NewServer(router)
 }
