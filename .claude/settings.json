@@ -38,7 +38,8 @@
       "Bash(node install.js)",
       "Bash(cat /c/Users/enoro/AppData/Local/Temp/claude/c--Users-enoro-Eiger-WebApp/19f9cb42-a10e-44a2-ab70-4004e04e91dd/tasks/bn5okj7mp.output)",
       "Read(//c/Users/enoro/AppData/Local/Temp/claude/c--Users-enoro-Eiger-WebApp/19f9cb42-a10e-44a2-ab70-4004e04e91dd/tasks/**)",
-      "Bash(git -C \"c:/Users/enoro/Eiger-WebApp\" status --short frontend/orval.config.*)"
+      "Bash(git -C \"c:/Users/enoro/Eiger-WebApp\" status --short frontend/orval.config.*)",
+      "Bash(git fetch *)"
     ],
     "additionalDirectories": [
       "c:\\Users\\enoro\\Eiger-WebApp\\document\\api\\paths\\auth",
