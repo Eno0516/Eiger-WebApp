@@ -11,6 +11,7 @@ import (
 	"github.com/enoro/eiger-webapp/backend/internal/domain/entity"
 	domainrepo "github.com/enoro/eiger-webapp/backend/internal/domain/repository"
 	"github.com/enoro/eiger-webapp/backend/pkg/jwt"
+	"github.com/rs/zerolog/log"
 )
 
 type contextKey string
@@ -30,8 +31,8 @@ func writeForbidden(w http.ResponseWriter) {
 }
 
 // JWTAuth は Authorization: Bearer <token> を検証するミドルウェア。
-// トークンが無効の場合は 401 を返す。
-func JWTAuth(jwtGen *jwt.Generator) func(http.Handler) http.Handler {
+// トークンが無効またはブラックリスト済みの場合は 401 を返す。
+func JWTAuth(jwtGen *jwt.Generator, blacklist domainrepo.TokenBlacklistRepository) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			authHeader := r.Header.Get("Authorization")
@@ -42,6 +43,16 @@ func JWTAuth(jwtGen *jwt.Generator) func(http.Handler) http.Handler {
 			}
 			claims, err := jwtGen.Parse(tokenStr)
 			if err != nil {
+				writeUnauthorized(w)
+				return
+			}
+			blacklisted, err := blacklist.IsBlacklisted(r.Context(), claims.ID)
+			if err != nil {
+				log.Error().Err(err).Msg("blacklist check failed")
+				writeUnauthorized(w)
+				return
+			}
+			if blacklisted {
 				writeUnauthorized(w)
 				return
 			}

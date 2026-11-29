@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 )
 
 // Claims は JWT の payload。
@@ -36,6 +37,7 @@ func (g *Generator) Generate(userID string, isSystemAdmin bool) (string, error) 
 		UserID:        userID,
 		IsSystemAdmin: isSystemAdmin,
 		RegisteredClaims: jwt.RegisteredClaims{
+			ID:        uuid.NewString(),
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(g.expiry)),
 		},
 	}

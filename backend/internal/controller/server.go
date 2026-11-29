@@ -32,13 +32,14 @@ func NewServer(
 	getOrCreateUC *useruc.GetOrCreateUserUseCase,
 	issueTokenUC *authuc.IssueTokenUseCase,
 	registerUC *authuc.RegisterUseCase,
+	logoutUC *authuc.LogoutUseCase,
 	circle *CircleController,
 	event *EventController,
 	log zerolog.Logger,
 ) *Server {
 	return &Server{
 		user:   NewUserController(getUC, updateDisplayNameUC),
-		auth:   NewAuthController(lineVerifyUC, getOrCreateUC, issueTokenUC, registerUC, log),
+		auth:   NewAuthController(lineVerifyUC, getOrCreateUC, issueTokenUC, registerUC, logoutUC, log),
 		circle: circle,
 		event:  event,
 	}

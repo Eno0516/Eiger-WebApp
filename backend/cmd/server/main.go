@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net/http"
@@ -10,9 +11,13 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/enoro/eiger-webapp/backend/gen"
+	"github.com/enoro/eiger-webapp/backend/internal/controller"
 	"github.com/enoro/eiger-webapp/backend/internal/infrastructure/config"
 	"github.com/enoro/eiger-webapp/backend/internal/infrastructure/database"
 	"github.com/enoro/eiger-webapp/backend/internal/infrastructure/logger"
+	redisinfra "github.com/enoro/eiger-webapp/backend/internal/infrastructure/redis"
+	"github.com/enoro/eiger-webapp/backend/internal/infrastructure/sheets"
 
 	httphandler "github.com/enoro/eiger-webapp/backend/internal/handler/http"
 	memrepo "github.com/enoro/eiger-webapp/backend/internal/repository/memory"
@@ -51,9 +56,18 @@ func run() error {
 	defer db.Close()
 	log.Info().Msg("connected to database")
 
+	// ── Redis ────────────────────────────────────────────────────────────────
+	redisClient, err := redisinfra.NewClient(cfg.RedisURL)
+	if err != nil {
+		return fmt.Errorf("connect to redis: %w", err)
+	}
+	defer redisClient.Close()
+	log.Info().Msg("connected to redis")
+
 	// ── Repositories ─────────────────────────────────────────────────────────
 	userRepo := postgres.NewUserRepository(db)
 	userProfileRepo := postgres.NewUserProfileRepository(db)
+	tokenBlacklist := redisinfra.NewTokenBlacklistRepository(redisClient)
 
 	// Circle / Event リポジトリはまだ postgres 実装がないため memory を使用
 	// TODO: postgres 実装が揃い次第差し替える
@@ -63,18 +77,30 @@ func run() error {
 	eventParticipantRepo := memrepo.NewEventParticipantRepository()
 
 	// ── Infrastructure ───────────────────────────────────────────────────────
-	// TODO: cfg に LINE_CHANNEL_ID / JWT_SECRET_KEY / GOOGLE_SERVICE_ACCOUNT / SIGNUP_SPREADSHEET_ID を追加する
 	lineVerifier := lineauth.NewVerifier(cfg.LineChannelID)
 	jwtGen := jwtpkg.NewGenerator(cfg.JWTSecretKey, 0)
-	// TODO: Copilot - sheets.NewSignUpWriter(credentialsJSON, cfg.SignupSpreadsheetID, "Sheet1") で初期化する
-	// TODO: Copilot - credentialsJSON は cfg.GoogleServiceAccount を base64 デコードして使う
-	// TODO: Copilot - エラー時は return fmt.Errorf("init sheets writer: %w", err)
+	if cfg.GoogleServiceAccount != "" && cfg.SignupSpreadsheetID != "" {
+		credentialsJSON, err := base64.StdEncoding.DecodeString(cfg.GoogleServiceAccount)
+		if err != nil {
+			return fmt.Errorf("init sheets writer: %w", err)
+		}
+		signUpWriter, err := sheets.NewSignUpWriter(credentialsJSON, cfg.SignupSpreadsheetID, "Sheet1")
+		if err != nil {
+			return fmt.Errorf("init sheets writer: %w", err)
+		}
+		_ = signUpWriter
+	} else {
+		log.Warn().Msg("GOOGLE_SERVICE_ACCOUNT or SIGNUP_SPREADSHEET_ID is not set; skip sheets writer initialization")
+	}
 
 	// ── Use Cases ────────────────────────────────────────────────────────────
-	lineAuthUC := authuc.NewLineAuthUseCase(userRepo, lineVerifier, jwtGen, log)
+	lineVerifyUC := authuc.NewLineVerifyUseCase(lineVerifier)
+	issueTokenUC := authuc.NewIssueTokenUseCase(jwtGen)
 	registerUC := authuc.NewRegisterUseCase(userRepo, userProfileRepo, log)
-	createUserUC := useruс.NewCreateUserUseCase(userRepo, userProfileRepo)
+	logoutUC := authuc.NewLogoutUseCase(tokenBlacklist)
 	getUserUC := useruс.NewGetUserUseCase(userRepo)
+	updateDisplayNameUC := useruс.NewUpdateDisplayNameUseCase(userRepo, log)
+	getOrCreateUC := useruс.NewGetOrCreateUserUseCase(userRepo, log)
 
 	// Circle use cases
 	createCircleUC := circleuc.NewCreateCircleUseCase(circleRepo)
@@ -82,37 +108,36 @@ func run() error {
 	deleteCircleUC := circleuc.NewDeleteCircleUseCase(circleRepo)
 	getCircleMembersUC := circleuc.NewGetCircleMembersUseCase(circleMemberRepo)
 	applyCircleUC := circleuc.NewApplyCircleUseCase(circleRepo, circleMemberRepo)
+	approveMemberUC := circleuc.NewApproveMemberUseCase(circleMemberRepo)
 	updateMemberRoleUC := authuc.NewUpdateCircleMemberRoleUseCase(circleMemberRepo)
 
 	// Event use cases
 	createEventUC := eventuc.NewCreateEventUseCase(eventRepo)
 	listEventsUC := eventuc.NewListEventsUseCase(eventRepo)
-	applyEventUC := eventuc.NewApplyEventUseCase(eventParticipantRepo)
+	applyEventUC := eventuc.NewApplyEventUseCase(eventRepo, eventParticipantRepo)
 	updateParticipantStatusUC := eventuc.NewUpdateParticipantStatusUseCase(eventParticipantRepo)
 	bulkUpdateParticipantsUC := eventuc.NewBulkUpdateParticipantsUseCase(eventParticipantRepo)
 	confirmEventUC := eventuc.NewConfirmEventUseCase(eventRepo, eventParticipantRepo)
 
-	// ── Handlers ─────────────────────────────────────────────────────────────
-	authHandler := httphandler.NewAuthHandler(lineAuthUC, registerUC, log)
-	userHandler := httphandler.NewUserHandler(createUserUC, getUserUC, log)
-	adminHandler := httphandler.NewAdminHandler(
-		createCircleUC, listCirclesUC, deleteCircleUC,
-		getCircleMembersUC, updateMemberRoleUC, circleRepo, log,
+	// ── Generated server (OpenAPI strict handler) ──────────────────────────────
+	circleController := controller.NewCircleController(
+		listCirclesUC, createCircleUC, deleteCircleUC, applyCircleUC,
+		getCircleMembersUC, approveMemberUC, updateMemberRoleUC,
 	)
-	circleHandler := httphandler.NewCircleHandler(
-		applyCircleUC, updateMemberRoleUC,
-		listCirclesUC, getCircleMembersUC, log,
-	)
-	eventHandler := httphandler.NewEventHandler(
+	eventController := controller.NewEventController(
+		eventRepo, eventParticipantRepo,
 		createEventUC, listEventsUC, applyEventUC,
 		updateParticipantStatusUC, bulkUpdateParticipantsUC, confirmEventUC,
-		eventParticipantRepo, log,
 	)
+	server := controller.NewServer(getUserUC, updateDisplayNameUC, lineVerifyUC, getOrCreateUC, issueTokenUC, registerUC, logoutUC, circleController, eventController, log)
+	userServer := gen.NewStrictHandlerWithOptions(server, nil, gen.StrictHTTPServerOptions{
+		RequestErrorHandlerFunc:  controller.RequestErrorHandler,
+		ResponseErrorHandlerFunc: controller.ResponseErrorHandler,
+	})
 
 	// ── Router ───────────────────────────────────────────────────────────────
 	router := httphandler.NewRouter(
-		userHandler, authHandler, adminHandler, circleHandler, eventHandler,
-		circleMemberRepo, jwtGen, log,
+		userServer, circleMemberRepo, eventRepo, jwtGen, tokenBlacklist, log,
 	)
 
 	// ── Server ───────────────────────────────────────────────────────────────

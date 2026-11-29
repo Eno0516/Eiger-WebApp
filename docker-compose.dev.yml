@@ -3,6 +3,10 @@ services:
     ports:
       - "5432:5432"
 
+  redis:
+    ports:
+      - "6379:6379"
+
   backend:
     build:
       context: ./backend
@@ -11,6 +15,7 @@ services:
       - ./backend:/app
     environment:
       DATABASE_URL: postgres://${DB_USER:-eiger}:${DB_PASSWORD:-eiger_pass}@postgres:5432/${DB_NAME:-eiger_db}?sslmode=disable
+      REDIS_URL: redis://redis:6379
       PORT: 8080
       ENV: development
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev_secret_changeme}
