@@ -1,0 +1,30 @@
+# CODEOWNERS
+#
+# ここに書いたパスを変更する PR は、オーナーのレビュー承認が必須になる。
+# （GitHub の Branch protection で "Require review from Code Owners" を有効にすること）
+#
+# フロントエンドは「新しい API が必要か」で線を引く（frontend/CLAUDE.md「変更してよい範囲」参照）。
+# 下記以外のフロントエンド（features/・pages/・layouts/ など）は自由ゾーンとしてオーナー指定しない。
+# 後に書いた行が優先されるため、パスの追加は末尾に行うこと。
+
+# ---- バックエンド・API 定義（新しい API が必要な変更はここに引っかかる） ----
+/backend/                                @Eno0516
+/document/api/                           @Eno0516
+
+# ---- フロントエンド保護ゾーン ----
+/frontend/gen/                           @Eno0516
+/frontend/orval.config.ts                @Eno0516
+/frontend/packages/shared/src/api/       @Eno0516
+/frontend/packages/shared/src/contexts/  @Eno0516
+/frontend/packages/shared/src/errors/    @Eno0516
+/frontend/apps/*/src/app/guards/         @Eno0516
+/frontend/apps/*/src/app/providers.tsx   @Eno0516
+
+# ---- ガードレール自体（ルールを緩める変更を防ぐ） ----
+/frontend/apps/*/.eslintrc.cjs           @Eno0516
+/frontend/apps/*/tsconfig*.json          @Eno0516
+/frontend/apps/*/vite.config.ts          @Eno0516
+/frontend/**/package.json                @Eno0516
+/frontend/package-lock.json              @Eno0516
+/.github/                                @Eno0516
+**/CLAUDE.md                             @Eno0516

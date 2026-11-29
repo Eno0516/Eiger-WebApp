@@ -11,6 +11,41 @@ on:
       - '.github/workflows/frontend.yml'
 
 jobs:
+  # サーバーとのやりとり（features/*/hooks/）は誰でも変更してよいが、変更があったことは必ず目に見えるようにする。
+  # 失敗にはせず、PR の差分画面と Summary に警告を出す（動作の正しさは hooks のテストで担保する）
+  hooks-change-notice:
+    name: Hooks change notice
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect changes in features/*/hooks
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          changed=$(git diff --name-only "origin/${BASE_REF}...HEAD" -- ':(glob)frontend/apps/*/src/features/*/hooks/**')
+          if [ -z "$changed" ]; then
+            echo "hooks の変更はありません。"
+            exit 0
+          fi
+
+          {
+            echo "## ⚠️ サーバーとのやりとり（hooks）が変更されています"
+            echo ""
+            echo "API の呼び出し方・データの変換・キャッシュ更新に影響する可能性があります。"
+            echo "プレビュー環境で該当画面の動作を確認してください。"
+            echo ""
+            echo "$changed" | sed 's/^/- `/; s/$/`/'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          echo "$changed" | while read -r f; do
+            echo "::warning file=${f}::サーバーとのやりとり（hooks）が変更されています。プレビュー環境で動作を確認してください。"
+          done
+
   test:
     name: Test
     runs-on: ubuntu-latest
