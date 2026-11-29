@@ -18,7 +18,7 @@ export function SignUpPage() {
   })
 
   return (
-    <div>
+    <div data-testid="sign-up-page">
       <h2>初期登録</h2>
       <LiffFormLink onOpen={() => setFormOpened(true)} />
       {checking && <p>確認中...</p>}

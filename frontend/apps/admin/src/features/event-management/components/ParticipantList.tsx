@@ -46,11 +46,12 @@ export function ParticipantList({ participants, isLoading, isConfirmed, onStatus
         </thead>
         <tbody>
           {participants.map((p) => (
-            <tr key={p.userId}>
+            <tr key={p.userId} data-testid="participant-row" data-user-id={p.userId}>
               <td>{p.userId}</td>
               <td>
                 <select
                   aria-label={`${p.userId}-status`}
+                  data-testid="participant-status-select"
                   value={p.status}
                   onChange={(e) => onStatusChange(p.userId, e.target.value as ParticipantStatus)}
                 >
@@ -83,6 +84,7 @@ export function ParticipantList({ participants, isLoading, isConfirmed, onStatus
         type="button"
         onClick={onConfirm}
         disabled={isConfirmed}
+        data-testid="event-confirm-button"
       >
         確定
       </button>

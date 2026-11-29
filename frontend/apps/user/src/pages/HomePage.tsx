@@ -1,7 +1,7 @@
 // ホームページ（認証済みユーザー向け）
 export function HomePage() {
   return (
-    <div>
+    <div data-testid="home-page">
       <h2>ホーム</h2>
       {/* サークル一覧: CircleList コンポーネントが実装されたらここに配置する */}
       <section aria-label="サークル一覧">

@@ -28,6 +28,7 @@ type HookState = {
     date: string
     description: string
     liff_url: string
+    line_group_url: string
     confirmed_at: string | null
   }> | undefined
   myStatus: { status: 'none' | 'applied' | 'confirmed' | 'rejected' } | undefined
@@ -67,6 +68,7 @@ describe('useEventPageData', () => {
           date: '2026-07-15T00:00:00Z',
           description: '説明',
           liff_url: 'https://liff.example.com',
+          line_group_url: 'https://line.me/R/ti/g/example',
           confirmed_at: null,
         },
       ],
@@ -112,6 +114,7 @@ describe('useEventPageData', () => {
         date: '2026-07-15',
         description: '説明',
         liffUrl: 'https://liff.example.com',
+        lineGroupUrl: 'https://line.me/R/ti/g/example',
         confirmedAt: null,
       })
     })

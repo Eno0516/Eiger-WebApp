@@ -29,34 +29,34 @@ export function EventPage({ event, myStatus, confirmedMembers, isLoading, onAppl
   }
 
   return (
-    <div>
+    <div data-testid="event-page">
       <h1>{event.title}</h1>
       <p>{event.date}</p>
       <p>{event.description}</p>
 
       {myStatus === 'none' && (
-        <button onClick={handleFormClick} disabled={isLoading}>
+        <button onClick={handleFormClick} disabled={isLoading} data-testid="event-apply-form-button">
           フォームに回答する
         </button>
       )}
 
       {myStatus === 'applied' && (
-        <span>審査中</span>
+        <span data-testid="event-status-applied">審査中</span>
       )}
 
       {myStatus === 'rejected' && (
-        <p>今回は参加できません</p>
+        <p data-testid="event-status-rejected">今回は参加できません</p>
       )}
 
       {myStatus === 'confirmed' && (
         <div>
-          <ul>
+          <ul data-testid="event-confirmed-members">
             {confirmedMembers.map((m) => (
               <li key={m.userId}>{m.userId}</li>
             ))}
           </ul>
           {event.confirmedAt && (
-            <a href={event.liffUrl} target="_blank" rel="noreferrer">
+            <a href={event.lineGroupUrl} target="_blank" rel="noreferrer" data-testid="event-line-group-link">
               LINE グループに参加する
             </a>
           )}

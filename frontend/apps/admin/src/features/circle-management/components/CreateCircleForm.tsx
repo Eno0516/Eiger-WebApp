@@ -26,11 +26,12 @@ export function CreateCircleForm({ onSubmit, isSubmitting }: Props) {
   }
 
   return (
-    <form onSubmit={handleSubmit}>
+    <form onSubmit={handleSubmit} data-testid="circle-form">
       <div>
         <label htmlFor="name">サークル名 *</label>
         <input
           id="name"
+          data-testid="circle-form-name"
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -41,6 +42,7 @@ export function CreateCircleForm({ onSubmit, isSubmitting }: Props) {
         <label htmlFor="description">説明</label>
         <input
           id="description"
+          data-testid="circle-form-description"
           type="text"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
@@ -50,6 +52,7 @@ export function CreateCircleForm({ onSubmit, isSubmitting }: Props) {
         <label htmlFor="applicationFormUrl">アプリ URL</label>
         <input
           id="applicationFormUrl"
+          data-testid="circle-form-application-form-url"
           type="text"
           value={applicationFormUrl}
           onChange={(e) => setApplicationFormUrl(e.target.value)}
@@ -59,12 +62,13 @@ export function CreateCircleForm({ onSubmit, isSubmitting }: Props) {
         <label htmlFor="spreadsheetId">Spreadsheet ID</label>
         <input
           id="spreadsheetId"
+          data-testid="circle-form-spreadsheet-id"
           type="text"
           value={spreadsheetId}
           onChange={(e) => setSpreadsheetId(e.target.value)}
         />
       </div>
-      <button type="submit" disabled={isSubmitting}>
+      <button type="submit" disabled={isSubmitting} data-testid="circle-form-submit">
         作成
       </button>
     </form>

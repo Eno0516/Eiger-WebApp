@@ -46,6 +46,7 @@ export function useEventPageData(circleId: string, eventId: string): EventPageDa
         date: found.date.slice(0, 10),
         description: found.description,
         liffUrl: found.liff_url,
+        lineGroupUrl: found.line_group_url,
         confirmedAt: found.confirmed_at ?? null,
       }
     : null

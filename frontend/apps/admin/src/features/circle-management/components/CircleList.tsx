@@ -17,7 +17,7 @@ export function CircleList({ circles, isLoading, onCreateClick, onDetailClick }:
   return (
     <div>
       <div style={{ textAlign: 'right' }}>
-        <button onClick={onCreateClick}>＋サークル作成</button>
+        <button onClick={onCreateClick} data-testid="circle-create-button">＋サークル作成</button>
       </div>
       <table>
         <thead>
@@ -31,7 +31,7 @@ export function CircleList({ circles, isLoading, onCreateClick, onDetailClick }:
         </thead>
         <tbody>
           {circles.map((circle) => (
-            <tr key={circle.id}>
+            <tr key={circle.id} data-testid="circle-list-item">
               <td>{circle.id}</td>
               <td>{circle.name}</td>
               <td>{circle.description}</td>

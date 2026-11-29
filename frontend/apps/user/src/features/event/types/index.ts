@@ -4,7 +4,8 @@ export type EventDetail = {
   title: string
   date: string // "YYYY-MM-DD"
   description: string
-  liffUrl: string        // 直接 LIFF を開く場合に使用
+  liffUrl: string        // 参加申請フォーム（LIFF）の URL
+  lineGroupUrl: string   // 参加確定後に案内する LINE グループの招待リンク（将来 LIFF に変わる可能性あり）
   confirmedAt: string | null
 }
 
