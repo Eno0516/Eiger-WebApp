@@ -1,0 +1,40 @@
+name: Backend Deploy (OCI)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'backend/**'
+      - 'deploy/oci/**'
+      - 'docker-compose.backend.prod.yml'
+      - '.github/workflows/backend-deploy-oci.yml'
+
+jobs:
+  deploy:
+    name: Deploy to OCI VM
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: SSH deploy
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.OCI_HOST }}
+          username: ${{ secrets.OCI_USER }}
+          key: ${{ secrets.OCI_SSH_KEY }}
+          port: ${{ secrets.OCI_PORT || 22 }}
+          script_stop: true
+          script: |
+            set -euo pipefail
+
+            cd "${{ secrets.OCI_APP_DIR }}"
+            git fetch --all --prune
+            git reset --hard "origin/${{ github.ref_name }}"
+
+            docker compose -f docker-compose.backend.prod.yml --env-file .env.backend.prod pull
+            docker compose -f docker-compose.backend.prod.yml --env-file .env.backend.prod up -d --build --remove-orphans
+
+            docker image prune -f
