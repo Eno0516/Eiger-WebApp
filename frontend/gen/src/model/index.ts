@@ -15,7 +15,6 @@ export * from './circleMemberRole';
 export * from './confirmedMember';
 export * from './createCircleBody';
 export * from './createEventBody';
-export * from './createUserBody';
 export * from './error';
 export * from './event';
 export * from './eventParticipant';
