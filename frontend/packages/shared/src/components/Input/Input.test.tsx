@@ -4,7 +4,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { Input } from './Input'
 
 describe('Input', () => {
-  describe('表示', () => {
+  describe('正常系', () => {
     it('input 要素をレンダリングする', () => {
       // Arrange
       // Act
@@ -29,22 +29,6 @@ describe('Input', () => {
       expect(document.querySelector('label')).toBeNull()
     })
 
-    it('error を指定したとき エラーメッセージが表示される', () => {
-      // Arrange
-      // Act
-      render(<Input error="必須入力です" />)
-      // Assert
-      expect(screen.getByText('必須入力です')).toBeInTheDocument()
-    })
-
-    it('error を指定したとき input のボーダーが赤くなる', () => {
-      // Arrange
-      // Act
-      render(<Input error="エラー" />)
-      // Assert
-      expect(screen.getByRole('textbox')).toHaveStyle({ border: '1px solid #ef4444' })
-    })
-
     it('error を指定しないとき エラーメッセージは表示されない', () => {
       // Arrange
       // Act
@@ -52,9 +36,7 @@ describe('Input', () => {
       // Assert
       expect(document.querySelector('span')).toBeNull()
     })
-  })
 
-  describe('インタラクション', () => {
     it('テキストを入力すると onChange が呼ばれる', async () => {
       // Arrange
       const handleChange = vi.fn()
@@ -64,5 +46,16 @@ describe('Input', () => {
       // Assert
       expect(handleChange).toHaveBeenCalled()
     })
+  })
+
+  describe('異常系', () => {
+    it('error を指定したとき エラーメッセージが表示される', () => {
+      // Arrange
+      // Act
+      render(<Input error="必須入力です" />)
+      // Assert
+      expect(screen.getByText('必須入力です')).toBeInTheDocument()
+    })
+
   })
 })

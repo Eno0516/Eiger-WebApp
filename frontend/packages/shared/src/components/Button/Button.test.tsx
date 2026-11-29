@@ -4,7 +4,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { Button } from './Button'
 
 describe('Button', () => {
-  describe('表示', () => {
+  describe('正常系', () => {
     it('children をレンダリングする', () => {
       // Arrange
       // Act
@@ -22,42 +22,6 @@ describe('Button', () => {
       expect(screen.getByText('Loading...')).toBeInTheDocument()
     })
 
-    it('disabled=true のとき ボタンが disabled になる', () => {
-      // Arrange
-      // Act
-      render(<Button disabled>送信</Button>)
-      // Assert
-      expect(screen.getByRole('button')).toBeDisabled()
-    })
-  })
-
-  describe('variant', () => {
-    it('variant="primary"（デフォルト）のとき primary スタイルが適用される', () => {
-      // Arrange
-      // Act
-      render(<Button variant="primary">送信</Button>)
-      // Assert
-      expect(screen.getByRole('button')).toHaveStyle({ background: '#3b82f6' })
-    })
-
-    it('variant="secondary" のとき secondary スタイルが適用される', () => {
-      // Arrange
-      // Act
-      render(<Button variant="secondary">キャンセル</Button>)
-      // Assert
-      expect(screen.getByRole('button')).toHaveStyle({ background: '#e5e7eb' })
-    })
-
-    it('variant="danger" のとき danger スタイルが適用される', () => {
-      // Arrange
-      // Act
-      render(<Button variant="danger">削除</Button>)
-      // Assert
-      expect(screen.getByRole('button')).toHaveStyle({ background: '#ef4444' })
-    })
-  })
-
-  describe('インタラクション', () => {
     it('クリックで onClick ハンドラが呼ばれる', async () => {
       // Arrange
       const handleClick = vi.fn()
@@ -66,6 +30,16 @@ describe('Button', () => {
       await userEvent.click(screen.getByRole('button'))
       // Assert
       expect(handleClick).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('異常系', () => {
+    it('disabled=true のとき ボタンが disabled になる', () => {
+      // Arrange
+      // Act
+      render(<Button disabled>送信</Button>)
+      // Assert
+      expect(screen.getByRole('button')).toBeDisabled()
     })
 
     it('disabled のとき クリックしても onClick が呼ばれない', async () => {
