@@ -13,13 +13,20 @@ describe('Button', () => {
       expect(screen.getByRole('button', { name: '送信' })).toBeInTheDocument()
     })
 
-    it('loading=true のとき "Loading..." と表示され、ボタンが disabled になる', () => {
+    it('loading=true のとき "Loading..." と表示される', () => {
+      // Arrange
+      // Act
+      render(<Button loading>送信</Button>)
+      // Assert
+      expect(screen.getByText('Loading...')).toBeInTheDocument()
+    })
+
+    it('loading=true のときボタンが disabled になる', () => {
       // Arrange
       // Act
       render(<Button loading>送信</Button>)
       // Assert
       expect(screen.getByRole('button')).toBeDisabled()
-      expect(screen.getByText('Loading...')).toBeInTheDocument()
     })
 
     it('クリックで onClick ハンドラが呼ばれる', async () => {

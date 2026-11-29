@@ -170,7 +170,7 @@ describe('useEventParticipants', () => {
       // Assert
     })
 
-    it('confirm 成功時に参加者一覧とイベント一覧のクエリを無効化する', () => {
+    it('confirm 成功時に参加者一覧のクエリを無効化する', () => {
       // Arrange
       mockConfirmMutate.mockImplementation(() => {
         confirmOptions?.mutation?.onSuccess?.()
@@ -186,12 +186,29 @@ describe('useEventParticipants', () => {
 
       // Assert
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['participants', 'event-1'] })
+    })
+
+    it('confirm 成功時にイベント一覧のクエリを無効化する', () => {
+      // Arrange
+      mockConfirmMutate.mockImplementation(() => {
+        confirmOptions?.mutation?.onSuccess?.()
+      })
+      const queryClient = new QueryClient()
+      const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
+      const { result } = renderHook(() => useEventParticipants('circle-1', 'event-1'), {
+        wrapper: createWrapper(queryClient),
+      })
+
+      // Act
+      result.current.confirm()
+
+      // Assert
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['events', 'circle-1'] })
     })
   })
 
   describe('異常系', () => {
-    it('eventId が空のとき各操作で mutate は呼ばれない', () => {
+    it('eventId が空のとき changeStatus しても mutate は呼ばれない', () => {
       // Arrange
       const queryClient = new QueryClient()
       const { result } = renderHook(() => useEventParticipants('circle-1', ''), {
@@ -200,12 +217,36 @@ describe('useEventParticipants', () => {
 
       // Act
       result.current.changeStatus('u1', 'confirmed')
-      result.current.bulkUpdate([{ userId: 'u1', status: 'confirmed' }])
-      result.current.confirm()
 
       // Assert
       expect(mockUpdateMutate).not.toHaveBeenCalled()
+    })
+
+    it('eventId が空のとき bulkUpdate しても mutate は呼ばれない', () => {
+      // Arrange
+      const queryClient = new QueryClient()
+      const { result } = renderHook(() => useEventParticipants('circle-1', ''), {
+        wrapper: createWrapper(queryClient),
+      })
+
+      // Act
+      result.current.bulkUpdate([{ userId: 'u1', status: 'confirmed' }])
+
+      // Assert
       expect(mockBulkMutate).not.toHaveBeenCalled()
+    })
+
+    it('eventId が空のとき confirm しても mutate は呼ばれない', () => {
+      // Arrange
+      const queryClient = new QueryClient()
+      const { result } = renderHook(() => useEventParticipants('circle-1', ''), {
+        wrapper: createWrapper(queryClient),
+      })
+
+      // Act
+      result.current.confirm()
+
+      // Assert
       expect(mockConfirmMutate).not.toHaveBeenCalled()
     })
   })

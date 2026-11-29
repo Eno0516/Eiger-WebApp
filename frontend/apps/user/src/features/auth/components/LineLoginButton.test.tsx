@@ -60,7 +60,7 @@ describe('LineLoginButton', () => {
       expect(liff.login).toHaveBeenCalled()
     })
 
-    it('is_new_user が true のとき /sign_up にリダイレクトする', async () => {
+    it('ログインに成功すると返ったトークンで login する', async () => {
       // Arrange
       mockLiffGetIDToken().mockReturnValue('mock-id-token')
       mockLineAuth.mockResolvedValue({ token: 'jwt', is_new_user: true })
@@ -71,6 +71,18 @@ describe('LineLoginButton', () => {
 
       // Assert
       expect(mockLogin).toHaveBeenCalledWith('jwt')
+    })
+
+    it('is_new_user が true のとき /sign_up にリダイレクトする', async () => {
+      // Arrange
+      mockLiffGetIDToken().mockReturnValue('mock-id-token')
+      mockLineAuth.mockResolvedValue({ token: 'jwt', is_new_user: true })
+      render(<LineLoginButton />)
+
+      // Act
+      await userEvent.click(screen.getByTestId('line-login-button'))
+
+      // Assert
       expect(mockNavigate).toHaveBeenCalledWith('/sign_up')
     })
 
@@ -84,7 +96,6 @@ describe('LineLoginButton', () => {
       await userEvent.click(screen.getByTestId('line-login-button'))
 
       // Assert
-      expect(mockLogin).toHaveBeenCalledWith('jwt')
       expect(mockNavigate).toHaveBeenCalledWith('/')
     })
   })

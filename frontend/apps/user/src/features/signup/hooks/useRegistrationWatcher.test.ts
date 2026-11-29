@@ -30,7 +30,18 @@ describe('useRegistrationWatcher', () => {
   })
 
   describe('正常系', () => {
-    it('マウント時に登録状況を確認し、登録済みなら onRegistered を呼ぶ', async () => {
+    it('マウント時にログイン中ユーザーの登録状況を確認する', async () => {
+      // Arrange
+      mockGetUserById.mockResolvedValue({ id: 'user-1', is_registered: false })
+
+      // Act
+      renderHook(() => useRegistrationWatcher({ watching: false, onRegistered: vi.fn() }))
+
+      // Assert
+      await waitFor(() => expect(mockGetUserById).toHaveBeenCalledWith('user-1'))
+    })
+
+    it('登録済みなら onRegistered を呼ぶ', async () => {
       // Arrange
       mockGetUserById.mockResolvedValue({ id: 'user-1', is_registered: true })
       const onRegistered = vi.fn()
@@ -39,10 +50,7 @@ describe('useRegistrationWatcher', () => {
       renderHook(() => useRegistrationWatcher({ watching: false, onRegistered }))
 
       // Assert
-      await waitFor(() => {
-        expect(mockGetUserById).toHaveBeenCalledWith('user-1')
-      })
-      expect(onRegistered).toHaveBeenCalledTimes(1)
+      await waitFor(() => expect(onRegistered).toHaveBeenCalledTimes(1))
     })
 
     it('watching が true の間は focus のたびに登録状況を確認する', async () => {
@@ -68,9 +76,23 @@ describe('useRegistrationWatcher', () => {
         useRegistrationWatcher({ watching: false, onRegistered: vi.fn() }),
       )
 
-      // Assert（確認中は true、レスポンスが返ると false に戻る）
+      // Assert
       await waitFor(() => expect(result.current.checking).toBe(true))
+    })
+
+    it('確認が終わると checking が false に戻る', async () => {
+      // Arrange（レスポンスを保留させ、確認中になるまで待つ）
+      const req = deferred<{ id: string; is_registered: boolean }>()
+      mockGetUserById.mockReturnValue(req.promise)
+      const { result } = renderHook(() =>
+        useRegistrationWatcher({ watching: false, onRegistered: vi.fn() }),
+      )
+      await waitFor(() => expect(result.current.checking).toBe(true))
+
+      // Act
       req.resolve({ id: 'user-1', is_registered: false })
+
+      // Assert
       await waitFor(() => expect(result.current.checking).toBe(false))
     })
   })

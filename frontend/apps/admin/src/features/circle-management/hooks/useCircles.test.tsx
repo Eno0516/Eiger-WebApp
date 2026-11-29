@@ -114,7 +114,7 @@ describe('useCircles', () => {
       )
     })
 
-    it('作成成功時にサークル一覧のクエリを無効化し、onSuccess を呼ぶ', () => {
+    it('作成成功時にサークル一覧のクエリを無効化する', () => {
       // Arrange
       mockMutate.mockImplementation((_vars, options) => {
         lastCreateOptions?.mutation?.onSuccess?.()
@@ -138,6 +138,30 @@ describe('useCircles', () => {
 
       // Assert
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['circles'] })
+    })
+
+    it('作成成功時に onSuccess を呼ぶ', () => {
+      // Arrange
+      mockMutate.mockImplementation((_vars, options) => {
+        lastCreateOptions?.mutation?.onSuccess?.()
+        options?.onSuccess?.()
+      })
+      const queryClient = new QueryClient()
+      const onSuccess = vi.fn()
+      const { result } = renderHook(() => useCircles(), { wrapper: createWrapper(queryClient) })
+
+      // Act
+      result.current.createCircle(
+        {
+          name: '新規サークル',
+          description: '説明',
+          applicationFormUrl: 'https://form.example.com',
+          spreadsheetId: 'sheet-1',
+        },
+        { onSuccess },
+      )
+
+      // Assert
       expect(onSuccess).toHaveBeenCalledTimes(1)
     })
   })

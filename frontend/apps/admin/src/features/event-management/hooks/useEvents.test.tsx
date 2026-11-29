@@ -126,7 +126,7 @@ describe('useEvents', () => {
       )
     })
 
-    it('作成成功時にイベント一覧のクエリを無効化し、onSuccess を呼ぶ', () => {
+    it('作成成功時にイベント一覧のクエリを無効化する', () => {
       // Arrange
       mockMutate.mockImplementation((_vars, options) => {
         lastCreateOptions?.mutation?.onSuccess?.()
@@ -154,6 +154,34 @@ describe('useEvents', () => {
 
       // Assert
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['events', 'circle-1'] })
+    })
+
+    it('作成成功時に onSuccess を呼ぶ', () => {
+      // Arrange
+      mockMutate.mockImplementation((_vars, options) => {
+        lastCreateOptions?.mutation?.onSuccess?.()
+        options?.onSuccess?.()
+      })
+      const queryClient = new QueryClient()
+      const onSuccess = vi.fn()
+      const { result } = renderHook(() => useEvents('circle-1'), {
+        wrapper: createWrapper(queryClient),
+      })
+
+      // Act
+      result.current.createEvent(
+        {
+          title: '新規イベント',
+          date: '2026-08-15',
+          description: '説明',
+          formId: null,
+          liffUrl: 'https://liff.example.com',
+          lineGroupUrl: 'https://line.example.com',
+        },
+        { onSuccess },
+      )
+
+      // Assert
       expect(onSuccess).toHaveBeenCalledTimes(1)
     })
   })
