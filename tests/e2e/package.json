@@ -1,0 +1,17 @@
+{
+  "name": "eiger-e2e",
+  "private": true,
+  "scripts": {
+    "gen": "bddgen",
+    "typecheck": "tsc -p .",
+    "test": "bddgen && playwright test",
+    "test:ui": "bddgen && playwright test --ui",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "22.20.5",
+    "playwright-bdd": "9.2.1",
+    "typescript": "5.9.3"
+  }
+}

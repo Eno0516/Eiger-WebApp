@@ -276,3 +276,29 @@ Feature: イベントへの参加申請
 - シナリオの文は**ユーザーの言葉**で書く（ボタンの色や配置など見た目の詳細は書かない）
 - 要素は `data-testid` で探す。文言・配置を変えてもテストが壊れないようにするため、`data-testid` は消さない・変えない
 - LINE ログインは E2E 環境用の差し替えを使う（実際の LINE は操作しない）
+
+### 構成（Playwright + playwright-bdd）
+
+```
+tests/e2e/
+├── features/            # シナリオ（Given / When / Then）。誰でも読み書きできる
+│   ├── user/
+│   └── admin/
+├── steps/               # シナリオの各文に対応する操作コード
+│   ├── fixtures.ts      # ログイン（loginAs）・テストデータ準備（seed）・ステップ間の値の受け渡し（ctx）
+│   ├── testids.ts       # E2E が使う data-testid の一覧（画面との約束）
+│   ├── common.steps.ts  # 複数のシナリオで使うステップ
+│   ├── user/
+│   └── admin/
+└── playwright.config.ts
+```
+
+```bash
+cd tests/e2e
+npm run test       # シナリオからテストを生成して実行する
+npm run gen        # 生成だけ行う（ステップが足りないシナリオがあるとエラーになる）
+npm run typecheck
+```
+
+- 実装中のシナリオには `@wip` タグを付ける。テストは生成される（ステップの不足は検知される）が、実行時は fixme 扱いになる。ステップを実装したら外す
+- 新しい `data-testid` が必要になったら `steps/testids.ts` に追加し、画面側にも付ける
