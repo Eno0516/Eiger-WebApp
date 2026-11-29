@@ -6,9 +6,11 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      '@app':      resolve(__dirname, 'src/app'),
-      '@features': resolve(__dirname, 'src/features'),
-      '@pages':    resolve(__dirname, 'src/pages'),
+      '@app':          resolve(__dirname, 'src/app'),
+      '@features':     resolve(__dirname, 'src/features'),
+      '@pages':        resolve(__dirname, 'src/pages'),
+      '@eiger/shared': resolve(__dirname, '../../packages/shared/src'),
+      '@eiger/gen':    resolve(__dirname, '../../gen/src'),
     },
   },
   server: {
