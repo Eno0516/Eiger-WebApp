@@ -49,26 +49,41 @@ describe('LineLoginButton', () => {
 
   describe('正常系', () => {
     it('LIFF が未ログインのとき liff.login() を呼び出す', async () => {
+      // Arrange
       mockLiffIsLoggedIn().mockReturnValue(false)
       render(<LineLoginButton />)
+
+      // Act
       await userEvent.click(screen.getByTestId('line-login-button'))
+
+      // Assert
       expect(liff.login).toHaveBeenCalled()
     })
 
     it('is_new_user が true のとき /sign_up にリダイレクトする', async () => {
+      // Arrange
       mockLiffGetIDToken().mockReturnValue('mock-id-token')
       mockLineAuth.mockResolvedValue({ token: 'jwt', is_new_user: true })
       render(<LineLoginButton />)
+
+      // Act
       await userEvent.click(screen.getByTestId('line-login-button'))
+
+      // Assert
       expect(mockLogin).toHaveBeenCalledWith('jwt')
       expect(mockNavigate).toHaveBeenCalledWith('/sign_up')
     })
 
     it('is_new_user が false のとき / にリダイレクトする', async () => {
+      // Arrange
       mockLiffGetIDToken().mockReturnValue('mock-id-token')
       mockLineAuth.mockResolvedValue({ token: 'jwt', is_new_user: false })
       render(<LineLoginButton />)
+
+      // Act
       await userEvent.click(screen.getByTestId('line-login-button'))
+
+      // Assert
       expect(mockLogin).toHaveBeenCalledWith('jwt')
       expect(mockNavigate).toHaveBeenCalledWith('/')
     })
@@ -76,17 +91,27 @@ describe('LineLoginButton', () => {
 
   describe('異常系', () => {
     it('IDトークンが取得できないときエラーメッセージを表示する', async () => {
+      // Arrange
       mockLiffGetIDToken().mockReturnValue(null)
       render(<LineLoginButton />)
+
+      // Act
       await userEvent.click(screen.getByTestId('line-login-button'))
+
+      // Assert
       expect(screen.getByRole('alert')).toBeInTheDocument()
     })
 
     it('エラー発生時にエラーメッセージを表示する', async () => {
+      // Arrange
       mockLiffGetIDToken().mockReturnValue('mock-id-token')
       mockLineAuth.mockRejectedValue(new Error('network error'))
       render(<LineLoginButton />)
+
+      // Act
       await userEvent.click(screen.getByTestId('line-login-button'))
+
+      // Assert
       expect(screen.getByRole('alert')).toBeInTheDocument()
     })
   })

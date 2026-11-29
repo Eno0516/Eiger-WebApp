@@ -68,9 +68,13 @@ describe('useCircles', () => {
 
   describe('正常系', () => {
     it('API のサークルを Circle[]（camelCase）に変換して返す', () => {
+      // Arrange
       const queryClient = new QueryClient()
+
+      // Act
       const { result } = renderHook(() => useCircles(), { wrapper: createWrapper(queryClient) })
 
+      // Assert
       expect(result.current.circles).toEqual([
         {
           id: 'c1',
@@ -84,9 +88,11 @@ describe('useCircles', () => {
     })
 
     it('createCircle で入力を snake_case に変換して mutate する', () => {
+      // Arrange
       const queryClient = new QueryClient()
       const { result } = renderHook(() => useCircles(), { wrapper: createWrapper(queryClient) })
 
+      // Act
       result.current.createCircle({
         name: '新規サークル',
         description: '説明',
@@ -94,6 +100,7 @@ describe('useCircles', () => {
         spreadsheetId: 'sheet-1',
       })
 
+      // Assert
       expect(mockMutate).toHaveBeenCalledWith(
         {
           data: {
@@ -108,6 +115,7 @@ describe('useCircles', () => {
     })
 
     it('作成成功時にサークル一覧のクエリを無効化し、onSuccess を呼ぶ', () => {
+      // Arrange
       mockMutate.mockImplementation((_vars, options) => {
         lastCreateOptions?.mutation?.onSuccess?.()
         options?.onSuccess?.()
@@ -117,6 +125,7 @@ describe('useCircles', () => {
       const onSuccess = vi.fn()
       const { result } = renderHook(() => useCircles(), { wrapper: createWrapper(queryClient) })
 
+      // Act
       result.current.createCircle(
         {
           name: '新規サークル',
@@ -127,6 +136,7 @@ describe('useCircles', () => {
         { onSuccess },
       )
 
+      // Assert
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['circles'] })
       expect(onSuccess).toHaveBeenCalledTimes(1)
     })
@@ -134,10 +144,14 @@ describe('useCircles', () => {
 
   describe('異常系', () => {
     it('データ未取得のとき circles は空配列になる', () => {
+      // Arrange
       state.circles = undefined
       const queryClient = new QueryClient()
+
+      // Act
       const { result } = renderHook(() => useCircles(), { wrapper: createWrapper(queryClient) })
 
+      // Assert
       expect(result.current.circles).toEqual([])
     })
   })

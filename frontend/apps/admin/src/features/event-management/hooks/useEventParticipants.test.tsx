@@ -85,34 +85,45 @@ describe('useEventParticipants', () => {
 
   describe('正常系', () => {
     it('API の参加者を EventParticipant[] に変換して返す', () => {
+      // Arrange
       const queryClient = new QueryClient()
+
+      // Act
       const { result } = renderHook(() => useEventParticipants('circle-1', 'event-1'), {
         wrapper: createWrapper(queryClient),
       })
 
+      // Assert
       expect(result.current.participants).toEqual([
         { eventId: 'event-1', userId: 'u1', status: 'applied', joinedAt: '2026-04-01T00:00:00Z' },
       ])
     })
 
     it('イベントに confirmed_at があるとき isConfirmed が true になる', () => {
+      // Arrange
       state.events = [{ id: 'event-1', confirmed_at: '2026-04-10T00:00:00Z' }]
       const queryClient = new QueryClient()
+
+      // Act
       const { result } = renderHook(() => useEventParticipants('circle-1', 'event-1'), {
         wrapper: createWrapper(queryClient),
       })
 
+      // Assert
       expect(result.current.isConfirmed).toBe(true)
     })
 
     it('changeStatus で eventId・userId・status を付けて mutate する', () => {
+      // Arrange
       const queryClient = new QueryClient()
       const { result } = renderHook(() => useEventParticipants('circle-1', 'event-1'), {
         wrapper: createWrapper(queryClient),
       })
 
+      // Act
       result.current.changeStatus('u1', 'confirmed')
 
+      // Assert
       expect(mockUpdateMutate).toHaveBeenCalledWith({
         id: 'event-1',
         userId: 'u1',
@@ -121,16 +132,19 @@ describe('useEventParticipants', () => {
     })
 
     it('bulkUpdate で入力を snake_case に変換して mutate する', () => {
+      // Arrange
       const queryClient = new QueryClient()
       const { result } = renderHook(() => useEventParticipants('circle-1', 'event-1'), {
         wrapper: createWrapper(queryClient),
       })
 
+      // Act
       result.current.bulkUpdate([
         { userId: 'u1', status: 'confirmed' },
         { userId: 'u2', status: 'rejected' },
       ])
 
+      // Assert
       expect(mockBulkMutate).toHaveBeenCalledWith({
         id: 'event-1',
         data: {
@@ -142,7 +156,22 @@ describe('useEventParticipants', () => {
       })
     })
 
+    // TODO(Copilot): useUpdateParticipantStatus / useBulkUpdateParticipants に渡された options を
+    //   beforeEach で保持し（confirmOptions と同じ方法）、onSuccess を呼んで検証する
+    it.todo('ステータス変更成功時に参加者一覧のクエリを無効化する', () => {
+      // Arrange
+      // Act
+      // Assert
+    })
+
+    it.todo('一括更新成功時に参加者一覧のクエリを無効化する', () => {
+      // Arrange
+      // Act
+      // Assert
+    })
+
     it('confirm 成功時に参加者一覧とイベント一覧のクエリを無効化する', () => {
+      // Arrange
       mockConfirmMutate.mockImplementation(() => {
         confirmOptions?.mutation?.onSuccess?.()
       })
@@ -152,8 +181,10 @@ describe('useEventParticipants', () => {
         wrapper: createWrapper(queryClient),
       })
 
+      // Act
       result.current.confirm()
 
+      // Assert
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['participants', 'event-1'] })
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['events', 'circle-1'] })
     })
@@ -161,15 +192,18 @@ describe('useEventParticipants', () => {
 
   describe('異常系', () => {
     it('eventId が空のとき各操作で mutate は呼ばれない', () => {
+      // Arrange
       const queryClient = new QueryClient()
       const { result } = renderHook(() => useEventParticipants('circle-1', ''), {
         wrapper: createWrapper(queryClient),
       })
 
+      // Act
       result.current.changeStatus('u1', 'confirmed')
       result.current.bulkUpdate([{ userId: 'u1', status: 'confirmed' }])
       result.current.confirm()
 
+      // Assert
       expect(mockUpdateMutate).not.toHaveBeenCalled()
       expect(mockBulkMutate).not.toHaveBeenCalled()
       expect(mockConfirmMutate).not.toHaveBeenCalled()

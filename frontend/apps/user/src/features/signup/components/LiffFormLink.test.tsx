@@ -14,8 +14,13 @@ describe('LiffFormLink', () => {
 
   describe('正常系', () => {
     it('ボタンをクリックすると新規タブで LIFF フォームが開く', () => {
+      // Arrange
       render(<LiffFormLink />)
+
+      // Act
       fireEvent.click(screen.getByRole('button', { name: '登録フォームを開く' }))
+
+      // Assert
       expect(window.open).toHaveBeenCalledWith(
         expect.any(String),
         '_blank',

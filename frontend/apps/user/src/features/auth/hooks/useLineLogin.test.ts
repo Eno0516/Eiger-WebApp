@@ -38,50 +38,62 @@ describe('useLineLogin', () => {
 
   describe('正常系', () => {
     it('ログイン済みなら lineAuth に ID トークンを渡し、返ったトークンで login する', async () => {
+      // Arrange
       mockLineAuth.mockResolvedValue({ token: 'jwt-token', is_new_user: false })
       const { result } = renderHook(() => useLineLogin())
 
+      // Act
       await act(async () => {
         await result.current.loginWithLine()
       })
 
+      // Assert
       expect(mockLineAuth).toHaveBeenCalledWith({ id_token: 'id-token' })
       expect(mockLogin).toHaveBeenCalledWith('jwt-token')
     })
 
     it('新規ユーザーなら { isNewUser: true } を返す', async () => {
+      // Arrange
       mockLineAuth.mockResolvedValue({ token: 'jwt-token', is_new_user: true })
       const { result } = renderHook(() => useLineLogin())
 
+      // Act
       let out: Awaited<ReturnType<typeof result.current.loginWithLine>>
       await act(async () => {
         out = await result.current.loginWithLine()
       })
 
+      // Assert
       expect(out!).toEqual({ isNewUser: true })
     })
 
     it('既存ユーザーなら { isNewUser: false } を返す', async () => {
+      // Arrange
       mockLineAuth.mockResolvedValue({ token: 'jwt-token', is_new_user: false })
       const { result } = renderHook(() => useLineLogin())
 
+      // Act
       let out: Awaited<ReturnType<typeof result.current.loginWithLine>>
       await act(async () => {
         out = await result.current.loginWithLine()
       })
 
+      // Assert
       expect(out!).toEqual({ isNewUser: false })
     })
 
     it('LINE 未ログインなら liff.login を呼び null を返す', async () => {
+      // Arrange
       mockLiffIsLoggedIn.mockReturnValue(false)
       const { result } = renderHook(() => useLineLogin())
 
+      // Act
       let out: Awaited<ReturnType<typeof result.current.loginWithLine>>
       await act(async () => {
         out = await result.current.loginWithLine()
       })
 
+      // Assert
       expect(out!).toBeNull()
       expect(mockLiffLogin).toHaveBeenCalledTimes(1)
       expect(mockLineAuth).not.toHaveBeenCalled()
@@ -90,27 +102,33 @@ describe('useLineLogin', () => {
 
   describe('異常系', () => {
     it('ID トークンが取得できないとき error を設定し null を返す', async () => {
+      // Arrange
       mockLiffGetIDToken.mockReturnValue(null)
       const { result } = renderHook(() => useLineLogin())
 
+      // Act
       let out: Awaited<ReturnType<typeof result.current.loginWithLine>>
       await act(async () => {
         out = await result.current.loginWithLine()
       })
 
+      // Assert
       expect(out!).toBeNull()
       expect(result.current.error).toBe('LINE ログインに失敗しました。もう一度お試しください。')
     })
 
     it('lineAuth が失敗したとき error を設定し null を返す', async () => {
+      // Arrange
       mockLineAuth.mockRejectedValue(new Error('network error'))
       const { result } = renderHook(() => useLineLogin())
 
+      // Act
       let out: Awaited<ReturnType<typeof result.current.loginWithLine>>
       await act(async () => {
         out = await result.current.loginWithLine()
       })
 
+      // Assert
       expect(out!).toBeNull()
       expect(result.current.error).toBe('LINE ログインに失敗しました。もう一度お試しください。')
     })

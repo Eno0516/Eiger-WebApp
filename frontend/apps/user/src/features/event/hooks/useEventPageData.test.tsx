@@ -96,11 +96,15 @@ describe('useEventPageData', () => {
 
   describe('正常系', () => {
     it('API のイベントを EventDetail（date は YYYY-MM-DD）に変換して返す', () => {
+      // Arrange
       const queryClient = new QueryClient()
+
+      // Act
       const { result } = renderHook(() => useEventPageData('circle-1', 'event-1'), {
         wrapper: createWrapper(queryClient),
       })
 
+      // Assert
       expect(result.current.event).toEqual({
         id: 'event-1',
         circleId: 'circle-1',
@@ -113,48 +117,64 @@ describe('useEventPageData', () => {
     })
 
     it('参加状況が未取得のとき myStatus は none になる', () => {
+      // Arrange
       state.myStatus = undefined
       const queryClient = new QueryClient()
+
+      // Act
       const { result } = renderHook(() => useEventPageData('circle-1', 'event-1'), {
         wrapper: createWrapper(queryClient),
       })
 
+      // Assert
       expect(result.current.myStatus).toBe('none')
     })
 
     it('確定メンバーを ConfirmedMember[] に変換して返す', () => {
+      // Arrange
       const queryClient = new QueryClient()
+
+      // Act
       const { result } = renderHook(() => useEventPageData('circle-1', 'event-1'), {
         wrapper: createWrapper(queryClient),
       })
 
+      // Assert
       expect(result.current.confirmedMembers).toEqual([{ userId: 'u1' }, { userId: 'u2' }])
     })
 
     it('いずれかの取得中は isLoading が true になる', () => {
+      // Arrange
       state.isConfirmedLoading = true
       const queryClient = new QueryClient()
+
+      // Act
       const { result } = renderHook(() => useEventPageData('circle-1', 'event-1'), {
         wrapper: createWrapper(queryClient),
       })
 
+      // Assert
       expect(result.current.isLoading).toBe(true)
     })
 
     it('apply を呼ぶと useApplyEvent の mutate が eventId 付きで呼ばれる', () => {
+      // Arrange
       const queryClient = new QueryClient()
       const { result } = renderHook(() => useEventPageData('circle-1', 'event-1'), {
         wrapper: createWrapper(queryClient),
       })
 
+      // Act
       act(() => {
         result.current.apply()
       })
 
+      // Assert
       expect(mockMutate).toHaveBeenCalledWith({ id: 'event-1' })
     })
 
     it('申請成功後に参加状況のクエリが無効化される', () => {
+      // Arrange
       mockMutate.mockImplementation(() => {
         lastApplyOptions?.mutation?.onSuccess?.()
       })
@@ -164,35 +184,44 @@ describe('useEventPageData', () => {
         wrapper: createWrapper(queryClient),
       })
 
+      // Act
       act(() => {
         result.current.apply()
       })
 
+      // Assert
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['my-status', 'event-1'] })
     })
   })
 
   describe('異常系', () => {
     it('一覧に該当イベントがないとき event は null になる', () => {
+      // Arrange
       state.events = []
       const queryClient = new QueryClient()
+
+      // Act
       const { result } = renderHook(() => useEventPageData('circle-1', 'event-1'), {
         wrapper: createWrapper(queryClient),
       })
 
+      // Assert
       expect(result.current.event).toBeNull()
     })
 
     it('eventId が空のとき apply しても mutate は呼ばれない', () => {
+      // Arrange
       const queryClient = new QueryClient()
       const { result } = renderHook(() => useEventPageData('circle-1', ''), {
         wrapper: createWrapper(queryClient),
       })
 
+      // Act
       act(() => {
         result.current.apply()
       })
 
+      // Assert
       expect(mockMutate).not.toHaveBeenCalled()
     })
   })

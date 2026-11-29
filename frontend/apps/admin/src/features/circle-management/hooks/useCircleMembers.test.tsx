@@ -59,28 +59,36 @@ describe('useCircleMembers', () => {
 
   describe('正常系', () => {
     it('API のメンバーを CircleMember[] に変換して返す', () => {
+      // Arrange
       const queryClient = new QueryClient()
+
+      // Act
       const { result } = renderHook(() => useCircleMembers('circle-1'), {
         wrapper: createWrapper(queryClient),
       })
 
+      // Assert
       expect(result.current.members).toEqual([
         { circleId: 'circle-1', userId: 'u1', role: 'member', joinedAt: '2026-01-01T00:00:00Z' },
       ])
     })
 
     it('changeRole で circleId・userId・role を付けて mutate する', () => {
+      // Arrange
       const queryClient = new QueryClient()
       const { result } = renderHook(() => useCircleMembers('circle-1'), {
         wrapper: createWrapper(queryClient),
       })
 
+      // Act
       result.current.changeRole('u1', 'admin')
 
+      // Assert
       expect(mockMutate).toHaveBeenCalledWith({ id: 'circle-1', userId: 'u1', data: { role: 'admin' } })
     })
 
     it('ロール変更成功時にメンバー一覧のクエリを無効化する', () => {
+      // Arrange
       mockMutate.mockImplementation(() => {
         lastUpdateOptions?.mutation?.onSuccess?.()
       })
@@ -90,21 +98,26 @@ describe('useCircleMembers', () => {
         wrapper: createWrapper(queryClient),
       })
 
+      // Act
       result.current.changeRole('u1', 'admin')
 
+      // Assert
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['members', 'circle-1'] })
     })
   })
 
   describe('異常系', () => {
     it('circleId が空のとき changeRole しても mutate は呼ばれない', () => {
+      // Arrange
       const queryClient = new QueryClient()
       const { result } = renderHook(() => useCircleMembers(''), {
         wrapper: createWrapper(queryClient),
       })
 
+      // Act
       result.current.changeRole('u1', 'admin')
 
+      // Assert
       expect(mockMutate).not.toHaveBeenCalled()
     })
   })

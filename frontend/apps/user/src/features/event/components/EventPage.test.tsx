@@ -19,20 +19,29 @@ describe('EventPage', () => {
     })
 
     it('myStatus=none のとき「フォームに回答する」ボタンが表示される', () => {
+      // Arrange（なし）
+      // Act
       render(<EventPage event={mockEvent} myStatus="none" confirmedMembers={[]} isLoading={false} onApply={vi.fn()} />)
 
+      // Assert
       expect(screen.getByRole('button', { name: 'フォームに回答する' })).toBeInTheDocument()
     })
 
     it('myStatus=applied のとき「審査中」バッジが表示される', () => {
+      // Arrange（なし）
+      // Act
       render(<EventPage event={mockEvent} myStatus="applied" confirmedMembers={[]} isLoading={false} onApply={vi.fn()} />)
 
+      // Assert
       expect(screen.getByText('審査中')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'フォームに回答する' })).not.toBeInTheDocument()
     })
 
     it('myStatus=confirmed のとき参加メンバー一覧と LINE グループリンクが表示される', () => {
+      // Arrange
       const confirmedEvent = { ...mockEvent, confirmedAt: '2026-05-01T00:00:00Z' }
+
+      // Act
       render(
         <EventPage
           event={confirmedEvent}
@@ -43,13 +52,17 @@ describe('EventPage', () => {
         />
       )
 
+      // Assert
       expect(screen.getByText('u1')).toBeInTheDocument()
       expect(screen.getByRole('link', { name: 'LINE グループに参加する' })).toBeInTheDocument()
     })
 
     it('myStatus=rejected のとき「今回は参加できません」が表示される', () => {
+      // Arrange（なし）
+      // Act
       render(<EventPage event={mockEvent} myStatus="rejected" confirmedMembers={[]} isLoading={false} onApply={vi.fn()} />)
 
+      // Assert
       expect(screen.getByText('今回は参加できません')).toBeInTheDocument()
     })
   })

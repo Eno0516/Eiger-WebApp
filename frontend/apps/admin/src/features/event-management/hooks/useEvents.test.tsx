@@ -76,11 +76,15 @@ describe('useEvents', () => {
 
   describe('正常系', () => {
     it('API のイベントを Event[]（date は YYYY-MM-DD）に変換して返す', () => {
+      // Arrange
       const queryClient = new QueryClient()
+
+      // Act
       const { result } = renderHook(() => useEvents('circle-1'), {
         wrapper: createWrapper(queryClient),
       })
 
+      // Assert
       expect(result.current.events[0]).toMatchObject({
         id: 'event-1',
         circleId: 'circle-1',
@@ -89,11 +93,13 @@ describe('useEvents', () => {
     })
 
     it('createEvent で date を ISO 形式（T00:00:00Z）にして mutate する', () => {
+      // Arrange
       const queryClient = new QueryClient()
       const { result } = renderHook(() => useEvents('circle-1'), {
         wrapper: createWrapper(queryClient),
       })
 
+      // Act
       result.current.createEvent({
         title: '新規イベント',
         date: '2026-08-15',
@@ -103,6 +109,7 @@ describe('useEvents', () => {
         lineGroupUrl: 'https://line.example.com',
       })
 
+      // Assert
       expect(mockMutate).toHaveBeenCalledWith(
         {
           circleId: 'circle-1',
@@ -120,6 +127,7 @@ describe('useEvents', () => {
     })
 
     it('作成成功時にイベント一覧のクエリを無効化し、onSuccess を呼ぶ', () => {
+      // Arrange
       mockMutate.mockImplementation((_vars, options) => {
         lastCreateOptions?.mutation?.onSuccess?.()
         options?.onSuccess?.()
@@ -131,6 +139,7 @@ describe('useEvents', () => {
         wrapper: createWrapper(queryClient),
       })
 
+      // Act
       result.current.createEvent(
         {
           title: '新規イベント',
@@ -143,6 +152,7 @@ describe('useEvents', () => {
         { onSuccess },
       )
 
+      // Assert
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['events', 'circle-1'] })
       expect(onSuccess).toHaveBeenCalledTimes(1)
     })
@@ -150,11 +160,13 @@ describe('useEvents', () => {
 
   describe('異常系', () => {
     it('circleId が空のとき createEvent しても mutate は呼ばれない', () => {
+      // Arrange
       const queryClient = new QueryClient()
       const { result } = renderHook(() => useEvents(''), {
         wrapper: createWrapper(queryClient),
       })
 
+      // Act
       result.current.createEvent({
         title: '新規イベント',
         date: '2026-08-15',
@@ -164,6 +176,7 @@ describe('useEvents', () => {
         lineGroupUrl: 'https://line.example.com',
       })
 
+      // Assert
       expect(mockMutate).not.toHaveBeenCalled()
     })
   })
