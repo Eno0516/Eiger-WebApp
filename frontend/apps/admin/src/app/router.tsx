@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AdminLayout } from '@app/layouts/AdminLayout'
 import { CirclesPage } from '../pages/CirclesPage'
 import { CircleDetailPage } from '../pages/CircleDetailPage'
+import { CircleMembersPage } from '../pages/CircleMembersPage'
 import { EventsPage } from '../pages/EventsPage'
 import { EventDetailPage } from '../pages/EventDetailPage'
 
@@ -19,7 +20,7 @@ export function AppRouter() {
         {/* サークル詳細：別タブで開く独立レイアウト */}
         <Route path="/admin/circles/:id" element={<CircleDetailPage />}>
           <Route index element={<Navigate to="members" replace />} />
-          <Route path="members" element={<div>メンバー管理（未実装）</div>} />
+          <Route path="members" element={<CircleMembersPage />} />
           <Route path="events" element={<EventsPage />} />
           <Route path="events/new" element={<div>イベント作成（未実装）</div>} />
           <Route path="events/:eventId" element={<EventDetailPage />} />
