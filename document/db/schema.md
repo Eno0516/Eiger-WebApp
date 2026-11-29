@@ -5,8 +5,8 @@
 | データ種別 | 保存先 | 理由 |
 |-----------|--------|------|
 | 認証・権限・広告用属性・表示名 | app DB | 認証・権限制御・広告ターゲティングに必要 |
-| 本名（初期登録時） | Google Sheets のみ | 個人情報非保持の原則 |
-| 緊急連絡先などサークル固有情報 | Google Sheets のみ | 個人情報非保持の原則 |
+| 本名（アプリ登録時） | Google Sheets のみ | 個人情報非保持の原則 |
+| 緊急連絡先などサークル固有情報（サークル参加時） | Google Sheets のみ | 個人情報非保持の原則 |
 
 Sheets の行は `users.id`（app UUID）をキーとして管理する。
 
@@ -43,12 +43,13 @@ CREATE TABLE users (
 
 ### user_profiles
 
-アプリ内プロフィール。`users` と 1:1 対応。初期登録完了時に作成。
+アプリ内プロフィール。`users` と 1:1 対応。アプリ登録完了時に作成。
+大学・学部・学年は広告ターゲティング用としてアプリ登録時に収集する（サークル参加時ではない）。
 
 ```sql
 CREATE TABLE user_profiles (
   user_id      UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-  display_name VARCHAR(255) NOT NULL,  -- 部内あだ名（個人特定不可のもの）
+  display_name VARCHAR(255) NOT NULL,  -- ニックネーム
   university   VARCHAR(255),           -- 広告ターゲティング用
   faculty      VARCHAR(255),           -- 広告ターゲティング用
   grade        SMALLINT,               -- 学年（1〜4）。留年時は本人が更新
@@ -90,7 +91,6 @@ CREATE TABLE circles (
   id                   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name                 VARCHAR(255) NOT NULL,
   description          TEXT NOT NULL DEFAULT '',
-  application_form_url TEXT NOT NULL DEFAULT '',  -- 参加申請 LIFF フォーム URL
   spreadsheet_id       VARCHAR(255) NOT NULL DEFAULT '',  -- サークル固有 Sheets ID
   uuid_column          VARCHAR(10) NOT NULL DEFAULT 'A',  -- Sheets 内の UUID カラム位置
   created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -129,9 +129,9 @@ CREATE TABLE circle_members (
 ```
 LINE ログイン
   → users レコード作成（is_registered = false）
-        ↓ 初期登録（LIFF フォーム送信）
+        ↓ アプリ登録（ニックネーム・大学・学部・学年を入力）
   → is_registered = true、user_profiles レコード作成
-        ↓ サークル参加申請
+        ↓ サークル参加申請（サークル専用フォームに回答 → スプレッドシートへ）
   → circle_members: visitor
         ↓ admin が承認
   → circle_members: member または admin

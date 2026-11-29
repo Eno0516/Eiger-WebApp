@@ -62,6 +62,7 @@ CREATE TABLE forms (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     circle_id   UUID NOT NULL REFERENCES circles(id) ON DELETE CASCADE,
     title       VARCHAR(255) NOT NULL,
+    type        VARCHAR(20) NOT NULL CHECK (type IN ('application', 'event', 'survey')),
     created_by  UUID NOT NULL REFERENCES users(id),
     closes_at   TIMESTAMPTZ,     -- NULL = 締め切りなし
     created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),

@@ -150,6 +150,8 @@ func (c *UserController) GetUser(ctx context.Context, req gen.GetUserRequestObje
 
 ### 2. テスト骨格を先に作成（Claude）
 
+テスト対象1つにつきトップレベルのテスト関数を1つ作り、`t.Run` で「正常系 / 異常系 → ケース」に分ける（詳細は [document/tests/tests.md](../document/tests/tests.md)）。
+
 ```go
 // usecase/user/get_user_test.go
 package user_test
@@ -159,19 +161,25 @@ import (
     "github.com/stretchr/testify/assert"
 )
 
-func TestGetUser_Success(t *testing.T) {
-    // Arrange
-    // TODO: mock repository をセットアップ
+func TestGetUserUseCase_Execute(t *testing.T) {
+    t.Run("正常系", func(t *testing.T) {
+        t.Run("ユーザーが存在する場合ユーザーを返す", func(t *testing.T) {
+            // Arrange
+            // TODO: mock repository をセットアップ
 
-    // Act
-    // TODO: usecase を実行
+            // Act
+            // TODO: usecase を実行
 
-    // Assert
-    // TODO: 返り値を検証
-}
+            // Assert
+            // TODO: 返り値を検証
+        })
+    })
 
-func TestGetUser_NotFound(t *testing.T) {
-    // Arrange / Act / Assert
+    t.Run("異常系", func(t *testing.T) {
+        t.Run("ユーザーが存在しない場合NotFoundを返す", func(t *testing.T) {
+            // Arrange / Act / Assert
+        })
+    })
 }
 ```
 
