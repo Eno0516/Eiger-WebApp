@@ -32,3 +32,10 @@ type LocationReportRepository interface {
 	// LatestByCar は、車の最新の申告を返す。
 	LatestByCar(ctx context.Context, carID string) (entity.LocationReport, error)
 }
+
+// ReturnRecorder は、返却(予約の更新)と、返却時の駐車場所の申告(任意)を、まとめて保存する。
+// 実装は、「両方が保存される」か「どちらも保存されない」かのどちらかを保証すること
+// (位置だけが申告されて返却されない、などの中途半端な状態を残さない)。
+type ReturnRecorder interface {
+	RecordReturn(ctx context.Context, returned entity.Reservation, parking *entity.LocationReport) error
+}

@@ -12,7 +12,7 @@ import (
 )
 
 func newReturn(e *testutil.Env) *reservation.ReturnUseCase {
-	return reservation.NewReturn(e.Reservations, e.Locations, e.Members, e.Clock)
+	return reservation.NewReturn(e.Reservations, e.Returns, e.Members, e.Clock)
 }
 
 func TestReturn(t *testing.T) {
@@ -96,4 +96,23 @@ func TestReturn(t *testing.T) {
 			t.Errorf("ErrNotOwner を期待: %v", err)
 		}
 	})
+
+	t.Run("保存に失敗したら、そのエラーを返す(成功したように見せない)", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		r := e.SeedInUse(t, testutil.Member1, 1, 3)
+		uc := reservation.NewReturn(e.Reservations, failingRecorder{}, e.Members, e.Clock)
+
+		_, err := uc.Execute(ctx, reservation.ReturnInput{ReservationID: r.ID, MemberID: testutil.Member1, DistanceKm: 10})
+		if !errors.Is(err, errRecordFailed) {
+			t.Errorf("保存のエラーがそのまま返るはず: %v", err)
+		}
+	})
+}
+
+var errRecordFailed = errors.New("保存に失敗")
+
+type failingRecorder struct{}
+
+func (failingRecorder) RecordReturn(context.Context, entity.Reservation, *entity.LocationReport) error {
+	return errRecordFailed
 }
