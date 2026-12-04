@@ -52,7 +52,9 @@ CREATE TABLE car_location_reports (
     member_id      text        NOT NULL,
     link           text        NOT NULL,
     note           text        NOT NULL DEFAULT '',
-    reported_at    timestamptz NOT NULL
+    reported_at    timestamptz NOT NULL,
+
+    CONSTRAINT car_location_reports_link_present CHECK (link <> '')
 );
 
 -- 車ごとの最新の申告を引くための索引。

@@ -38,7 +38,7 @@ func newHandler(e *testutil.Env, dir membership.Directory) http.Handler {
 		CreateReservation: reservation.NewCreate(e.Cars, e.Reservations, dir, e.Clock, e.IDs),
 		CancelReservation: reservation.NewCancel(e.Reservations, dir),
 		StartReservation:  reservation.NewStart(e.Reservations, dir),
-		ReturnReservation: reservation.NewReturn(e.Reservations, e.Locations, dir, e.Clock),
+		ReturnReservation: reservation.NewReturn(e.Reservations, e.Returns, dir, e.Clock),
 		ListByRange:       reservation.NewListByRange(e.Reservations, dir),
 		ListMine:          reservation.NewListMine(e.Reservations, dir),
 		ReportLocation:    location.NewReport(e.Reservations, e.Locations, dir, e.Clock),

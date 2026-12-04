@@ -54,15 +54,20 @@ func NewHandler(deps Deps) http.Handler {
 		cars         repository.CarRepository
 		reservations repository.ReservationRepository
 		locations    repository.LocationReportRepository
+		returns      repository.ReturnRecorder
 	)
 	if deps.DB != nil {
 		cars = postgres.NewCarRepository(deps.DB)
 		reservations = postgres.NewReservationRepository(deps.DB)
 		locations = postgres.NewLocationReportRepository(deps.DB)
+		returns = postgres.NewReturnRecorder(deps.DB)
 	} else {
+		memReservations := memory.NewReservationRepository()
+		memLocations := memory.NewLocationReportRepository()
 		cars = memory.NewCarRepository()
-		reservations = memory.NewReservationRepository()
-		locations = memory.NewLocationReportRepository()
+		reservations = memReservations
+		locations = memLocations
+		returns = memory.NewReturnRecorder(memReservations, memLocations)
 	}
 	clock := system.Clock{}
 	ids := system.RandomID{}
@@ -72,7 +77,7 @@ func NewHandler(deps Deps) http.Handler {
 		CreateReservation: reservation.NewCreate(cars, reservations, deps.Members, clock, ids),
 		CancelReservation: reservation.NewCancel(reservations, deps.Members),
 		StartReservation:  reservation.NewStart(reservations, deps.Members),
-		ReturnReservation: reservation.NewReturn(reservations, locations, deps.Members, clock),
+		ReturnReservation: reservation.NewReturn(reservations, returns, deps.Members, clock),
 		ListByRange:       reservation.NewListByRange(reservations, deps.Members),
 		ListMine:          reservation.NewListMine(reservations, deps.Members),
 		ReportLocation:    location.NewReport(reservations, locations, deps.Members, clock),
