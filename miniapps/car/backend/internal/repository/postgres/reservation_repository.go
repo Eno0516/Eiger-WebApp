@@ -52,12 +52,17 @@ func scanReservation(row pgx.Row) (entity.Reservation, error) {
 // Save は予約を保存する(同じ ID なら更新)。時間帯が重なる場合は、DB の排他制約が拒否し、
 // domain.ErrReservationConflict を返す。usecase の事前チェックをすり抜けた同時予約も、ここで防がれる。
 func (r *ReservationRepository) Save(ctx context.Context, res entity.Reservation) error {
+	return saveReservation(ctx, r.db, res)
+}
+
+// saveReservation は、pool でもトランザクションでも使えるように、実行元を引数で受け取る。
+func saveReservation(ctx context.Context, db execer, res entity.Reservation) error {
 	var returnedAt *time.Time
 	if !res.ReturnedAt.IsZero() {
 		t := res.ReturnedAt
 		returnedAt = &t
 	}
-	_, err := r.db.Exec(ctx, `
+	_, err := db.Exec(ctx, `
 		INSERT INTO car_reservations (`+reservationColumns+`)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 		ON CONFLICT (id) DO UPDATE SET

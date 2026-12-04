@@ -21,7 +21,11 @@ func NewLocationReportRepository(db *pgxpool.Pool) *LocationReportRepository {
 }
 
 func (r *LocationReportRepository) Save(ctx context.Context, rep entity.LocationReport) error {
-	_, err := r.db.Exec(ctx, `
+	return saveLocationReport(ctx, r.db, rep)
+}
+
+func saveLocationReport(ctx context.Context, db execer, rep entity.LocationReport) error {
+	_, err := db.Exec(ctx, `
 		INSERT INTO car_location_reports (car_id, circle_id, reservation_id, member_id, link, note, reported_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7)`,
 		rep.CarID, rep.CircleID, rep.ReservationID, rep.MemberID, rep.Link.String(), rep.Note, rep.ReportedAt)
