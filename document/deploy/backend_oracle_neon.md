@@ -54,9 +54,20 @@ cp .env.backend.prod.example .env.backend.prod
 
 ## 4. 起動
 
+Backend イメージは GitHub Actions でビルドし、GHCR（`ghcr.io/eno0516/eiger-backend`）に push したものを使う。
+VM（VM.Standard.E2.1.Micro / メモリ 1GB）上で Go のビルドを行うとメモリ不足になるため、VM ではビルドしない。
+
+手動で起動する場合（GHCR のパッケージが private のときは先にログインが必要）:
+
 ```bash
-docker compose -f docker-compose.backend.prod.yml --env-file .env.backend.prod up -d --build
+# GitHub の Personal Access Token（read:packages 権限）でログイン
+echo "<PAT>" | docker login ghcr.io -u <GitHub ユーザー名> --password-stdin
+
+docker compose -f docker-compose.backend.prod.yml --env-file .env.backend.prod pull
+docker compose -f docker-compose.backend.prod.yml --env-file .env.backend.prod up -d
 ```
+
+`BACKEND_IMAGE` を指定しない場合は `:latest` タグが使われる。
 
 確認:
 
@@ -78,6 +89,27 @@ GitHub Secrets に以下を設定します。
 - `OCI_APP_DIR` : VM 上のリポジトリ絶対パス（例: `/home/ubuntu/eiger`）
 
 `main` への push で自動デプロイされます。
+
+処理の流れ:
+
+1. `build` ジョブ: `backend/Dockerfile` からイメージをビルドし、GHCR に `:<コミット SHA>` と `:latest` で push
+2. `deploy` ジョブ: SSH で VM に入り、`GITHUB_TOKEN` で GHCR にログイン → `:<コミット SHA>` のイメージを pull → `up -d`
+
+GHCR へのログインは `GITHUB_TOKEN` を使うため、追加の Secret は不要です。
+
+> VM を A1.Flex（Arm）に変更する場合は、ワークフローの `platforms` に `linux/arm64` を追加すること。
+
+### メモリ対策（推奨）
+
+E2.1.Micro はメモリ 1GB のため、念のためスワップを追加しておく。
+
+```bash
+sudo fallocate -l 2G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+```
 
 ## 6. Render との運用差分
 

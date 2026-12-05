@@ -1,8 +1,8 @@
 services:
   backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
+    # イメージは GitHub Actions でビルドして GHCR に push したものを使う（VM 上ではビルドしない）
+    # BACKEND_IMAGE はデプロイ時にワークフローからコミット SHA タグ付きで渡される
+    image: ${BACKEND_IMAGE:-ghcr.io/eno0516/eiger-backend:latest}
     restart: unless-stopped
     env_file:
       - ./.env.backend.prod
