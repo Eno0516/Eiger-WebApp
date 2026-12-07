@@ -6,8 +6,9 @@ backend/coverage.out
 backend/coverage.html
 
 # Frontend
-frontend/node_modules/
-frontend/dist/
+frontend/**/node_modules/
+frontend/**/dist/
+frontend/**/*.tsbuildinfo
 frontend/coverage/
 frontend/.env.local
 

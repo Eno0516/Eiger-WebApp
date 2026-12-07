@@ -1,0 +1,12 @@
+post:
+  summary: ログアウト
+  operationId: logout
+  tags:
+    - auth
+  responses:
+    "200":
+      description: ログアウト成功（JWT はステートレスのためサーバー側処理なし）
+      content:
+        application/json:
+          schema:
+            $ref: "../../components/schemas/MessageResponse.yaml"

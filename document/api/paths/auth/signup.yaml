@@ -1,0 +1,52 @@
+post:
+  summary: 初期登録（LIFFフォーム）
+  operationId: signup
+  tags:
+    - auth
+  security:
+    - BearerAuth: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          required: [display_name, university, faculty, grade]
+          properties:
+            display_name:
+              type: string
+              example: "山田太郎"
+            university:
+              type: string
+              example: "大阪大学"
+            faculty:
+              type: string
+              example: "工学部"
+            grade:
+              type: integer
+              example: 2
+  responses:
+    "201":
+      description: 登録成功
+      content:
+        application/json:
+          schema:
+            $ref: "../../components/schemas/RegisterResponse.yaml"
+    "400":
+      description: バリデーションエラー
+      content:
+        application/json:
+          schema:
+            $ref: "../../components/schemas/Error.yaml"
+    "401":
+      description: 認証エラー
+      content:
+        application/json:
+          schema:
+            $ref: "../../components/schemas/Error.yaml"
+    "409":
+      description: 既に登録済み
+      content:
+        application/json:
+          schema:
+            $ref: "../../components/schemas/Error.yaml"

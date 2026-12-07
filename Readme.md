@@ -83,3 +83,19 @@ docker compose -f docker-compose.dev.yml up
 ```
 
 詳細は各ディレクトリの README を参照。
+
+---
+
+## バックエンド本番デプロイ（Oracle Cloud + Neon）
+
+- Compose 定義: `docker-compose.backend.prod.yml`
+- Caddy 設定: `deploy/oci/Caddyfile`
+- 環境変数テンプレ: `.env.backend.prod.example`
+- 手順書: `document/deploy/backend_oracle_neon.md`
+
+最短起動コマンド:
+
+```bash
+cp .env.backend.prod.example .env.backend.prod
+docker compose -f docker-compose.backend.prod.yml --env-file .env.backend.prod up -d --build
+```

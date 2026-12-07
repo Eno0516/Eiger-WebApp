@@ -1,0 +1,50 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install:*)",
+      "Bash(go build:*)",
+      "Bash(npm test *)",
+      "Bash(npx vitest *)",
+      "Bash(go test *)",
+      "Bash(git -C c:/Users/enoro/Eiger-WebApp diff --name-only HEAD~5..HEAD)",
+      "Bash(xargs grep *)",
+      "Bash(git rm *)",
+      "Bash(mkdir -p \"c:/Users/enoro/Eiger-WebApp/document/api/dist\")",
+      "Bash(npx --yes @redocly/cli bundle openapi.yaml -o dist/openapi.yaml)",
+      "Bash(npx @redocly/cli@latest bundle openapi.yaml -o dist/openapi.yaml)",
+      "Bash(npm view *)",
+      "Bash(Get-Content \"C:\\\\Users\\\\enoro\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\c--Users-enoro-Eiger-WebApp\\\\19f9cb42-a10e-44a2-ab70-4004e04e91dd\\\\tasks\\\\bkibh584f.output\" -ErrorAction SilentlyContinue)",
+      "Bash(npx @redocly/cli@2.1.4 bundle openapi.yaml -o dist/openapi.yaml)",
+      "Bash(go run *)",
+      "Bash(docker exec *)",
+      "Bash(git check-ignore *)",
+      "Bash(git status *)",
+      "Bash(cat AppError.ts)",
+      "Bash(cat AppError.tsx)",
+      "Bash(cat components/schemas/CircleMember.yaml)",
+      "Bash(cat components/schemas/Circle.yaml)",
+      "Bash(cat components/schemas/MessageResponse.yaml)",
+      "Bash(rm \"document/api/paths/admin/users/{id}/role.yaml\" && find document/api/paths/admin -type d)",
+      "Bash(cd /c/Users/enoro/Eiger-WebApp/frontend/gen/src && grep -rl \"UpdateCircleMemberRole\\\\|UpdateUserRole\\\\|updateUserRole\" . 2>/dev/null)",
+      "Read(//c/c/Users/enoro/Eiger-WebApp/frontend/gen/**)",
+      "Bash(cd /c/Users/enoro/Eiger-WebApp/frontend/apps/admin/src && find . -path ./node_modules -prune -o -iname \"*circle*\" -print)",
+      "Read(//c/c/Users/enoro/Eiger-WebApp/frontend/apps/admin/**)",
+      "Bash(cd /c/Users/enoro/Eiger-WebApp/backend && grep -rn \"EventHandler\\\\|eventHandler\" --include=\"*.go\" .)",
+      "Read(//c/c/Users/enoro/Eiger-WebApp/**)",
+      "PowerShell(head -5)",
+      "Bash(docker context *)",
+      "Bash(go version *)",
+      "Bash(npx orval *)",
+      "Bash(node install.js)",
+      "Bash(cat /c/Users/enoro/AppData/Local/Temp/claude/c--Users-enoro-Eiger-WebApp/19f9cb42-a10e-44a2-ab70-4004e04e91dd/tasks/bn5okj7mp.output)",
+      "Read(//c/Users/enoro/AppData/Local/Temp/claude/c--Users-enoro-Eiger-WebApp/19f9cb42-a10e-44a2-ab70-4004e04e91dd/tasks/**)",
+      "Bash(git -C \"c:/Users/enoro/Eiger-WebApp\" status --short frontend/orval.config.*)",
+      "Bash(git fetch *)"
+    ],
+    "additionalDirectories": [
+      "c:\\Users\\enoro\\Eiger-WebApp\\document\\api\\paths\\auth",
+      "c:\\Users\\enoro\\Eiger-WebApp\\frontend\\apps\\user\\src\\features\\auth\\components",
+      "C:\\Users\\enoro\\Eiger-WebApp\\document\\api\\paths\\admin\\users\\{id}"
+    ]
+  }
+}

@@ -89,8 +89,6 @@ miniapps/<name>/
 - 新規追加するときは、必要な理由（代替案と比べてなぜか）を issue / PR に書く
 - 参考元（citrus）の依存は、必要になるまで移植しない（例: react-markdown, remark-gfm）
 
----
-
 ## 一般ルール
 
 - 返答は **日本語** で行う

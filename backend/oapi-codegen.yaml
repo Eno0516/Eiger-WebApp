@@ -1,0 +1,9 @@
+# oapi-codegen 設定
+# 実行方法: backend/ ディレクトリで以下を実行する
+#   go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@latest --config oapi-codegen.yaml ../document/api/dist/openapi.yaml
+package: gen
+generate:
+  chi-server: true
+  strict-server: true
+  models: true
+output: gen/api.go

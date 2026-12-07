@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net/http"
@@ -10,13 +11,23 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/enoro/eiger-webapp/backend/gen"
+	"github.com/enoro/eiger-webapp/backend/internal/controller"
 	"github.com/enoro/eiger-webapp/backend/internal/infrastructure/config"
 	"github.com/enoro/eiger-webapp/backend/internal/infrastructure/database"
 	"github.com/enoro/eiger-webapp/backend/internal/infrastructure/logger"
+	redisinfra "github.com/enoro/eiger-webapp/backend/internal/infrastructure/redis"
+	"github.com/enoro/eiger-webapp/backend/internal/infrastructure/sheets"
 
 	httphandler "github.com/enoro/eiger-webapp/backend/internal/handler/http"
+	memrepo "github.com/enoro/eiger-webapp/backend/internal/repository/memory"
 	"github.com/enoro/eiger-webapp/backend/internal/repository/postgres"
-	"github.com/enoro/eiger-webapp/backend/internal/usecase/user"
+	authuc "github.com/enoro/eiger-webapp/backend/internal/usecase/auth"
+	circleuc "github.com/enoro/eiger-webapp/backend/internal/usecase/circle"
+	eventuc "github.com/enoro/eiger-webapp/backend/internal/usecase/event"
+	useruс "github.com/enoro/eiger-webapp/backend/internal/usecase/user"
+	jwtpkg "github.com/enoro/eiger-webapp/backend/pkg/jwt"
+	"github.com/enoro/eiger-webapp/backend/pkg/lineauth"
 )
 
 func main() {
@@ -45,18 +56,89 @@ func run() error {
 	defer db.Close()
 	log.Info().Msg("connected to database")
 
+	// ── Redis ────────────────────────────────────────────────────────────────
+	redisClient, err := redisinfra.NewClient(cfg.RedisURL)
+	if err != nil {
+		return fmt.Errorf("connect to redis: %w", err)
+	}
+	defer redisClient.Close()
+	log.Info().Msg("connected to redis")
+
 	// ── Repositories ─────────────────────────────────────────────────────────
 	userRepo := postgres.NewUserRepository(db)
+	userProfileRepo := postgres.NewUserProfileRepository(db)
+	tokenBlacklist := redisinfra.NewTokenBlacklistRepository(redisClient)
+
+	// Circle / Event リポジトリはまだ postgres 実装がないため memory を使用
+	// TODO: postgres 実装が揃い次第差し替える
+	circleRepo := memrepo.NewCircleRepository()
+	circleMemberRepo := memrepo.NewCircleMemberRepository()
+	eventRepo := memrepo.NewEventRepository()
+	eventParticipantRepo := memrepo.NewEventParticipantRepository()
+
+	// ── Infrastructure ───────────────────────────────────────────────────────
+	lineVerifier := lineauth.NewVerifier(cfg.LineChannelID)
+	jwtGen := jwtpkg.NewGenerator(cfg.JWTSecretKey, 0)
+	if cfg.GoogleServiceAccount != "" && cfg.SignupSpreadsheetID != "" {
+		credentialsJSON, err := base64.StdEncoding.DecodeString(cfg.GoogleServiceAccount)
+		if err != nil {
+			return fmt.Errorf("init sheets writer: %w", err)
+		}
+		signUpWriter, err := sheets.NewSignUpWriter(credentialsJSON, cfg.SignupSpreadsheetID, "Sheet1")
+		if err != nil {
+			return fmt.Errorf("init sheets writer: %w", err)
+		}
+		_ = signUpWriter
+	} else {
+		log.Warn().Msg("GOOGLE_SERVICE_ACCOUNT or SIGNUP_SPREADSHEET_ID is not set; skip sheets writer initialization")
+	}
 
 	// ── Use Cases ────────────────────────────────────────────────────────────
-	createUserUC := user.NewCreateUserUseCase(userRepo)
-	getUserUC := user.NewGetUserUseCase(userRepo)
+	lineVerifyUC := authuc.NewLineVerifyUseCase(lineVerifier)
+	issueTokenUC := authuc.NewIssueTokenUseCase(jwtGen)
+	registerUC := authuc.NewRegisterUseCase(userRepo, userProfileRepo, log)
+	logoutUC := authuc.NewLogoutUseCase(tokenBlacklist)
+	getUserUC := useruс.NewGetUserUseCase(userRepo)
+	updateDisplayNameUC := useruс.NewUpdateDisplayNameUseCase(userRepo, log)
+	getOrCreateUC := useruс.NewGetOrCreateUserUseCase(userRepo, log)
 
-	// ── Handlers ─────────────────────────────────────────────────────────────
-	userHandler := httphandler.NewUserHandler(createUserUC, getUserUC, log)
+	// Circle use cases
+	createCircleUC := circleuc.NewCreateCircleUseCase(circleRepo)
+	listCirclesUC := circleuc.NewListCirclesUseCase(circleRepo, circleMemberRepo)
+	deleteCircleUC := circleuc.NewDeleteCircleUseCase(circleRepo)
+	getCircleMembersUC := circleuc.NewGetCircleMembersUseCase(circleMemberRepo)
+	applyCircleUC := circleuc.NewApplyCircleUseCase(circleRepo, circleMemberRepo)
+	approveMemberUC := circleuc.NewApproveMemberUseCase(circleMemberRepo)
+	updateMemberRoleUC := authuc.NewUpdateCircleMemberRoleUseCase(circleMemberRepo)
+
+	// Event use cases
+	createEventUC := eventuc.NewCreateEventUseCase(eventRepo)
+	listEventsUC := eventuc.NewListEventsUseCase(eventRepo)
+	applyEventUC := eventuc.NewApplyEventUseCase(eventRepo, eventParticipantRepo)
+	updateParticipantStatusUC := eventuc.NewUpdateParticipantStatusUseCase(eventParticipantRepo)
+	bulkUpdateParticipantsUC := eventuc.NewBulkUpdateParticipantsUseCase(eventParticipantRepo)
+	confirmEventUC := eventuc.NewConfirmEventUseCase(eventRepo, eventParticipantRepo)
+
+	// ── Generated server (OpenAPI strict handler) ──────────────────────────────
+	circleController := controller.NewCircleController(
+		listCirclesUC, createCircleUC, deleteCircleUC, applyCircleUC,
+		getCircleMembersUC, approveMemberUC, updateMemberRoleUC,
+	)
+	eventController := controller.NewEventController(
+		eventRepo, eventParticipantRepo,
+		createEventUC, listEventsUC, applyEventUC,
+		updateParticipantStatusUC, bulkUpdateParticipantsUC, confirmEventUC,
+	)
+	server := controller.NewServer(getUserUC, updateDisplayNameUC, lineVerifyUC, getOrCreateUC, issueTokenUC, registerUC, logoutUC, circleController, eventController, log)
+	userServer := gen.NewStrictHandlerWithOptions(server, nil, gen.StrictHTTPServerOptions{
+		RequestErrorHandlerFunc:  controller.RequestErrorHandler,
+		ResponseErrorHandlerFunc: controller.ResponseErrorHandler,
+	})
 
 	// ── Router ───────────────────────────────────────────────────────────────
-	router := httphandler.NewRouter(userHandler, log)
+	router := httphandler.NewRouter(
+		userServer, circleMemberRepo, eventRepo, jwtGen, tokenBlacklist, log,
+	)
 
 	// ── Server ───────────────────────────────────────────────────────────────
 	srv := &http.Server{

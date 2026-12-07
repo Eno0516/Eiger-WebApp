@@ -1,0 +1,57 @@
+patch:
+  summary: 表示名（ニックネーム）の更新
+  operationId: updateDisplayName
+  tags:
+    - users
+  security:
+    - BearerAuth: []
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: ユーザーID
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          required: [display_name]
+          properties:
+            display_name:
+              type: string
+              example: "たろう"
+  responses:
+    "200":
+      description: 更新成功
+      content:
+        application/json:
+          schema:
+            $ref: "../../../components/schemas/User.yaml"
+    "400":
+      description: バリデーションエラー
+      content:
+        application/json:
+          schema:
+            $ref: "../../../components/schemas/Error.yaml"
+    "401":
+      description: 認証エラー
+      content:
+        application/json:
+          schema:
+            $ref: "../../../components/schemas/Error.yaml"
+    "403":
+      description: 権限エラー（本人のみ更新可能）
+      content:
+        application/json:
+          schema:
+            $ref: "../../../components/schemas/Error.yaml"
+    "404":
+      description: ユーザーが存在しない
+      content:
+        application/json:
+          schema:
+            $ref: "../../../components/schemas/Error.yaml"

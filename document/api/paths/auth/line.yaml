@@ -1,0 +1,36 @@
+post:
+  summary: LINEログイン認証
+  operationId: lineAuth
+  tags:
+    - auth
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          required: [id_token]
+          properties:
+            id_token:
+              type: string
+              description: LINE LIFF から取得した ID Token
+              example: "eyJhbGciOiJSUzI1NiIsImtpZCI6Ij..."
+  responses:
+    "200":
+      description: 認証成功
+      content:
+        application/json:
+          schema:
+            $ref: "../../components/schemas/LoginResponse.yaml"
+    "400":
+      description: バリデーションエラー
+      content:
+        application/json:
+          schema:
+            $ref: "../../components/schemas/Error.yaml"
+    "401":
+      description: ID Token が無効
+      content:
+        application/json:
+          schema:
+            $ref: "../../components/schemas/Error.yaml"

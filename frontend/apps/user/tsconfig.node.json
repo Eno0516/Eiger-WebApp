@@ -6,7 +6,9 @@
     "skipLibCheck": true,
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
-    "noEmit": true,
+    "composite": true,
+    "noEmit": false,
+    "types": ["node"],
     "strict": true
   },
   "include": ["vite.config.ts"]

@@ -7,28 +7,22 @@ import (
 )
 
 type User struct {
-	ID        string
-	Name      string
-	Email     string
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID            string
+	LineUserID    string // LINE Login の sub クレーム（必須）
+	DisplayName   string // 表示名（ニックネーム）
+	IsSystemAdmin bool   // サークル作成権限を持つスーパー管理者
+	IsRegistered  bool   // 初期登録（LIFFフォーム）完了フラグ
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 var (
-	ErrUserNameRequired  = errors.New("user name is required")
-	ErrUserEmailRequired = errors.New("user email is required")
-	ErrUserEmailInvalid  = errors.New("user email is invalid")
+	ErrUserLineUserIDRequired = errors.New("line user id is required")
 )
 
 func (u *User) Validate() error {
-	if strings.TrimSpace(u.Name) == "" {
-		return ErrUserNameRequired
-	}
-	if strings.TrimSpace(u.Email) == "" {
-		return ErrUserEmailRequired
-	}
-	if !strings.Contains(u.Email, "@") {
-		return ErrUserEmailInvalid
+	if strings.TrimSpace(u.LineUserID) == "" {
+		return ErrUserLineUserIDRequired
 	}
 	return nil
 }

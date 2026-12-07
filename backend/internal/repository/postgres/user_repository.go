@@ -6,110 +6,130 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/enoro/eiger-webapp/backend/internal/domain/entity"
+	domainrepo "github.com/enoro/eiger-webapp/backend/internal/domain/repository"
+	"github.com/enoro/eiger-webapp/backend/internal/infrastructure/database/sqlcgen"
 	"github.com/enoro/eiger-webapp/backend/pkg/apperrors"
 )
 
+// Compile-time check: UserRepository は domain の UserRepository interface を満たす
+var _ domainrepo.UserRepository = (*UserRepository)(nil)
+
 type UserRepository struct {
-	db *pgxpool.Pool
+	q *sqlcgen.Queries
 }
 
 func NewUserRepository(db *pgxpool.Pool) *UserRepository {
-	return &UserRepository{db: db}
-}
-
-func (r *UserRepository) Create(ctx context.Context, user *entity.User) error {
-	query := `
-		INSERT INTO users (name, email)
-		VALUES ($1, $2)
-		RETURNING id, created_at, updated_at`
-
-	err := r.db.QueryRow(ctx, query, user.Name, user.Email).
-		Scan(&user.ID, &user.CreatedAt, &user.UpdatedAt)
-	if err != nil {
-		return fmt.Errorf("insert user: %w", err)
-	}
-	return nil
+	return &UserRepository{q: sqlcgen.New(db)}
 }
 
 func (r *UserRepository) FindByID(ctx context.Context, id string) (*entity.User, error) {
-	query := `SELECT id, name, email, created_at, updated_at FROM users WHERE id = $1`
-
-	user := &entity.User{}
-	err := r.db.QueryRow(ctx, query, id).
-		Scan(&user.ID, &user.Name, &user.Email, &user.CreatedAt, &user.UpdatedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
+	uid, err := parseUUID(id)
+	if err != nil {
 		return nil, apperrors.ErrNotFound
 	}
+	row, err := r.q.GetUserByID(ctx, uid)
 	if err != nil {
-		return nil, fmt.Errorf("find user by id: %w", err)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, apperrors.ErrNotFound
+		}
+		return nil, err
 	}
-	return user, nil
+	return toEntity(row), nil
 }
 
-func (r *UserRepository) FindByEmail(ctx context.Context, email string) (*entity.User, error) {
-	query := `SELECT id, name, email, created_at, updated_at FROM users WHERE email = $1`
-
-	user := &entity.User{}
-	err := r.db.QueryRow(ctx, query, email).
-		Scan(&user.ID, &user.Name, &user.Email, &user.CreatedAt, &user.UpdatedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, apperrors.ErrNotFound
-	}
+func (r *UserRepository) FindByLineUserID(ctx context.Context, lineUserID string) (*entity.User, error) {
+	row, err := r.q.GetUserByLineUserID(ctx, lineUserID)
 	if err != nil {
-		return nil, fmt.Errorf("find user by email: %w", err)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, apperrors.ErrNotFound
+		}
+		return nil, err
 	}
-	return user, nil
+	return toEntity(row), nil
 }
 
 func (r *UserRepository) FindAll(ctx context.Context) ([]*entity.User, error) {
-	query := `SELECT id, name, email, created_at, updated_at FROM users ORDER BY created_at DESC`
-
-	rows, err := r.db.Query(ctx, query)
+	rows, err := r.q.ListUsers(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("find all users: %w", err)
+		return nil, err
 	}
-	defer rows.Close()
-
-	var users []*entity.User
-	for rows.Next() {
-		u := &entity.User{}
-		if err := rows.Scan(&u.ID, &u.Name, &u.Email, &u.CreatedAt, &u.UpdatedAt); err != nil {
-			return nil, fmt.Errorf("scan user: %w", err)
-		}
-		users = append(users, u)
+	users := make([]*entity.User, 0, len(rows))
+	for _, row := range rows {
+		users = append(users, toEntity(row))
 	}
-	return users, rows.Err()
+	return users, nil
 }
 
-func (r *UserRepository) Update(ctx context.Context, user *entity.User) error {
-	query := `
-		UPDATE users SET name = $1, email = $2, updated_at = NOW()
-		WHERE id = $3
-		RETURNING updated_at`
-
-	err := r.db.QueryRow(ctx, query, user.Name, user.Email, user.ID).
-		Scan(&user.UpdatedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return apperrors.ErrNotFound
-	}
+func (r *UserRepository) Create(ctx context.Context, user *entity.User) (*entity.User, error) {
+	row, err := r.q.CreateUser(ctx, sqlcgen.CreateUserParams{
+		LineUserID:    user.LineUserID,
+		IsSystemAdmin: user.IsSystemAdmin,
+	})
 	if err != nil {
-		return fmt.Errorf("update user: %w", err)
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" { // unique_violation
+			return nil, apperrors.ErrConflict
+		}
+		return nil, err
 	}
-	return nil
+	return toEntity(row), nil
+}
+
+func (r *UserRepository) Update(ctx context.Context, user *entity.User) (*entity.User, error) {
+	uid, err := parseUUID(user.ID)
+	if err != nil {
+		return nil, apperrors.ErrNotFound
+	}
+	row, err := r.q.UpdateUser(ctx, sqlcgen.UpdateUserParams{
+		IsRegistered: user.IsRegistered,
+		ID:           uid,
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, apperrors.ErrNotFound
+		}
+		return nil, err
+	}
+	return toEntity(row), nil
 }
 
 func (r *UserRepository) Delete(ctx context.Context, id string) error {
-	query := `DELETE FROM users WHERE id = $1`
-
-	result, err := r.db.Exec(ctx, query, id)
+	uid, err := parseUUID(id)
 	if err != nil {
-		return fmt.Errorf("delete user: %w", err)
-	}
-	if result.RowsAffected() == 0 {
 		return apperrors.ErrNotFound
 	}
-	return nil
+	return r.q.DeleteUser(ctx, uid)
+}
+
+// toEntity は sqlcgen.User をドメインエンティティに変換する。
+func toEntity(row sqlcgen.User) *entity.User {
+	return &entity.User{
+		ID:            uuidToString(row.ID),
+		LineUserID:    row.LineUserID,
+		IsSystemAdmin: row.IsSystemAdmin,
+		IsRegistered:  row.IsRegistered,
+		CreatedAt:     row.CreatedAt.Time,
+		UpdatedAt:     row.UpdatedAt.Time,
+	}
+}
+
+// uuidToString は pgtype.UUID を文字列に変換する。
+func uuidToString(u pgtype.UUID) string {
+	if !u.Valid {
+		return ""
+	}
+	b := u.Bytes
+	return fmt.Sprintf("%08x-%04x-%04x-%04x-%012x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
+}
+
+// parseUUID は文字列を pgtype.UUID に変換する。
+func parseUUID(s string) (pgtype.UUID, error) {
+	var uid pgtype.UUID
+	err := uid.Scan(s)
+	return uid, err
 }
