@@ -1,4 +1,5 @@
-FROM golang:1.23-alpine AS builder
+# Go の版は backend/go.mod の go ディレクティブと合わせること
+FROM golang:1.25-alpine AS builder
 
 WORKDIR /app
 
