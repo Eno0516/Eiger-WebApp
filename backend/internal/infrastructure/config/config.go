@@ -22,6 +22,16 @@ func Load() (*Config, error) {
 	viper.SetDefault("ENV", "development")
 	viper.SetDefault("PORT", "8080")
 	viper.SetDefault("LOG_LEVEL", "info")
+	// 既定値のないキーは、SetDefault か BindEnv をしないと、環境変数があっても Unmarshal に反映されない。
+	// Config にキーを足したら、ここにも足すこと(config_test が全キーを確認する)。
+	for _, key := range []string{
+		"DATABASE_URL", "REDIS_URL", "LINE_CHANNEL_ID", "JWT_SECRET_KEY",
+		"GOOGLE_SERVICE_ACCOUNT", "SIGNUP_SPREADSHEET_ID",
+	} {
+		if err := viper.BindEnv(key); err != nil {
+			return nil, err
+		}
+	}
 
 	cfg := &Config{}
 	if err := viper.Unmarshal(cfg); err != nil {

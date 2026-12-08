@@ -29,7 +29,7 @@ dev-admin:
 build: build-backend build-user build-admin
 
 build-backend:
-	cd $(BACKEND_DIR) && $(GO) build -o bin/server ./cmd/server
+	$(GO) build -o $(BACKEND_DIR)/bin/server ./$(BACKEND_DIR)/cmd/server
 
 build-user:
 	cd $(FRONTEND_DIR) && npm run build:user
@@ -40,8 +40,12 @@ build-admin:
 # ── Test ─────────────────────────────────────────────────────────────────────
 test: test-backend test-frontend
 
+# 本体とミニアプリ(go.work の use と同じ)をまとめて流す。
+# PostgreSQL を使うテストは、TEST_DATABASE_URL / CAR_TEST_DATABASE_URL を渡すと実行される(未設定ならスキップ)。
+GO_MODULES := $(BACKEND_DIR) $(wildcard miniapps/*/backend)
+
 test-backend:
-	cd $(BACKEND_DIR) && $(GO) test -race -coverprofile=coverage.out ./...
+	@for m in $(GO_MODULES); do echo "==> $$m"; (cd $$m && $(GO) test -race -coverprofile=coverage.out ./...) || exit 1; done
 
 test-frontend:
 	cd $(FRONTEND_DIR) && npm run test
@@ -50,7 +54,7 @@ test-frontend:
 lint: lint-backend lint-frontend
 
 lint-backend:
-	cd $(BACKEND_DIR) && golangci-lint run ./...
+	@for m in $(GO_MODULES); do echo "==> $$m"; (cd $$m && golangci-lint run ./...) || exit 1; done
 
 lint-frontend:
 	cd $(FRONTEND_DIR) && npm run lint
@@ -82,7 +86,7 @@ docker-logs:
 # ── Setup ────────────────────────────────────────────────────────────────────
 setup:
 	cd $(BACKEND_DIR) && sqlc generate
-	cd $(BACKEND_DIR) && $(GO) mod tidy && $(GO) mod download
+	@for m in $(GO_MODULES); do (cd $$m && $(GO) mod download) || exit 1; done
 	cd $(FRONTEND_DIR) && npm install
 
 # ── Clean ────────────────────────────────────────────────────────────────────
