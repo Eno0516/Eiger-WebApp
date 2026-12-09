@@ -56,9 +56,33 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+  # DB マイグレーションは GitHub 側で実行する（VM はメモリが少ないため負荷をかけない）。
+  # 失敗した場合は deploy ジョブが動かず、新しいコードが壊れたスキーマに載ることを防ぐ。
+  # golang-migrate は `{番号}_{名前}.up.sql` 形式のファイルだけを読む（旧形式の 001_*.sql は無視される）
+  migrate:
+    name: Run DB Migrations (Neon)
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run migrations
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          docker run --rm \
+            -v "${{ github.workspace }}/backend/internal/infrastructure/database/migrations:/migrations:ro" \
+            migrate/migrate:v4.18.1 \
+            -path=/migrations \
+            -database "$DATABASE_URL" \
+            up
+
   deploy:
     name: Deploy to OCI VM
-    needs: build
+    needs: [build, migrate]
     runs-on: ubuntu-latest
     permissions:
       contents: read
