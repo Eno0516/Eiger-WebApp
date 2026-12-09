@@ -19,6 +19,21 @@ type Config struct {
 func Load() (*Config, error) {
 	viper.AutomaticEnv()
 
+	// viper.Unmarshal は、デフォルト値や BindEnv で登録したキーしか環境変数から読まない。
+	// AutomaticEnv だけでは構造体のフィールドに入らないため、キーを明示的に登録する。
+	for _, key := range []string{
+		"DATABASE_URL",
+		"REDIS_URL",
+		"LINE_CHANNEL_ID",
+		"JWT_SECRET_KEY",
+		"GOOGLE_SERVICE_ACCOUNT",
+		"SIGNUP_SPREADSHEET_ID",
+	} {
+		if err := viper.BindEnv(key); err != nil {
+			return nil, err
+		}
+	}
+
 	viper.SetDefault("ENV", "development")
 	viper.SetDefault("PORT", "8080")
 	viper.SetDefault("LOG_LEVEL", "info")
