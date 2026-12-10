@@ -10,20 +10,24 @@ GAS はバックエンドを経由させたくない個人情報（本名・学�
 | 処理 | 担当 | 理由 |
 |---|---|---|
 | 本名・学籍番号 → Global Sheet | GAS | 個人情報をバックエンドに通さない |
-| display_name・大学・学部・学年 → DB | バックエンド（Go） | 個人情報ではない、API で管理 |
+| 本人確認（LINE の ID トークンの検証） | GAS | 他人の ID を書き込ませない |
+| display_name → DB | バックエンド（Go） | 個人情報ではない、API で管理 |
+| 大学・学部・学科・学年 | 未決（[sign_up.md](../features/feature/sign_up.md) の未決事項を参照） | DB か Sheet か、決めていない |
 | Global Sheet → Circle Sheet コピー | GAS | 個人情報の連鎖、バックエンド不要 |
 
 ## フロントエンドからの呼び出し方式
 
-フロントエンドが GAS と バックエンドの両方を並行して呼び出す（JWT は GAS に渡さない）。
+フロントエンドが GAS とバックエンドを、**順番に**呼び出す（JWT は GAS に渡さない。GAS には、代わりに LINE の ID トークンを渡して本人確認する）。
 
 ```
 フロント（/sign_up ページ）
-  ├─ GAS web app を呼ぶ（本名・学籍番号・app UUID）
-  │     └─ GAS が Global Sheet に書き込む
-  └─ POST /auth/signup（display_name・大学・学部・学年 + JWT）
-        └─ バックエンドが user_profiles を作成・is_registered = true
+  ├─ 1. GAS web app を呼ぶ（本名・学籍番号・LINE の ID トークン）
+  │     └─ GAS が ID トークンを検証し、line_user_id をキーに Global Sheet へ upsert
+  └─ 2. POST /auth/signup（display_name + JWT）
+        └─ バックエンドが display_name を更新・is_registered = true
 ```
+
+GAS が失敗したときは、バックエンドを呼ばない（シートに書けていないのに `is_registered = true` になることを防ぐ）。
 
 サークル参加時：
 
