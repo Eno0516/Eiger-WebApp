@@ -50,8 +50,7 @@ document/
 │
 ├── gas/                        # GAS（Google Apps Script）設計
 │   ├── overview.md             # GASの役割・全体像・フロントとの連携方式
-│   ├── global_sheet.md         # Global Sheet スキーマ・書き込み仕様
-│   └── circle_sheet.md         # Circle Sheet スキーマ・コピー仕様
+│   └── circle_sheet.md         # Circle Sheet スキーマ・書き込み仕様
 │
 ├── features/                   # 機能設計
 │   ├── features.md             # 機能一覧

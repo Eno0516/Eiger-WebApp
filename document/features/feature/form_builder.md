@@ -121,7 +121,7 @@ CREATE TABLE form_response_fields (
 
 - `GET /circles/{id}/forms/{formId}/responses` の結果をフロントが GAS に渡す
 - GAS が Circle Sheet の所定の列に書き込む
-- 個人情報（本名）が必要な場合は GAS が Global Sheet から JOIN して付与する
+- 個人情報（本名・学籍番号）は、サークル申請時に Circle Sheet へ書き込まれている（フォーム回答には含めない）
 
 詳細は [circle_sheet.md](../../gas/circle_sheet.md) を参照。
 
