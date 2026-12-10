@@ -1,12 +1,21 @@
+import { useNavigate } from 'react-router-dom'
+import { HomeScreen, useBranding } from '../features/branding'
+import { useHomeCircles } from '../features/home'
+
 // ホームページ（認証済みユーザー向け）
 export function HomePage() {
+  const navigate = useNavigate()
+  const branding = useBranding()
+  const { circles, isLoading } = useHomeCircles()
+
   return (
-    <div data-testid="home-page">
-      <h2>ホーム</h2>
-      {/* サークル一覧: CircleList コンポーネントが実装されたらここに配置する */}
-      <section aria-label="サークル一覧">
-        <p>サークル一覧を読み込み中...</p>
-      </section>
-    </div>
+    <HomeScreen
+      appName={branding.appName}
+      tagline={branding.tagline}
+      layout={branding.homeLayout}
+      circles={circles}
+      isLoading={isLoading}
+      onSelectCircle={(id) => navigate(`/club_page/${id}`)}
+    />
   )
 }

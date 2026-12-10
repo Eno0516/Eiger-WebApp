@@ -1,4 +1,6 @@
 import { useNavigate } from 'react-router-dom'
+import Alert from '@mui/material/Alert'
+import Button from '@mui/material/Button'
 import { useLineLogin } from '../hooks/useLineLogin'
 
 export function LineLoginButton() {
@@ -13,10 +15,21 @@ export function LineLoginButton() {
 
   return (
     <>
-      {error && <p role="alert">{error}</p>}
-      <button onClick={handleLineLogin} data-testid="line-login-button">
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {error}
+        </Alert>
+      )}
+      <Button
+        fullWidth
+        size="large"
+        variant="contained"
+        onClick={handleLineLogin}
+        data-testid="line-login-button"
+        sx={{ bgcolor: '#06C755', color: '#fff', py: 1.5, '&:hover': { bgcolor: '#05b34c' } }}
+      >
         LINEでログイン
-      </button>
+      </Button>
     </>
   )
 }
