@@ -46,12 +46,14 @@ src/
 ## 開発
 
 ```bash
+# 以下は、リポジトリのルートで実行する(npm workspaces のルートがここにある)
+
 # 依存インストール
-pnpm install
+npm install
 
 # 開発サーバー起動（user アプリ）
-pnpm --filter @eiger/user dev
+npm run dev:user
 
 # 開発サーバー起動（admin アプリ）
-pnpm --filter @eiger/admin dev
+npm run dev:admin
 ```

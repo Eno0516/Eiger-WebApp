@@ -20,10 +20,10 @@ dev-backend:
 	cd $(BACKEND_DIR) && air
 
 dev-user:
-	cd $(FRONTEND_DIR) && npm run dev:user
+	npm run dev:user
 
 dev-admin:
-	cd $(FRONTEND_DIR) && npm run dev:admin
+	npm run dev:admin
 
 # ── Build ────────────────────────────────────────────────────────────────────
 build: build-backend build-user build-admin
@@ -32,10 +32,10 @@ build-backend:
 	cd $(BACKEND_DIR) && $(GO) build -o bin/server ./cmd/server
 
 build-user:
-	cd $(FRONTEND_DIR) && npm run build:user
+	npm run build:user
 
 build-admin:
-	cd $(FRONTEND_DIR) && npm run build:admin
+	npm run build:admin
 
 # ── Test ─────────────────────────────────────────────────────────────────────
 test: test-backend test-frontend
@@ -44,7 +44,7 @@ test-backend:
 	cd $(BACKEND_DIR) && $(GO) test -race -coverprofile=coverage.out ./...
 
 test-frontend:
-	cd $(FRONTEND_DIR) && npm run test
+	npm run test
 
 # ── Lint ─────────────────────────────────────────────────────────────────────
 lint: lint-backend lint-frontend
@@ -53,7 +53,7 @@ lint-backend:
 	cd $(BACKEND_DIR) && golangci-lint run ./...
 
 lint-frontend:
-	cd $(FRONTEND_DIR) && npm run lint
+	npm run lint
 
 # ── Database ─────────────────────────────────────────────────────────────────
 migrate:
@@ -83,7 +83,7 @@ docker-logs:
 setup:
 	cd $(BACKEND_DIR) && sqlc generate
 	cd $(BACKEND_DIR) && $(GO) mod tidy && $(GO) mod download
-	cd $(FRONTEND_DIR) && npm install
+	npm install
 
 # ── Clean ────────────────────────────────────────────────────────────────────
 clean:
