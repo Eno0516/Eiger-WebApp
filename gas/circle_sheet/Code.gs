@@ -4,13 +4,12 @@
  * デプロイ: 「自分として実行」「全員がアクセス可能」（専用の Google アカウントで）
  * スクリプトプロパティ:
  *   LINE_CHANNEL_ID  LINE Login チャネルの Channel ID
- *   CIRCLE_SHEETS    {"<circle_key>":"<spreadsheetId>", ...}（circle_key = アプリのサークル ID）
+ *   CIRCLE_SHEETS    {"<circle_key>":{"id":"<spreadsheetId>","sheet":"<タブ名>"}, ...}（circle_key = アプリのサークル ID。sheet 省略時は先頭のタブ）
  *
  * 書き込み専用: 読み出し用のエンドポイント（doGet）は作らない。レスポンスにシートの内容を含めない。
  * 本名・学籍番号はログ・エラーメッセージに出さない。
  */
 var VERIFY_URL = 'https://api.line.me/oauth2/v2.1/verify';
-var SHEET_NAME = 'applicants';
 
 function doPost(e) {
   var lock = LockService.getScriptLock();
@@ -18,10 +17,10 @@ function doPost(e) {
     lock.waitLock(10000);
     var body = JSON.parse(e.postData.contents);
     var lineUserId = verifyIdToken_(body.id_token);
-    var spreadsheetId = lookupSpreadsheetId_(body.circle_key);
+    var target = lookupTarget_(body.circle_key);
     var realName = requireText_(body.real_name);
     var studentId = requireText_(body.student_id);
-    upsert_(spreadsheetId, lineUserId, realName, studentId);
+    upsert_(target, lineUserId, realName, studentId);
     return json_({ status: 'ok' });
   } catch (err) {
     return json_({ status: 'error', message: String(err.message || err) });
@@ -48,11 +47,11 @@ function verifyIdToken_(idToken) {
 }
 
 // 書き込み先はフロントに決めさせない。対応表から引く
-function lookupSpreadsheetId_(circleKey) {
+function lookupTarget_(circleKey) {
   var map = JSON.parse(PropertiesService.getScriptProperties().getProperty('CIRCLE_SHEETS') || '{}');
-  var id = typeof circleKey === 'string' && Object.prototype.hasOwnProperty.call(map, circleKey) ? map[circleKey] : null;
-  if (!id) throw new Error('unknown circle');
-  return id;
+  var t = typeof circleKey === 'string' && Object.prototype.hasOwnProperty.call(map, circleKey) ? map[circleKey] : null;
+  if (!t || !t.id) throw new Error('unknown circle');
+  return t;
 }
 
 function requireText_(v) {
@@ -62,9 +61,10 @@ function requireText_(v) {
 }
 
 // line_user_id をキーに upsert。A: line_user_id, B: real_name, C: student_id, D: created_at, E: updated_at
-function upsert_(spreadsheetId, lineUserId, realName, studentId) {
-  var ss = SpreadsheetApp.openById(spreadsheetId);
-  var sheet = ss.getSheetByName(SHEET_NAME) || ss.getSheets()[0];
+function upsert_(target, lineUserId, realName, studentId) {
+  var ss = SpreadsheetApp.openById(target.id);
+  var sheet = target.sheet ? ss.getSheetByName(target.sheet) : ss.getSheets()[0];
+  if (!sheet) throw new Error('sheet not found');
   var now = new Date();
   var last = sheet.getLastRow();
   var ids = last > 0 ? sheet.getRange(1, 1, last, 1).getValues() : [];

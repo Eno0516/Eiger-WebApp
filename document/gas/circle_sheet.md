@@ -84,19 +84,19 @@
 ## サークル追加時の運用
 
 1. サークル専用のスプレッドシートを作る（所有は専用の Google アカウント。admin には「閲覧者」で共有）
-2. スクリプトプロパティ `CIRCLE_SHEETS`（JSON。例: `{"<サークル ID>":"<spreadsheetId>"}`）に、`circle_key` とシート ID を追加する
+2. スクリプトプロパティ `CIRCLE_SHEETS`（JSON。例: `{"<サークル ID>":{"id":"<spreadsheetId>","sheet":"Eiger"}}`）に、`circle_key`・シート ID・タブ名を追加する（タブ名を変えたら、ここも直す。`sheet` を省略すると先頭のタブ）
 3. アプリの DB には、通常どおりサークルを作る（`circle_key` は、そのサークルの ID。新しい列は不要）
 
 ## セットアップ手順
 
-1. **専用の Google アカウント**で、サークルのスプレッドシートを作る（シート名は `applicants`。見出し: `line_user_id, real_name, student_id, created_at, updated_at`）
+1. **専用の Google アカウント**で、サークルのスプレッドシートを作る（タブ名は、サークル名（例: `Eiger`）。見出し: `line_user_id, real_name, student_id, created_at, updated_at`）
 2. 同じアカウントで [Apps Script](https://script.google.com) を新規作成し、[`gas/circle_sheet/Code.gs`](../../gas/circle_sheet/Code.gs) を貼り付ける
 3. 「プロジェクトの設定 → スクリプト プロパティ」に追加する
 
    | キー | 値 |
    |---|---|
    | `LINE_CHANNEL_ID` | LINE Login チャネルの Channel ID |
-   | `CIRCLE_SHEETS` | `{"<circle_key>":"<spreadsheetId>"}` |
+   | `CIRCLE_SHEETS` | `{"<circle_key>":{"id":"<spreadsheetId>","sheet":"<タブ名>"}}` |
 
 4. エディタで `doPost` を 1 回実行し、権限を承認する（エラーになってよい）
 5. 「デプロイ → 新しいデプロイ → ウェブアプリ」。実行ユーザー: **自分**、アクセス: **全員**
