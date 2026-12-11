@@ -1,2 +1,3 @@
 export { useHomeCircles } from './hooks/useHomeCircles'
-export type { HomeCircle } from './types'
+export { useCircleMemberships } from './hooks/useCircleMemberships'
+export type { HomeCircle, MembershipStatus } from './types'

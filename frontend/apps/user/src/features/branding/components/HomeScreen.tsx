@@ -1,11 +1,18 @@
 import Box from '@mui/material/Box'
-import ButtonBase from '@mui/material/ButtonBase'
+import Button from '@mui/material/Button'
+import Chip from '@mui/material/Chip'
 import Skeleton from '@mui/material/Skeleton'
 import Typography from '@mui/material/Typography'
 import type { SxProps, Theme } from '@mui/material/styles'
 import type { HomeLayout } from '../types'
 
-export type HomeCircleItem = { id: string; name: string; description: string }
+export type HomeCircleItem = {
+  id: string
+  name: string
+  description: string
+  /** none: 未申請 / pending: 承認待ち / member: 参加済み */
+  status: 'none' | 'pending' | 'member'
+}
 
 type Props = {
   appName: string
@@ -13,7 +20,9 @@ type Props = {
   layout: HomeLayout
   circles: HomeCircleItem[]
   isLoading: boolean
+  isApplying: boolean
   onSelectCircle: (circleId: string) => void
+  onApplyCircle: (circleId: string) => void
 }
 
 function CircleBadge({ name, size }: { name: string; size: number }) {
@@ -38,38 +47,79 @@ function CircleBadge({ name, size }: { name: string; size: number }) {
   )
 }
 
-function CircleItem({ circle, layout, onSelect }: { circle: HomeCircleItem; layout: HomeLayout; onSelect: () => void }) {
-  const base = {
-    textAlign: 'left',
+// 状態に応じた操作部分（参加申請ボタン / 承認待ち / 入る）
+function CircleAction({
+  circle,
+  disabled,
+  small,
+  onEnter,
+  onApply,
+}: {
+  circle: HomeCircleItem
+  disabled: boolean
+  small: boolean
+  onEnter: () => void
+  onApply: () => void
+}) {
+  const size = small ? 'small' : 'medium'
+  if (circle.status === 'member') {
+    return (
+      <Button data-testid={`circle-enter-${circle.id}`} size={size} variant="contained" disableElevation onClick={onEnter}>
+        入る
+      </Button>
+    )
+  }
+  if (circle.status === 'pending') {
+    return <Chip data-testid={`circle-pending-${circle.id}`} size="small" color="warning" variant="outlined" label="承認待ち" />
+  }
+  return (
+    <Button data-testid={`circle-apply-${circle.id}`} size={size} variant="outlined" disabled={disabled} onClick={onApply}>
+      参加申請
+    </Button>
+  )
+}
+
+function CircleItem({
+  circle,
+  layout,
+  isApplying,
+  onSelect,
+  onApply,
+}: {
+  circle: HomeCircleItem
+  layout: HomeLayout
+  isApplying: boolean
+  onSelect: () => void
+  onApply: () => void
+}) {
+  const card = {
     bgcolor: 'background.paper',
     border: 1,
     borderColor: 'divider',
     borderRadius: 3,
-    '&:hover': { borderColor: 'primary.main' },
   } as const
+  const action = (small: boolean) => (
+    <CircleAction circle={circle} disabled={isApplying} small={small} onEnter={onSelect} onApply={onApply} />
+  )
 
   if (layout === 'compact') {
     return (
-      <ButtonBase
+      <Box
         data-testid={`circle-item-${circle.id}`}
-        onClick={onSelect}
-        sx={{ ...base, flexDirection: 'column', gap: 1, p: 2, justifyContent: 'flex-start', alignItems: 'center' }}
+        sx={{ ...card, p: 1.5, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}
       >
-        <CircleBadge name={circle.name} size={48} />
-        <Typography variant="body2" sx={{ fontWeight: 700, textAlign: 'center', wordBreak: 'break-word' }}>
+        <CircleBadge name={circle.name} size={44} />
+        <Typography variant="body2" sx={{ fontWeight: 700, textAlign: 'center', wordBreak: 'break-word', flex: 1 }}>
           {circle.name}
         </Typography>
-      </ButtonBase>
+        {action(true)}
+      </Box>
     )
   }
 
   if (layout === 'list') {
     return (
-      <ButtonBase
-        data-testid={`circle-item-${circle.id}`}
-        onClick={onSelect}
-        sx={{ ...base, display: 'flex', gap: 2, p: 1.5, width: '100%', justifyContent: 'flex-start' }}
-      >
+      <Box data-testid={`circle-item-${circle.id}`} sx={{ ...card, display: 'flex', alignItems: 'center', gap: 1.5, p: 1.5 }}>
         <CircleBadge name={circle.name} size={44} />
         <Box sx={{ minWidth: 0, flex: 1 }}>
           <Typography sx={{ fontWeight: 700 }} noWrap>
@@ -81,17 +131,16 @@ function CircleItem({ circle, layout, onSelect }: { circle: HomeCircleItem; layo
             </Typography>
           )}
         </Box>
-        <Typography aria-hidden color="text.disabled">›</Typography>
-      </ButtonBase>
+        {action(true)}
+      </Box>
     )
   }
 
   // cards
   return (
-    <ButtonBase
+    <Box
       data-testid={`circle-item-${circle.id}`}
-      onClick={onSelect}
-      sx={{ ...base, display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 1.5, p: 2.5, width: '100%', boxShadow: '0 4px 16px rgba(15,23,42,0.05)' }}
+      sx={{ ...card, p: 2.5, display: 'flex', flexDirection: 'column', gap: 1.5, boxShadow: '0 4px 16px rgba(15,23,42,0.05)' }}
     >
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
         <CircleBadge name={circle.name} size={44} />
@@ -100,16 +149,21 @@ function CircleItem({ circle, layout, onSelect }: { circle: HomeCircleItem; layo
         </Typography>
       </Box>
       {circle.description && (
-        <Typography variant="body2" color="text.secondary" sx={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
+        >
           {circle.description}
         </Typography>
       )}
-    </ButtonBase>
+      <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>{action(false)}</Box>
+    </Box>
   )
 }
 
 // ホーム画面。layout で「カード / リスト / コンパクト」を切り替える。
-export function HomeScreen({ appName, tagline, layout, circles, isLoading, onSelectCircle }: Props) {
+export function HomeScreen({ appName, tagline, layout, circles, isLoading, isApplying, onSelectCircle, onApplyCircle }: Props) {
   const gridSx: SxProps<Theme> =
     layout === 'compact'
       ? { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 1.5 }
@@ -153,7 +207,14 @@ export function HomeScreen({ appName, tagline, layout, circles, isLoading, onSel
         ) : (
           <Box sx={gridSx}>
             {circles.map((c) => (
-              <CircleItem key={c.id} circle={c} layout={layout} onSelect={() => onSelectCircle(c.id)} />
+              <CircleItem
+                key={c.id}
+                circle={c}
+                layout={layout}
+                isApplying={isApplying}
+                onSelect={() => onSelectCircle(c.id)}
+                onApply={() => onApplyCircle(c.id)}
+              />
             ))}
           </Box>
         )}
