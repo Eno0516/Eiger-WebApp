@@ -84,6 +84,10 @@ func (s *Server) ListCircles(ctx context.Context, req gen.ListCirclesRequestObje
 	return s.circle.ListCircles(ctx, req)
 }
 
+func (s *Server) ListMyCircles(ctx context.Context, req gen.ListMyCirclesRequestObject) (gen.ListMyCirclesResponseObject, error) {
+	return s.circle.ListMyCircles(ctx, req)
+}
+
 func (s *Server) CreateCircle(ctx context.Context, req gen.CreateCircleRequestObject) (gen.CreateCircleResponseObject, error) {
 	return s.circle.CreateCircle(ctx, req)
 }

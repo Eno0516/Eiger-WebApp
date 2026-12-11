@@ -59,6 +59,7 @@ func NewRouter(
 
 			// サークル一覧・参加申請（一般ユーザー向け）
 			r.Get("/circles", apiWrapper.ListCircles)
+			r.Get("/me/circles", apiWrapper.ListMyCircles)
 			r.Post("/circles/{id}/apply", apiWrapper.ApplyCircle)
 
 			// イベント一覧・参加申請・自分のステータス・確定メンバー（403なし）

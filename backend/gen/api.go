@@ -222,6 +222,15 @@ type MessageResponse struct {
 	Message string `json:"message"`
 }
 
+// MyCircleMembership 自分とサークルの関係（参加状況）
+type MyCircleMembership struct {
+	CircleId openapi_types.UUID `json:"circle_id"`
+
+	// Role サークルでの立場。admin / member（参加済み）、visitor（参加申請中・承認待ち）のいずれか。
+	// 生成コードで既存の role の列挙と定数名が衝突するため、列挙にはしていない。
+	Role string `json:"role"`
+}
+
 // MyEventParticipation defines model for MyEventParticipation.
 type MyEventParticipation struct {
 	Status MyEventParticipationStatus `json:"status"`
@@ -402,6 +411,9 @@ type ServerInterface interface {
 	// 参加者ステータス個別更新
 	// (PATCH /events/{id}/participants/{userId})
 	UpdateParticipantStatus(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, userId openapi_types.UUID)
+	// 自分のサークル参加状況の取得
+	// (GET /me/circles)
+	ListMyCircles(w http.ResponseWriter, r *http.Request)
 	// ユーザー一覧取得
 	// (GET /users)
 	ListUsers(w http.ResponseWriter, r *http.Request)
@@ -528,6 +540,12 @@ func (_ Unimplemented) BulkUpdateParticipants(w http.ResponseWriter, r *http.Req
 // 参加者ステータス個別更新
 // (PATCH /events/{id}/participants/{userId})
 func (_ Unimplemented) UpdateParticipantStatus(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, userId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// 自分のサークル参加状況の取得
+// (GET /me/circles)
+func (_ Unimplemented) ListMyCircles(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1121,6 +1139,26 @@ func (siw *ServerInterfaceWrapper) UpdateParticipantStatus(w http.ResponseWriter
 	handler.ServeHTTP(w, r)
 }
 
+// ListMyCircles operation middleware
+func (siw *ServerInterfaceWrapper) ListMyCircles(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyCircles(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListUsers operation middleware
 func (siw *ServerInterfaceWrapper) ListUsers(w http.ResponseWriter, r *http.Request) {
 
@@ -1374,6 +1412,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/events/{id}/participants/{userId}", wrapper.UpdateParticipantStatus)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/circles", wrapper.ListMyCircles)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/users", wrapper.ListUsers)
@@ -2483,6 +2524,41 @@ func (response UpdateParticipantStatus404JSONResponse) VisitUpdateParticipantSta
 	return err
 }
 
+type ListMyCirclesRequestObject struct {
+}
+
+type ListMyCirclesResponseObject interface {
+	VisitListMyCirclesResponse(w http.ResponseWriter) error
+}
+
+type ListMyCircles200JSONResponse []MyCircleMembership
+
+func (response ListMyCircles200JSONResponse) VisitListMyCirclesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyCircles401JSONResponse Error
+
+func (response ListMyCircles401JSONResponse) VisitListMyCirclesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListUsersRequestObject struct {
 }
 
@@ -2706,6 +2782,9 @@ type StrictServerInterface interface {
 	// 参加者ステータス個別更新
 	// (PATCH /events/{id}/participants/{userId})
 	UpdateParticipantStatus(ctx context.Context, request UpdateParticipantStatusRequestObject) (UpdateParticipantStatusResponseObject, error)
+	// 自分のサークル参加状況の取得
+	// (GET /me/circles)
+	ListMyCircles(ctx context.Context, request ListMyCirclesRequestObject) (ListMyCirclesResponseObject, error)
 	// ユーザー一覧取得
 	// (GET /users)
 	ListUsers(ctx context.Context, request ListUsersRequestObject) (ListUsersResponseObject, error)
@@ -3275,6 +3354,30 @@ func (sh *strictHandler) UpdateParticipantStatus(w http.ResponseWriter, r *http.
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateParticipantStatusResponseObject); ok {
 		if err := validResponse.VisitUpdateParticipantStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMyCircles operation middleware
+func (sh *strictHandler) ListMyCircles(w http.ResponseWriter, r *http.Request) {
+	var request ListMyCirclesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListMyCircles(ctx, request.(ListMyCirclesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMyCircles")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMyCirclesResponseObject); ok {
+		if err := validResponse.VisitListMyCirclesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

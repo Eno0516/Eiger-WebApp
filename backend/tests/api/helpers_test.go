@@ -114,6 +114,10 @@ func newTestServer(t *testing.T, cfg apiTestConfig) *httptest.Server {
 	if cfg.circleRepo != nil {
 		listCirclesUC = circleuc.NewListCirclesUseCase(cfg.circleRepo)
 	}
+	var listMyCirclesUC *circleuc.ListMyCirclesUseCase
+	if cfg.circleMemberRepo != nil {
+		listMyCirclesUC = circleuc.NewListMyCirclesUseCase(cfg.circleMemberRepo)
+	}
 	var getCircleMembersUC *circleuc.GetCircleMembersUseCase
 	if cfg.circleMemberRepo != nil {
 		getCircleMembersUC = circleuc.NewGetCircleMembersUseCase(cfg.circleMemberRepo)
@@ -140,7 +144,7 @@ func newTestServer(t *testing.T, cfg apiTestConfig) *httptest.Server {
 		approveMemberUC = circleuc.NewApproveMemberUseCase(cfg.circleMemberRepo)
 	}
 	circleController := controller.NewCircleController(
-		listCirclesUC, createCircleUC, deleteCircleUC, applyCircleUC,
+		listCirclesUC, listMyCirclesUC, createCircleUC, deleteCircleUC, applyCircleUC,
 		getCircleMembersUC, approveMemberUC, updateMemberRoleUC,
 	)
 

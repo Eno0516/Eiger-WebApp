@@ -7,8 +7,8 @@ import { useCircleMemberships, useHomeCircles } from '../features/home'
 export function HomePage() {
   const navigate = useNavigate()
   const branding = useBranding()
-  const { circles, isLoading } = useHomeCircles()
-  const { statusOf, apply, isApplying } = useCircleMemberships()
+  const { circles, isLoading: isCirclesLoading } = useHomeCircles()
+  const { statusOf, apply, isApplying, isLoading: isMembershipsLoading } = useCircleMemberships()
 
   return (
     <HomeScreen
@@ -16,7 +16,7 @@ export function HomePage() {
       tagline={branding.tagline}
       layout={branding.homeLayout}
       circles={circles.map((c) => ({ ...c, status: statusOf(c.id) }))}
-      isLoading={isLoading}
+      isLoading={isCirclesLoading || isMembershipsLoading}
       isApplying={isApplying}
       onSelectCircle={(id) => navigate(`/club_page/${id}`)}
       onApplyCircle={apply}

@@ -180,6 +180,73 @@ func TestGetCirclesAPI(t *testing.T) {
 }
 
 // =============================================================================
+// GET /me/circles  （JWT 必須）
+// =============================================================================
+
+func TestGetMyCirclesAPI(t *testing.T) {
+	t.Run("正常系", func(t *testing.T) {
+		t.Run("自分が関わっているサークルが、立場つきで返る", func(t *testing.T) {
+			// Arrange
+			memberRepo := &mockCircleMemberRepoAPI{
+				findByUserFn: func(_ context.Context, userID string) ([]*entity.CircleMember, error) {
+					require.Equal(t, testUserID1, userID)
+					return []*entity.CircleMember{
+						{CircleID: testCircleID1, UserID: testUserID1, Role: entity.CircleRoleVisitor},
+					}, nil
+				},
+			}
+			srv := newTestServer(t, apiTestConfig{circleRepo: &mockCircleRepoAPI{}, circleMemberRepo: memberRepo})
+			defer srv.Close()
+			token := makeToken(t, testUserID1, false)
+
+			// Act
+			resp := doRequest(t, http.MethodGet, srv.URL+"/api/v1/me/circles", token, nil)
+
+			// Assert
+			require.Equal(t, http.StatusOK, resp.StatusCode)
+			var body []gen.MyCircleMembership
+			decodeJSON(t, resp, &body)
+			require.Len(t, body, 1)
+			assert.Equal(t, testCircleID1, body[0].CircleId.String())
+			assert.Equal(t, "visitor", body[0].Role)
+		})
+
+		t.Run("どのサークルにも関わっていないときは空の配列が返る", func(t *testing.T) {
+			// Arrange
+			memberRepo := &mockCircleMemberRepoAPI{
+				findByUserFn: func(_ context.Context, _ string) ([]*entity.CircleMember, error) { return nil, nil },
+			}
+			srv := newTestServer(t, apiTestConfig{circleRepo: &mockCircleRepoAPI{}, circleMemberRepo: memberRepo})
+			defer srv.Close()
+			token := makeToken(t, testUserID1, false)
+
+			// Act
+			resp := doRequest(t, http.MethodGet, srv.URL+"/api/v1/me/circles", token, nil)
+
+			// Assert
+			require.Equal(t, http.StatusOK, resp.StatusCode)
+			var body []gen.MyCircleMembership
+			decodeJSON(t, resp, &body)
+			assert.Empty(t, body)
+		})
+	})
+
+	t.Run("異常系", func(t *testing.T) {
+		t.Run("JWT がない場合 401 が返る", func(t *testing.T) {
+			// Arrange
+			srv := newTestServer(t, apiTestConfig{circleRepo: &mockCircleRepoAPI{}, circleMemberRepo: &mockCircleMemberRepoAPI{}})
+			defer srv.Close()
+
+			// Act
+			resp := doRequest(t, http.MethodGet, srv.URL+"/api/v1/me/circles", "", nil)
+
+			// Assert
+			assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+		})
+	})
+}
+
+// =============================================================================
 // POST /circles  （JWT + system_admin 必須）
 // =============================================================================
 

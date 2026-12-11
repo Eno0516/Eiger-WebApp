@@ -1,0 +1,16 @@
+type: object
+description: 自分とサークルの関係（参加状況）
+properties:
+  circle_id:
+    type: string
+    format: uuid
+    example: "01234567-89ab-cdef-0123-456789abcdef"
+  role:
+    type: string
+    description: |
+      サークルでの立場。admin / member（参加済み）、visitor（参加申請中・承認待ち）のいずれか。
+      生成コードで既存の role の列挙と定数名が衝突するため、列挙にはしていない。
+    example: "member"
+required:
+  - circle_id
+  - role
