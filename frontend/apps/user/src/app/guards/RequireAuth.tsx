@@ -8,8 +8,9 @@ export function RequireAuth() {
   const location = useLocation()
 
   if (!isAuthenticated) {
-    // ログイン後に元のページへ戻れるよう、現在のパスを state に渡す
-    return <Navigate to="/login" state={{ from: location }} replace />
+    // ログイン後に元のページへ戻れるよう、現在のパスを state に渡す。
+    // LINE ログインから戻ったときの ?code=... を liff.init() が処理できるよう、クエリも引き継ぐ。
+    return <Navigate to={{ pathname: '/login', search: location.search }} state={{ from: location }} replace />
   }
 
   return <Outlet />
