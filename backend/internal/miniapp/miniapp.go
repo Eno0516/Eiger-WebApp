@@ -1,0 +1,64 @@
+// Package miniapp は、ミニアプリ(miniapps/<name>/backend)を本体に組み込む唯一の場所。
+// ミニアプリを足すときは、Mounts に1件足すだけでよい。
+package miniapp
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	car "github.com/enoro/eiger-webapp/miniapps/car/backend"
+
+	"github.com/enoro/eiger-webapp/backend/internal/domain/entity"
+	domainrepo "github.com/enoro/eiger-webapp/backend/internal/domain/repository"
+	httphandler "github.com/enoro/eiger-webapp/backend/internal/handler/http"
+	"github.com/enoro/eiger-webapp/backend/internal/handler/http/middleware"
+	"github.com/enoro/eiger-webapp/backend/pkg/apperrors"
+)
+
+// Mounts は、ミニアプリのマイグレーションを適用し、本体のルーターに載せる組を返す。
+// db が nil の場合、ミニアプリは memory(再起動で消える)で動く。
+//
+// 載せ先のルーターは、ミニアプリを JWTAuth の内側に置く(NewRouter)。
+// ミニアプリは、そこで本体が検証した本人の情報を、host 経由で受け取る。
+func Mounts(ctx context.Context, db *pgxpool.Pool, members domainrepo.CircleMemberRepository) ([]httphandler.Mount, error) {
+	if db != nil {
+		if err := car.Migrate(ctx, db); err != nil {
+			return nil, fmt.Errorf("migrate car: %w", err)
+		}
+	}
+	h := host{members: members}
+	return []httphandler.Mount{
+		{Name: "car", Handler: car.NewHandler(car.Deps{Members: h, Identity: h, DB: db})},
+	}, nil
+}
+
+// host は、ミニアプリが求める2つの interface(Identity / MemberDirectory)を、本体の認証とサークル管理で実装する。
+type host struct {
+	members domainrepo.CircleMemberRepository
+}
+
+// MemberID は、本体の JWTAuth が context に入れた claims から、本人の user_id を取り出す。
+func (host) MemberID(r *http.Request) (string, bool) {
+	claims, ok := middleware.ClaimsFromContext(r.Context())
+	if !ok || claims.UserID == "" {
+		return "", false
+	}
+	return claims.UserID, true
+}
+
+// IsMember は、そのサークルの承認済みメンバー(admin / member)かを返す。
+// 参加申請中(visitor)は、メンバーとみなさない。
+func (h host) IsMember(ctx context.Context, circleID, memberID string) (bool, error) {
+	m, err := h.members.FindByCircleAndUser(ctx, circleID, memberID)
+	if errors.Is(err, apperrors.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return m.Role == entity.CircleRoleAdmin || m.Role == entity.CircleRoleMember, nil
+}

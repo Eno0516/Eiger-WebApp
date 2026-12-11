@@ -22,23 +22,23 @@ type ReturnInput struct {
 
 type ReturnUseCase struct {
 	reservations repository.ReservationRepository
-	locations    repository.LocationReportRepository
+	recorder     repository.ReturnRecorder
 	members      membership.Directory
 	clock        port.Clock
 }
 
 func NewReturn(
 	reservations repository.ReservationRepository,
-	locations repository.LocationReportRepository,
+	recorder repository.ReturnRecorder,
 	members membership.Directory,
 	clock port.Clock,
 ) *ReturnUseCase {
-	return &ReturnUseCase{reservations: reservations, locations: locations, members: members, clock: clock}
+	return &ReturnUseCase{reservations: reservations, recorder: recorder, members: members, clock: clock}
 }
 
-// Execute は返却する。何かを保存する前に、すべての入力を検証する
-// (リンク不正・走行距離不正のときに、位置だけが申告されて返却されない、という状態を作らない)。
-// TODO: 位置の保存と返却の保存は、現状は別々。DB 実装(#9)でトランザクションにまとめる。
+// Execute は返却する。保存の前に、すべての入力を検証する。
+// 返却と駐車場所の保存は、ReturnRecorder が 1 つのまとまりとして行う
+// (位置だけが申告されて返却されない、という状態を作らない)。
 func (uc *ReturnUseCase) Execute(ctx context.Context, in ReturnInput) (entity.Reservation, error) {
 	res, err := uc.reservations.FindByID(ctx, in.ReservationID)
 	if err != nil {
@@ -67,12 +67,7 @@ func (uc *ReturnUseCase) Execute(ctx context.Context, in ReturnInput) (entity.Re
 		return entity.Reservation{}, err
 	}
 
-	if parking != nil {
-		if err := uc.locations.Save(ctx, *parking); err != nil {
-			return entity.Reservation{}, err
-		}
-	}
-	if err := uc.reservations.Save(ctx, returned); err != nil {
+	if err := uc.recorder.RecordReturn(ctx, returned, parking); err != nil {
 		return entity.Reservation{}, err
 	}
 	return returned, nil

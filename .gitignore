@@ -4,6 +4,8 @@ backend/*.exe
 backend/*.test
 backend/coverage.out
 backend/coverage.html
+miniapps/*/backend/coverage.out
+miniapps/*/backend/bin/
 
 # Frontend / miniapps(npm workspaces のルートはリポジトリのルート)
 node_modules/
