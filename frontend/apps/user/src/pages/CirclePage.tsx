@@ -1,5 +1,6 @@
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { CircleLauncher, PLACEHOLDER_APPS } from '../features/circle'
+import { launcherApps } from '@app/miniapps/registry'
+import { CircleLauncher } from '../features/circle'
 import { useCircleMemberships, useHomeCircles } from '../features/home'
 
 // サークルのトップ画面（ミニアプリのランチャー）。参加済みのメンバーだけが入れる。
@@ -17,10 +18,9 @@ export function CirclePage() {
   return (
     <CircleLauncher
       circleName={circle.name}
-      apps={PLACEHOLDER_APPS}
+      apps={launcherApps()}
       onBack={() => navigate('/')}
-      // TODO: ミニアプリの画面ができたらここで遷移する
-      onOpenApp={() => undefined}
+      onOpenApp={(appId) => navigate(`/club_page/${circleUUID}/apps/${appId}`)}
     />
   )
 }

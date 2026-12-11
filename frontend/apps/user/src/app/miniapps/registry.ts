@@ -1,0 +1,28 @@
+import type { ComponentType } from 'react'
+import { manifest as car, Panel as CarPanel, type PanelProps } from '@eiger/car'
+
+import { PLACEHOLDER_APPS, type LauncherApp } from '../../features/circle'
+
+export type MiniappEntry = {
+  manifest: { id: string; name: string; description: string }
+  Panel: ComponentType<PanelProps>
+}
+
+// ミニアプリの登録は、ここ 1 か所だけ。足すときは配列に 1 件足す。
+const MINIAPPS: MiniappEntry[] = [{ manifest: car, Panel: CarPanel }]
+
+export function findMiniapp(id: string): MiniappEntry | undefined {
+  return MINIAPPS.find((m) => m.manifest.id === id)
+}
+
+// ランチャーに並べるアプリ。登録済みは開ける状態で、未登録の予定のアプリは「準備中」で並べる。
+export function launcherApps(): LauncherApp[] {
+  const registered: LauncherApp[] = MINIAPPS.map(({ manifest }) => ({
+    id: manifest.id,
+    name: manifest.name,
+    description: manifest.description,
+    available: true,
+  }))
+  const upcoming = PLACEHOLDER_APPS.filter((p) => !MINIAPPS.some((m) => m.manifest.id === p.id))
+  return [...registered, ...upcoming]
+}
