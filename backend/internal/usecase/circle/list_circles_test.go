@@ -2,6 +2,7 @@ package circle_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/enoro/eiger-webapp/backend/internal/domain/entity"
@@ -12,54 +13,57 @@ import (
 
 func TestListCirclesUseCase_Execute(t *testing.T) {
 	t.Run("正常系", func(t *testing.T) {
-		t.Run("system_admin の場合全サークルが返る", func(t *testing.T) {
+		t.Run("全サークルが返る（呼び出した人の権限や所属に依らない）", func(t *testing.T) {
 			// Arrange
-			circles := []*entity.Circle{
-				{ID: "c1", Name: "サークルA"},
-				{ID: "c2", Name: "サークルB"},
-			}
 			circleRepo := &mockCircleRepo{
 				findAllFn: func(_ context.Context) ([]*entity.Circle, error) {
-					return circles, nil
-				},
-			}
-			uc := NewListCirclesUseCase(circleRepo, &mockCircleMemberRepo{})
-
-			// Act
-			result, err := uc.Execute(context.Background(), ListCirclesInput{IsSystemAdmin: true})
-
-			// Assert
-			require.NoError(t, err)
-			assert.Len(t, result, 2)
-		})
-
-		t.Run("circle_admin の場合自分が管理するサークルのみ返る", func(t *testing.T) {
-			// Arrange
-			circleA := &entity.Circle{ID: "c1", Name: "サークルA"}
-			circleRepo := &mockCircleRepo{
-				findByIDFn: func(_ context.Context, id string) (*entity.Circle, error) {
-					if id == "c1" {
-						return circleA, nil
-					}
-					return nil, nil
-				},
-			}
-			memberRepo := &mockCircleMemberRepo{
-				findByUserFn: func(_ context.Context, _ string) ([]*entity.CircleMember, error) {
-					return []*entity.CircleMember{
-						{CircleID: "c1", UserID: "u1", Role: entity.CircleRoleAdmin},
+					return []*entity.Circle{
+						{ID: "c1", Name: "サークルA"},
+						{ID: "c2", Name: "サークルB"},
 					}, nil
 				},
 			}
-			uc := NewListCirclesUseCase(circleRepo, memberRepo)
+			uc := NewListCirclesUseCase(circleRepo)
 
 			// Act
-			result, err := uc.Execute(context.Background(), ListCirclesInput{IsSystemAdmin: false, RequesterUserID: "u1"})
+			result, err := uc.Execute(context.Background())
 
 			// Assert
 			require.NoError(t, err)
-			assert.Len(t, result, 1)
+			require.Len(t, result, 2)
 			assert.Equal(t, "c1", result[0].ID)
+			assert.Equal(t, "c2", result[1].ID)
+		})
+
+		t.Run("サークルが 1 つもないときは空の一覧が返る", func(t *testing.T) {
+			// Arrange
+			circleRepo := &mockCircleRepo{
+				findAllFn: func(_ context.Context) ([]*entity.Circle, error) { return nil, nil },
+			}
+			uc := NewListCirclesUseCase(circleRepo)
+
+			// Act
+			result, err := uc.Execute(context.Background())
+
+			// Assert
+			require.NoError(t, err)
+			assert.Empty(t, result)
+		})
+	})
+
+	t.Run("異常系", func(t *testing.T) {
+		t.Run("取得に失敗したらエラーを返す", func(t *testing.T) {
+			// Arrange
+			circleRepo := &mockCircleRepo{
+				findAllFn: func(_ context.Context) ([]*entity.Circle, error) { return nil, errors.New("db down") },
+			}
+			uc := NewListCirclesUseCase(circleRepo)
+
+			// Act
+			_, err := uc.Execute(context.Background())
+
+			// Assert
+			assert.Error(t, err)
 		})
 	})
 }

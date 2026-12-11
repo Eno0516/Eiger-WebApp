@@ -67,14 +67,8 @@ func circleMemberToGen(m *entity.CircleMember) gen.CircleMember {
 
 // ListCircles GET /circles
 func (c *CircleController) ListCircles(ctx context.Context, req gen.ListCirclesRequestObject) (gen.ListCirclesResponseObject, error) {
-	claims, ok := middleware.ClaimsFromContext(ctx)
-	if !ok {
-		return gen.ListCircles401JSONResponse{Error: "unauthorized"}, nil
-	}
-	circles, err := c.listCirclesUC.Execute(ctx, circleuc.ListCirclesInput{
-		RequesterUserID: claims.UserID,
-		IsSystemAdmin:   claims.IsSystemAdmin,
-	})
+	// ログイン必須は、ルーター側の JWTAuth で担保している
+	circles, err := c.listCirclesUC.Execute(ctx)
 	if err != nil {
 		return nil, err
 	}
