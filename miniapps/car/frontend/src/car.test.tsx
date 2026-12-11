@@ -11,8 +11,13 @@ describe('車の予約ミニアプリの入口', () => {
     expect(manifest.name).toBe('車の予約')
   })
 
-  it('Panel は、本体から渡される props なしで描画できる', () => {
-    render(<Panel />)
+  it('Panel は、本体から渡される circleId と HTTP クライアントだけで描画できる', async () => {
+    const client = {
+      get: async (path: string) => (path.endsWith('/cars') ? { cars: [] } : { reservations: [] }),
+      post: async () => ({}),
+    }
+    render(<Panel circleId="k1" client={client} />)
     expect(screen.getByRole('heading', { name: '車の予約' })).toBeInTheDocument()
+    expect(await screen.findByText('このサークルには、まだ車が登録されていません')).toBeInTheDocument()
   })
 })

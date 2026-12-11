@@ -1,0 +1,91 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { CarHttpClient } from '../../features/reservation'
+import { ReservationsPage } from './index'
+
+const cars = [{ id: 'c1', circleId: 'k1', name: 'プリウス', plateNumber: 'a', available: true }]
+const existing = {
+  id: 'r1', carId: 'c1', circleId: 'k1', memberId: 'm1', status: 'reserved',
+  start: new Date(2026, 11, 16, 9, 0).toISOString(),
+  end: new Date(2026, 11, 16, 11, 0).toISOString(),
+}
+
+function fakeClient(reservations: unknown[] = [existing]): CarHttpClient {
+  return {
+    get: vi.fn(async (path: string) =>
+      path.endsWith('/cars') ? { cars } : { reservations },
+    ),
+    post: vi.fn().mockResolvedValue({}),
+  }
+}
+
+describe('ReservationsPage', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 16, 8, 0)) // 水曜
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('今週の予約を、車ごとのカレンダーに表示する', async () => {
+    render(<ReservationsPage circleId="k1" client={fakeClient()} />)
+
+    const row = await screen.findByRole('row', { name: /プリウス/ })
+    expect(within(row).getByText('09:00–11:00')).toBeInTheDocument()
+  })
+
+  it('「次の週」で、翌週の予約を取り直す', async () => {
+    const client = fakeClient([])
+    render(<ReservationsPage circleId="k1" client={client} />)
+    await screen.findByRole('row', { name: /プリウス/ })
+
+    await userEvent.click(screen.getByRole('button', { name: '次の週' }))
+
+    await waitFor(() =>
+      expect(client.get).toHaveBeenLastCalledWith(
+        '/circles/k1/reservations',
+        expect.objectContaining({ from: new Date(2026, 11, 21).toISOString() }),
+      ),
+    )
+  })
+
+  it('予約フォームを送ると予約が作られ、カレンダーを取り直す', async () => {
+    const client = fakeClient()
+    render(<ReservationsPage circleId="k1" client={client} />)
+    await screen.findByRole('row', { name: /プリウス/ })
+    const before = vi.mocked(client.get).mock.calls.length
+
+    await userEvent.type(screen.getByLabelText('開始'), '2026-12-17T10:00')
+    await userEvent.type(screen.getByLabelText('終了'), '2026-12-17T12:00')
+    await userEvent.click(screen.getByRole('button', { name: '予約する' }))
+
+    await waitFor(() =>
+      expect(client.post).toHaveBeenCalledWith('/cars/c1/reservations', {
+        start: new Date(2026, 11, 17, 10).toISOString(),
+        end: new Date(2026, 11, 17, 12).toISOString(),
+      }),
+    )
+    await waitFor(() => expect(vi.mocked(client.get).mock.calls.length).toBeGreaterThan(before))
+  })
+
+  it('時間帯が重なって予約できなかったときは、その理由を表示する', async () => {
+    const client = fakeClient()
+    vi.mocked(client.post).mockRejectedValue({ code: 'RESERVATION_CONFLICT', message: 'x' })
+    render(<ReservationsPage circleId="k1" client={client} />)
+    await screen.findByRole('row', { name: /プリウス/ })
+
+    await userEvent.type(screen.getByLabelText('開始'), '2026-12-16T10:00')
+    await userEvent.type(screen.getByLabelText('終了'), '2026-12-16T12:00')
+    await userEvent.click(screen.getByRole('button', { name: '予約する' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('すでに')
+  })
+
+  it('読み込みに失敗したときは、エラーを表示する', async () => {
+    const client: CarHttpClient = { get: vi.fn().mockRejectedValue(new Error('x')), post: vi.fn() }
+    render(<ReservationsPage circleId="k1" client={client} />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('読み込めませんでした')
+  })
+})
