@@ -4,19 +4,52 @@ on:
   push:
     paths:
       - 'backend/**'
+      - 'miniapps/**/backend/**'
+      - 'go.work'
+      - 'go.work.sum'
       - '.github/workflows/backend.yml'
   pull_request:
     paths:
       - 'backend/**'
+      - 'miniapps/**/backend/**'
+      - 'go.work'
+      - 'go.work.sum'
       - '.github/workflows/backend.yml'
 
 jobs:
   test:
-    name: Test
+    name: Test (${{ matrix.module }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # ミニアプリを足したら、ここに1行足す(go.work の use と合わせる)
+        module:
+          - backend
+          - miniapps/car/backend
+
+    # PostgreSQL を使うテスト(マイグレーション・repository の契約・排他制約)を、スキップせずに流す。
+    # テストは、この接続先に専用の DB を作って、終わったら捨てる。
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres?sslmode=disable
+      CAR_TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres?sslmode=disable
+
     defaults:
       run:
-        working-directory: backend
+        working-directory: ${{ matrix.module }}
 
     steps:
       - uses: actions/checkout@v4
@@ -24,7 +57,9 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: backend/go.mod
-          cache-dependency-path: backend/go.sum
+          cache-dependency-path: |
+            backend/go.sum
+            miniapps/*/backend/go.sum
 
       - name: Download modules
         run: go mod download
@@ -34,6 +69,7 @@ jobs:
 
       # build tag 付きのテストもコンパイルが通るかを確認する（integration は実 DB が要るため実行はしない）
       - name: Vet (api / integration tests)
+        if: matrix.module == 'backend'
         run: |
           go vet -tags=api ./tests/api/...
           go vet -tags=integration ./tests/integration/...
@@ -43,21 +79,19 @@ jobs:
 
       # API テスト: repository/memory を DI して HTTP のインターフェースを検証する（DB 不要）
       - name: Test (api)
+        if: matrix.module == 'backend'
         run: go test -race -tags=api ./tests/api/...
 
       - name: Upload coverage
         uses: actions/upload-artifact@v4
         with:
-          name: backend-coverage
-          path: backend/coverage.out
+          name: coverage-${{ strategy.job-index }}
+          path: ${{ matrix.module }}/coverage.out
 
   build:
     name: Build
     runs-on: ubuntu-latest
     needs: test
-    defaults:
-      run:
-        working-directory: backend
 
     steps:
       - uses: actions/checkout@v4
@@ -65,7 +99,14 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: backend/go.mod
-          cache-dependency-path: backend/go.sum
+          cache-dependency-path: |
+            backend/go.sum
+            miniapps/*/backend/go.sum
 
+      # 本体は、go.work でミニアプリを取り込んでビルドされる
       - name: Build binary
-        run: go build -o bin/server ./cmd/server
+        run: go build -o backend/bin/server ./backend/cmd/server
+
+      # 本番と同じ手順(ビルドコンテキストはリポジトリのルート)で、イメージが作れること
+      - name: Build image
+        run: docker build -f backend/Dockerfile -t eiger-backend .
