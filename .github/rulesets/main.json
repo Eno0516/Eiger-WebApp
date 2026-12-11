@@ -12,11 +12,8 @@
       "parameters": {
         "strict_required_status_checks_policy": false,
         "required_status_checks": [
-          { "context": "Frontend Test" },
-          { "context": "Frontend Build" },
-          { "context": "Backend Test" },
-          { "context": "Backend Build" },
-          { "context": "Backend Docker Build" }
+          { "context": "Frontend Gate" },
+          { "context": "Backend Gate" }
         ]
       }
     }
