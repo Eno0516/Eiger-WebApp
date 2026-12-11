@@ -4,12 +4,12 @@ import type { BrandingConfig } from '../types'
 import { resolveBranding } from '../utils/resolveBranding'
 import { createBrandTheme } from '../utils/createBrandTheme'
 
-const STORAGE_KEY = 'eiger.branding'
+const STORAGE_KEY = 'circlehub.branding'
 const DEFAULT_FAVICON = '/favicon.svg'
 
 // ブランド設定の取得元。
 // TODO: 管理画面から保存する API ができたら、ここだけをその取得に差し替える。
-//       それまでは localStorage の 'eiger.branding'（JSON）で見た目を試せる。
+//       それまでは localStorage の 'circlehub.branding'（JSON）で見た目を試せる。
 function loadBranding(): BrandingConfig {
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY)
