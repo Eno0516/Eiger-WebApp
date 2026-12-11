@@ -105,7 +105,7 @@ func run() error {
 
 	// Circle use cases
 	createCircleUC := circleuc.NewCreateCircleUseCase(circleRepo)
-	listCirclesUC := circleuc.NewListCirclesUseCase(circleRepo, circleMemberRepo)
+	listCirclesUC := circleuc.NewListCirclesUseCase(circleRepo)
 	deleteCircleUC := circleuc.NewDeleteCircleUseCase(circleRepo)
 	getCircleMembersUC := circleuc.NewGetCircleMembersUseCase(circleMemberRepo)
 	applyCircleUC := circleuc.NewApplyCircleUseCase(circleRepo, circleMemberRepo)

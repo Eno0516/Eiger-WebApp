@@ -71,10 +71,7 @@ func (c *CircleController) ListCircles(ctx context.Context, req gen.ListCirclesR
 	if !ok {
 		return gen.ListCircles401JSONResponse{Error: "unauthorized"}, nil
 	}
-	circles, err := c.listCirclesUC.Execute(ctx, circleuc.ListCirclesInput{
-		RequesterUserID: claims.UserID,
-		IsSystemAdmin:   claims.IsSystemAdmin,
-	})
+	circles, err := c.listCirclesUC.Execute(ctx, circleuc.ListCirclesInput{IsSystemAdmin: claims.IsSystemAdmin})
 	if err != nil {
 		return nil, err
 	}
