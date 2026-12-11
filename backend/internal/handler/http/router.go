@@ -14,6 +14,14 @@ import (
 	jwtpkg "github.com/enoro/eiger-webapp/backend/pkg/jwt"
 )
 
+// Mount は、ミニアプリを本体のルーターに載せるための組。
+// Handler には、/api/v1/miniapps/<Name> の接頭辞を外したパスが届く。
+// ミニアプリは、本体の JWTAuth を通ったリクエストだけを受け取る(認証は本体の責務)。
+type Mount struct {
+	Name    string
+	Handler http.Handler
+}
+
 func NewRouter(
 	userServer gen.ServerInterface,
 	circleMemberRepo domainrepo.CircleMemberRepository,
@@ -21,6 +29,7 @@ func NewRouter(
 	jwtGen *jwtpkg.Generator,
 	blacklist domainrepo.TokenBlacklistRepository,
 	log zerolog.Logger,
+	mounts ...Mount,
 ) http.Handler {
 	r := chi.NewRouter()
 	apiWrapper := gen.ServerInterfaceWrapper{Handler: userServer, ErrorHandlerFunc: controller.RequestErrorHandler}
@@ -62,6 +71,16 @@ func NewRouter(
 			r.Get("/users", apiWrapper.ListUsers)
 			r.Get("/users/{id}", apiWrapper.GetUserById)
 			r.Patch("/users/{id}/display-name", apiWrapper.UpdateDisplayName)
+		})
+
+		// ミニアプリ: ログイン必須。認証は本体で済ませ、ミニアプリには本人の情報(claims)を context で渡す
+		r.Group(func(r chi.Router) {
+			r.Use(middleware.JWTAuth(jwtGen, blacklist))
+
+			for _, m := range mounts {
+				prefix := "/api/v1/miniapps/" + m.Name
+				r.Mount("/miniapps/"+m.Name, http.StripPrefix(prefix, m.Handler))
+			}
 		})
 
 		// system_admin のみ（サークル作成・削除）
