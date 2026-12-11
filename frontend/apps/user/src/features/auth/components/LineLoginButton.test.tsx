@@ -9,7 +9,9 @@ vi.mock('@line/liff', () => ({
     init: vi.fn(),
     isLoggedIn: vi.fn(),
     login: vi.fn(),
+    logout: vi.fn(),
     getIDToken: vi.fn(),
+    getDecodedIDToken: vi.fn(),
   },
 }))
 
@@ -45,6 +47,7 @@ describe('LineLoginButton', () => {
     vi.clearAllMocks()
     mockLiffInit().mockResolvedValue(undefined)
     mockLiffIsLoggedIn().mockReturnValue(true)
+    ;(liff.getDecodedIDToken as ReturnType<typeof vi.fn>).mockReturnValue({ exp: Math.floor(Date.now() / 1000) + 3600 })
   })
 
   describe('正常系', () => {

@@ -2,13 +2,15 @@ import { renderHook, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { useLineLogin } from './useLineLogin'
 
-const { mockLineAuth, mockLogin, mockLiffInit, mockLiffIsLoggedIn, mockLiffLogin, mockLiffGetIDToken } = vi.hoisted(() => ({
+const { mockLineAuth, mockLogin, mockLiffInit, mockLiffIsLoggedIn, mockLiffLogin, mockLiffLogout, mockLiffGetIDToken, mockLiffGetDecodedIDToken } = vi.hoisted(() => ({
   mockLineAuth: vi.fn(),
   mockLogin: vi.fn(),
   mockLiffInit: vi.fn(),
   mockLiffIsLoggedIn: vi.fn(),
   mockLiffLogin: vi.fn(),
+  mockLiffLogout: vi.fn(),
   mockLiffGetIDToken: vi.fn(),
+  mockLiffGetDecodedIDToken: vi.fn(),
 }))
 
 vi.mock('@line/liff', () => ({
@@ -16,7 +18,9 @@ vi.mock('@line/liff', () => ({
     init: mockLiffInit,
     isLoggedIn: mockLiffIsLoggedIn,
     login: mockLiffLogin,
+    logout: mockLiffLogout,
     getIDToken: mockLiffGetIDToken,
+    getDecodedIDToken: mockLiffGetDecodedIDToken,
   },
 }))
 
@@ -34,6 +38,43 @@ describe('useLineLogin', () => {
     mockLiffInit.mockResolvedValue(undefined)
     mockLiffIsLoggedIn.mockReturnValue(true)
     mockLiffGetIDToken.mockReturnValue('id-token')
+    // 既定では、有効期限が 1 時間先の ID トークン
+    mockLiffGetDecodedIDToken.mockReturnValue({ exp: Math.floor(Date.now() / 1000) + 3600 })
+  })
+
+  describe('ID トークンの有効期限', () => {
+    it('期限切れの ID トークンは送らず、LINE にログインし直す', async () => {
+      // Arrange: LIFF が覚えているトークンが、1 分前に期限切れになっている
+      mockLiffGetDecodedIDToken.mockReturnValue({ exp: Math.floor(Date.now() / 1000) - 60 })
+      const { result } = renderHook(() => useLineLogin())
+
+      // Act
+      let loginResult: unknown
+      await act(async () => {
+        loginResult = await result.current.loginWithLine()
+      })
+
+      // Assert
+      expect(mockLineAuth).not.toHaveBeenCalled()
+      expect(mockLiffLogout).toHaveBeenCalled()
+      expect(mockLiffLogin).toHaveBeenCalled()
+      expect(loginResult).toBeNull()
+    })
+
+    it('期限内の ID トークンなら、そのまま送る', async () => {
+      // Arrange
+      mockLineAuth.mockResolvedValue({ token: 'jwt-token', is_new_user: false })
+      const { result } = renderHook(() => useLineLogin())
+
+      // Act
+      await act(async () => {
+        await result.current.loginWithLine()
+      })
+
+      // Assert
+      expect(mockLiffLogout).not.toHaveBeenCalled()
+      expect(mockLineAuth).toHaveBeenCalledWith({ id_token: 'id-token' })
+    })
   })
 
   describe('正常系', () => {

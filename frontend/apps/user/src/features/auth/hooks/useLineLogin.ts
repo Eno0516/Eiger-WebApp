@@ -30,6 +30,15 @@ export function useLineLogin() {
         return null
       }
 
+      // LIFF は ID トークンを覚えていて、期限（約 1 時間）が切れていても返してしまう。
+      // 期限切れを送るとサーバーが 401 を返すため、その場合は LINE にログインし直して新しいトークンを得る。
+      const expiresAt = liff.getDecodedIDToken()?.exp
+      if (expiresAt !== undefined && expiresAt * 1000 <= Date.now()) {
+        liff.logout()
+        liff.login()
+        return null
+      }
+
       const idToken = liff.getIDToken()
       if (!idToken) {
         setError(LOGIN_ERROR_MESSAGE)
