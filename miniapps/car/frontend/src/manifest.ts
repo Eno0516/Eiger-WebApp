@@ -3,4 +3,5 @@
 export const manifest = {
   id: 'car',
   name: '車の予約',
+  description: 'サークルの車を予約する',
 } as const
