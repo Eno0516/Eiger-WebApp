@@ -8,12 +8,18 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/domain/repository"
 	httphandler "github.com/enoro/eiger-webapp/miniapps/car/backend/internal/handler/http"
+	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/infrastructure/migrate"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/infrastructure/system"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/repository/memory"
+	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/repository/postgres"
 	carusecase "github.com/enoro/eiger-webapp/miniapps/car/backend/internal/usecase/car"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/usecase/location"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/usecase/reservation"
+	"github.com/enoro/eiger-webapp/miniapps/car/backend/migrations"
 )
 
 // MemberDirectory は、「そのサークルのメンバーか」の判定。本体(サークル管理)が実装して渡す。
@@ -31,14 +37,38 @@ type Identity interface {
 type Deps struct {
 	Members  MemberDirectory
 	Identity Identity
+	// DB が nil の場合は、memory(再起動で消える)で動く。開発・デモ用。
+	// 本番は、先に Migrate を実行した DB を渡すこと。
+	DB *pgxpool.Pool
+}
+
+// Migrate は、ミニアプリの DB マイグレーションを適用する。本体の起動時に、NewHandler の前に呼ぶ。
+// 版管理の表は car_schema_migrations で、本体のマイグレーションとは独立している。何度呼んでも安全。
+func Migrate(ctx context.Context, db *pgxpool.Pool) error {
+	return migrate.Run(ctx, db, migrations.FS)
 }
 
 // NewHandler は、車の予約 API の http.Handler を返す。
-// TODO(#9): 現状は memory repository(再起動で消える)。PostgreSQL 実装ができたら、Deps で DB を受け取って差し替える。
 func NewHandler(deps Deps) http.Handler {
-	cars := memory.NewCarRepository()
-	reservations := memory.NewReservationRepository()
-	locations := memory.NewLocationReportRepository()
+	var (
+		cars         repository.CarRepository
+		reservations repository.ReservationRepository
+		locations    repository.LocationReportRepository
+		returns      repository.ReturnRecorder
+	)
+	if deps.DB != nil {
+		cars = postgres.NewCarRepository(deps.DB)
+		reservations = postgres.NewReservationRepository(deps.DB)
+		locations = postgres.NewLocationReportRepository(deps.DB)
+		returns = postgres.NewReturnRecorder(deps.DB)
+	} else {
+		memReservations := memory.NewReservationRepository()
+		memLocations := memory.NewLocationReportRepository()
+		cars = memory.NewCarRepository()
+		reservations = memReservations
+		locations = memLocations
+		returns = memory.NewReturnRecorder(memReservations, memLocations)
+	}
 	clock := system.Clock{}
 	ids := system.RandomID{}
 
@@ -47,7 +77,7 @@ func NewHandler(deps Deps) http.Handler {
 		CreateReservation: reservation.NewCreate(cars, reservations, deps.Members, clock, ids),
 		CancelReservation: reservation.NewCancel(reservations, deps.Members),
 		StartReservation:  reservation.NewStart(reservations, deps.Members),
-		ReturnReservation: reservation.NewReturn(reservations, locations, deps.Members, clock),
+		ReturnReservation: reservation.NewReturn(reservations, returns, deps.Members, clock),
 		ListByRange:       reservation.NewListByRange(reservations, deps.Members),
 		ListMine:          reservation.NewListMine(reservations, deps.Members),
 		ReportLocation:    location.NewReport(reservations, locations, deps.Members, clock),

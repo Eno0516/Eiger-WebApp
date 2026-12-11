@@ -63,6 +63,7 @@ type Env struct {
 	Cars         *memory.CarRepository
 	Reservations *memory.ReservationRepository
 	Locations    *memory.LocationReportRepository
+	Returns      *memory.ReturnRecorder
 	Members      *FakeDirectory
 	Clock        FixedClock
 	IDs          *SeqID
@@ -71,10 +72,13 @@ type Env struct {
 
 func NewEnv(t *testing.T) *Env {
 	t.Helper()
+	reservations := memory.NewReservationRepository()
+	locations := memory.NewLocationReportRepository()
 	e := &Env{
 		Cars:         memory.NewCarRepository(),
-		Reservations: memory.NewReservationRepository(),
-		Locations:    memory.NewLocationReportRepository(),
+		Reservations: reservations,
+		Locations:    locations,
+		Returns:      memory.NewReturnRecorder(reservations, locations),
 		Members:      NewDirectory(),
 		Clock:        FixedClock{T: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)},
 		IDs:          &SeqID{},

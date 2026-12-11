@@ -9,7 +9,7 @@ import (
 )
 
 func TestReservationRepository_契約(t *testing.T) {
-	repotest.RunReservationRepositoryContract(t, func() repository.ReservationRepository {
+	repotest.RunReservationRepositoryContract(t, func(*testing.T) repository.ReservationRepository {
 		return memory.NewReservationRepository()
 	})
 }
