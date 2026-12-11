@@ -4,7 +4,9 @@ import type { AuthUser } from '../types/auth.types'
 // JWT の payload を base64 デコードして AuthUser を取得するヘルパー
 function parseToken(token: string): AuthUser | null {
   try {
-    const payload = JSON.parse(atob(token.split('.')[1]))
+    // JWT は base64url のため、atob 用に標準 base64 へ変換する
+    const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+    const payload = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')))
     return {
       userId: payload.user_id,
       isSystemAdmin: payload.is_system_admin,
