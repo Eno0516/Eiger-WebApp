@@ -5,7 +5,12 @@ backend/*.test
 backend/coverage.out
 backend/coverage.html
 
-# Frontend
+# Frontend / miniapps(npm workspaces のルートはリポジトリのルート)
+node_modules/
+miniapps/**/node_modules/
+miniapps/**/dist/
+miniapps/**/*.tsbuildinfo
+miniapps/**/coverage/
 frontend/**/node_modules/
 frontend/**/dist/
 frontend/**/*.tsbuildinfo

@@ -1,0 +1,23 @@
+{
+  "name": "eiger-webapp",
+  "private": true,
+  "workspaces": [
+    "frontend/apps/*",
+    "frontend/packages/*",
+    "frontend/gen",
+    "miniapps/*/frontend"
+  ],
+  "scripts": {
+    "dev:user": "npm run dev --workspace=@eiger/user",
+    "dev:admin": "npm run dev --workspace=@eiger/admin",
+    "build:user": "npm run build --workspace=@eiger/user",
+    "build:admin": "npm run build --workspace=@eiger/admin",
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "generate": "cd frontend && orval --config orval.config.ts"
+  },
+  "devDependencies": {
+    "orval": "^7.13.2"
+  }
+}

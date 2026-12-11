@@ -44,8 +44,8 @@ services:
 
   frontend-user:
     build:
-      context: ./frontend
-      dockerfile: apps/user/Dockerfile
+      context: .
+      dockerfile: frontend/apps/user/Dockerfile
     ports:
       - "80:80"
     depends_on:
@@ -53,8 +53,8 @@ services:
 
   frontend-admin:
     build:
-      context: ./frontend
-      dockerfile: apps/admin/Dockerfile
+      context: .
+      dockerfile: frontend/apps/admin/Dockerfile
     ports:
       - "81:80"
     depends_on:
