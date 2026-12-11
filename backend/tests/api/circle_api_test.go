@@ -137,11 +137,11 @@ func TestGetCirclesAPI(t *testing.T) {
 			assert.Equal(t, "サークルA", body[0].Name)
 		})
 
-		t.Run("どのサークルにも所属していない一般ユーザーにも、全サークルが返る", func(t *testing.T) {
+		t.Run("どのサークルにも所属していない一般ユーザーにも、全サークルが返る（管理用の情報は含まない）", func(t *testing.T) {
 			// Arrange
 			circleRepo := &mockCircleRepoAPI{
 				findAllFn: func(_ context.Context) ([]*entity.Circle, error) {
-					return []*entity.Circle{{ID: testCircleID1, Name: "サークルA"}}, nil
+					return []*entity.Circle{{ID: testCircleID1, Name: "サークルA", ApplicationFormURL: "https://liff.line.me/x", SpreadsheetID: "sheet-1"}}, nil
 				},
 			}
 			srv := newTestServer(t, apiTestConfig{circleRepo: circleRepo, circleMemberRepo: &mockCircleMemberRepoAPI{}})
@@ -156,6 +156,8 @@ func TestGetCirclesAPI(t *testing.T) {
 			var body []gen.Circle
 			decodeJSON(t, resp, &body)
 			require.Len(t, body, 1)
+			assert.Empty(t, body[0].SpreadsheetId)
+			assert.Empty(t, body[0].ApplicationFormUrl)
 		})
 	})
 
