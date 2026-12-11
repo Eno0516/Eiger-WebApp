@@ -1,10 +1,7 @@
 import { LineLoginButton } from '../features/auth'
+import { LoginScreen, useBranding } from '../features/branding'
 
 export function LoginPage() {
-  return (
-    <div>
-      <h2>ログイン</h2>
-      <LineLoginButton />
-    </div>
-  )
+  const branding = useBranding()
+  return <LoginScreen branding={branding} action={<LineLoginButton />} />
 }
