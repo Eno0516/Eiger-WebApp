@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { LineLoginButton } from './LineLoginButton'
 
 // @line/liff をモック
@@ -97,6 +97,37 @@ describe('LineLoginButton', () => {
 
       // Assert
       expect(mockNavigate).toHaveBeenCalledWith('/')
+    })
+  })
+
+  describe('LINE ログイン画面から戻ってきたとき', () => {
+    afterEach(() => {
+      window.history.replaceState(null, '', '/')
+    })
+
+    it('URL に認可コード（code）があるとボタンを押さなくても自動でログインを完了する', async () => {
+      // Arrange
+      window.history.replaceState(null, '', '/login?code=abc&state=xyz')
+      mockLiffGetIDToken().mockReturnValue('mock-id-token')
+      mockLineAuth.mockResolvedValue({ token: 'jwt', is_new_user: false })
+
+      // Act
+      render(<LineLoginButton />)
+
+      // Assert
+      await waitFor(() => expect(mockLogin).toHaveBeenCalledWith('jwt'))
+      expect(mockNavigate).toHaveBeenCalledWith('/')
+    })
+
+    it('URL に認可コードがないときは自動ではログインを始めない', () => {
+      // Arrange
+      window.history.replaceState(null, '', '/login')
+
+      // Act
+      render(<LineLoginButton />)
+
+      // Assert
+      expect(liff.init).not.toHaveBeenCalled()
     })
   })
 
