@@ -16,8 +16,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Backend CI（テスト・ビルド）が通った場合のみ、イメージのビルドとデプロイに進む
+  test:
+    name: Backend CI
+    uses: ./.github/workflows/backend.yml
+    with:
+      skip_docker_build: true
+
   build:
     name: Build & Push Image (GHCR)
+    needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: read
