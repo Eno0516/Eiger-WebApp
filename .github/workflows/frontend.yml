@@ -9,14 +9,8 @@ on:
       - 'package-lock.json'
       - 'document/api/**'
       - '.github/workflows/frontend.yml'
+  # PR は変更箇所に関わらず必ず走らせる（必須チェックにするため。paths で絞ると、無関係な PR が待ち続ける）
   pull_request:
-    paths:
-      - 'frontend/**'
-      - 'miniapps/**/frontend/**'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'document/api/**'
-      - '.github/workflows/frontend.yml'
 
 jobs:
   # サーバーとのやりとり（features/*/hooks/）は誰でも変更してよいが、変更があったことは必ず目に見えるようにする。
@@ -55,7 +49,7 @@ jobs:
           done
 
   test:
-    name: Test
+    name: Frontend Test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -97,7 +91,7 @@ jobs:
         run: npm run test --workspace=@eiger/car -- --run
 
   build:
-    name: Build
+    name: Frontend Build
     runs-on: ubuntu-latest
     needs: test
     steps:
