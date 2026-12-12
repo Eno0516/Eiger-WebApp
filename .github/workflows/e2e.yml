@@ -86,12 +86,13 @@ jobs:
 
       - name: Start frontends
         run: |
-          nohup npm run dev:user -- --host 127.0.0.1 > user.log 2>&1 &
-          nohup npm run dev:admin -- --host 127.0.0.1 > admin.log 2>&1 &
+          # npm run 経由だと引数が workspace 側に渡らないため、vite を直接起動する
+          (cd frontend/apps/user && nohup npx vite --host 127.0.0.1 --port 5173 --strictPort > ../../../user.log 2>&1 &)
+          (cd frontend/apps/admin && nohup npx vite --host 127.0.0.1 --port 5174 --strictPort > ../../../admin.log 2>&1 &)
 
       - name: Wait for services
         run: |
-          for url in http://localhost:8080/health http://localhost:5173 http://localhost:5174; do
+          for url in http://127.0.0.1:8080/health http://127.0.0.1:5173 http://127.0.0.1:5174; do
             for i in $(seq 1 60); do
               curl -fsS -o /dev/null "$url" && break
               sleep 2
