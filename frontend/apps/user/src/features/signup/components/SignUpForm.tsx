@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import Button from '@mui/material/Button'
+import Stack from '@mui/material/Stack'
+import TextField from '@mui/material/TextField'
 import type { SignUpInput } from '../hooks/useSignUp'
 import {
   DISPLAY_NAME_HELP,
@@ -28,30 +31,49 @@ export function SignUpForm({ isSubmitting, onSubmit }: SignUpFormProps) {
 
   return (
     <form onSubmit={handleSubmit} data-testid="sign-up-form">
-      <label>
-        部内あだ名
-        <input
-          required
+      <Stack spacing={2} sx={{ maxWidth: 480 }}>
+        <TextField
+          label="部内あだ名"
+          fullWidth
           value={displayName}
-          maxLength={DISPLAY_NAME_MAX_LENGTH}
-          pattern={DISPLAY_NAME_PATTERN}
-          title={DISPLAY_NAME_HELP}
-          aria-describedby="display-name-help"
+          helperText={DISPLAY_NAME_HELP}
           onChange={(e) => setDisplayName(e.target.value)}
+          slotProps={{
+            htmlInput: {
+              required: true,
+              maxLength: DISPLAY_NAME_MAX_LENGTH,
+              pattern: DISPLAY_NAME_PATTERN,
+              title: DISPLAY_NAME_HELP,
+            },
+          }}
         />
-      </label>
-      <small id="display-name-help">{DISPLAY_NAME_HELP}</small>
-      <label>
-        大学
-        <input required value={university} onChange={(e) => setUniversity(e.target.value)} />
-      </label>
-      <label>
-        学部
-        <input required value={faculty} onChange={(e) => setFaculty(e.target.value)} />
-      </label>
-      <label>
-        学年
-        <select required value={grade} onChange={(e) => setGrade(e.target.value as Grade)}>
+        <TextField
+          label="大学"
+          fullWidth
+          value={university}
+          onChange={(e) => setUniversity(e.target.value)}
+          slotProps={{ htmlInput: { required: true } }}
+        />
+        <TextField
+          label="学部"
+          fullWidth
+          value={faculty}
+          onChange={(e) => setFaculty(e.target.value)}
+          slotProps={{ htmlInput: { required: true } }}
+        />
+        <TextField
+          select
+          label="学年"
+          fullWidth
+          value={grade}
+          onChange={(e) => setGrade(e.target.value as Grade)}
+          slotProps={{
+            // native にして、プルダウンの操作・テストを素の select と同じに保つ
+            select: { native: true },
+            inputLabel: { shrink: true },
+            htmlInput: { required: true },
+          }}
+        >
           <option value="" disabled>
             選択してください
           </option>
@@ -60,11 +82,11 @@ export function SignUpForm({ isSubmitting, onSubmit }: SignUpFormProps) {
               {o.label}
             </option>
           ))}
-        </select>
-      </label>
-      <button type="submit" disabled={isSubmitting}>
-        {isSubmitting ? '送信中...' : '登録する'}
-      </button>
+        </TextField>
+        <Button type="submit" variant="contained" size="large" disabled={isSubmitting}>
+          {isSubmitting ? '送信中...' : '登録する'}
+        </Button>
+      </Stack>
     </form>
   )
 }
