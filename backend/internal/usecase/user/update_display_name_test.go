@@ -26,18 +26,18 @@ func TestUpdateDisplayNameUseCase_Execute(t *testing.T) {
 		t.Run("プロフィールがあれば、表示名を更新して保存する", func(t *testing.T) {
 			// Arrange
 			profiles := &mockProfileRepo{profiles: map[string]*entity.UserProfile{
-				"user-1": {UserID: "user-1", DisplayName: "変更前", University: "A大学"},
+				"user-1": {UserID: "user-1", DisplayName: "へんこうまえ", University: "A大学"},
 			}}
 			uc := user.NewUpdateDisplayNameUseCase(existingUserRepo(), profiles, zerolog.Nop())
 
 			// Act
-			out, err := uc.Execute(context.Background(), user.UpdateDisplayNameInput{UserID: "user-1", DisplayName: "新しいあだ名"})
+			out, err := uc.Execute(context.Background(), user.UpdateDisplayNameInput{UserID: "user-1", DisplayName: "あたらしい"})
 
 			// Assert
 			require.NoError(t, err)
-			assert.Equal(t, "新しいあだ名", out.DisplayName)
+			assert.Equal(t, "あたらしい", out.DisplayName)
 			require.Len(t, profiles.updated, 1)
-			assert.Equal(t, "新しいあだ名", profiles.updated[0].DisplayName)
+			assert.Equal(t, "あたらしい", profiles.updated[0].DisplayName)
 			assert.Equal(t, "A大学", profiles.updated[0].University, "表示名以外は変えない")
 		})
 
@@ -47,11 +47,11 @@ func TestUpdateDisplayNameUseCase_Execute(t *testing.T) {
 			uc := user.NewUpdateDisplayNameUseCase(existingUserRepo(), profiles, zerolog.Nop())
 
 			// Act
-			out, err := uc.Execute(context.Background(), user.UpdateDisplayNameInput{UserID: "user-1", DisplayName: "はじめてのあだ名"})
+			out, err := uc.Execute(context.Background(), user.UpdateDisplayNameInput{UserID: "user-1", DisplayName: "はじめて"})
 
 			// Assert
 			require.NoError(t, err)
-			assert.Equal(t, "はじめてのあだ名", out.DisplayName)
+			assert.Equal(t, "はじめて", out.DisplayName)
 			require.Len(t, profiles.created, 1)
 			assert.Equal(t, "user-1", profiles.created[0].UserID)
 		})
@@ -64,7 +64,7 @@ func TestUpdateDisplayNameUseCase_Execute(t *testing.T) {
 			uc := user.NewUpdateDisplayNameUseCase(users, &mockProfileRepo{}, zerolog.Nop())
 
 			// Act
-			out, err := uc.Execute(context.Background(), user.UpdateDisplayNameInput{UserID: "missing", DisplayName: "あだ名"})
+			out, err := uc.Execute(context.Background(), user.UpdateDisplayNameInput{UserID: "missing", DisplayName: "あだな"})
 
 			// Assert
 			require.Error(t, err)
@@ -88,17 +88,35 @@ func TestUpdateDisplayNameUseCase_Execute(t *testing.T) {
 			assert.Empty(t, profiles.updated)
 		})
 
+		t.Run("あだ名がひらがな 6 文字以内でない場合 400 が返り、保存しない", func(t *testing.T) {
+			for _, name := range []string{"山田", "タロウ", "ななもじもじもじ", "taro"} {
+				// Arrange
+				profiles := &mockProfileRepo{}
+				uc := user.NewUpdateDisplayNameUseCase(existingUserRepo(), profiles, zerolog.Nop())
+
+				// Act
+				out, err := uc.Execute(context.Background(), user.UpdateDisplayNameInput{UserID: "user-1", DisplayName: name})
+
+				// Assert
+				require.Error(t, err, name)
+				assert.Nil(t, out)
+				assert.Equal(t, 400, apperrors.HTTPStatusCode(err), name)
+				assert.Empty(t, profiles.created)
+				assert.Empty(t, profiles.updated)
+			}
+		})
+
 		t.Run("更新に失敗した場合リポジトリエラーが返る", func(t *testing.T) {
 			// Arrange
 			updateErr := errors.New("db update failed")
 			profiles := &mockProfileRepo{
-				profiles:  map[string]*entity.UserProfile{"user-1": {UserID: "user-1", DisplayName: "変更前"}},
+				profiles:  map[string]*entity.UserProfile{"user-1": {UserID: "user-1", DisplayName: "へんこうまえ"}},
 				updateErr: updateErr,
 			}
 			uc := user.NewUpdateDisplayNameUseCase(existingUserRepo(), profiles, zerolog.Nop())
 
 			// Act
-			out, err := uc.Execute(context.Background(), user.UpdateDisplayNameInput{UserID: "user-1", DisplayName: "新しいあだ名"})
+			out, err := uc.Execute(context.Background(), user.UpdateDisplayNameInput{UserID: "user-1", DisplayName: "あたらしい"})
 
 			// Assert
 			require.Error(t, err)

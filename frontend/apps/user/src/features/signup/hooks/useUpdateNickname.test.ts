@@ -42,11 +42,11 @@ describe('useUpdateNickname', () => {
       const { result } = renderHook(() => useUpdateNickname())
 
       // Act
-      result.current.submit('テストあだ名')
+      result.current.submit('てすと')
 
       // Assert
       expect(mockMutate).toHaveBeenCalledWith(
-        { id: 'user-1', data: { display_name: 'テストあだ名' } },
+        { id: 'user-1', data: { display_name: 'てすと' } },
         expect.objectContaining({ onSuccess: expect.any(Function), onError: expect.any(Function) }),
       )
     })
@@ -60,7 +60,7 @@ describe('useUpdateNickname', () => {
       const { result } = renderHook(() => useUpdateNickname())
 
       // Act
-      result.current.submit('テストあだ名', { onSuccess })
+      result.current.submit('てすと', { onSuccess })
 
       // Assert
       expect(onSuccess).toHaveBeenCalledWith('user-1')
@@ -90,13 +90,22 @@ describe('useUpdateNickname', () => {
       expect(mockMutate).not.toHaveBeenCalled()
     })
 
+    it('ひらがな 6 文字以内でないとき mutate を呼ばない', () => {
+      const { result } = renderHook(() => useUpdateNickname())
+
+      result.current.submit('山田')
+      result.current.submit('ななもじもじもじ')
+
+      expect(mockMutate).not.toHaveBeenCalled()
+    })
+
     it('未ログインのとき mutate を呼ばない', () => {
       // Arrange
       mockUser = null
       const { result } = renderHook(() => useUpdateNickname())
 
       // Act
-      result.current.submit('テストあだ名')
+      result.current.submit('てすと')
 
       // Assert
       expect(mockMutate).not.toHaveBeenCalled()
@@ -111,7 +120,7 @@ describe('useUpdateNickname', () => {
       const { result } = renderHook(() => useUpdateNickname())
 
       // Act
-      result.current.submit('テストあだ名')
+      result.current.submit('てすと')
 
       // Assert
       expect(mockNotifyError).toHaveBeenCalledWith(err)

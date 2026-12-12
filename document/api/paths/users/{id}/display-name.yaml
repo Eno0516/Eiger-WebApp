@@ -23,6 +23,10 @@ patch:
           properties:
             display_name:
               type: string
+              description: 部内あだ名。ひらがなと長音（ー）のみ、1〜6 文字。本名は入れない。
+              pattern: '^[ぁ-ゖー]{1,6}$'
+              minLength: 1
+              maxLength: 6
               example: "たろう"
   responses:
     "200":

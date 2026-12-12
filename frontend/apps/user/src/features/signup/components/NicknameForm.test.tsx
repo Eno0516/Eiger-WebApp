@@ -52,14 +52,14 @@ describe('NicknameForm', () => {
     it('ニックネームを入力して送信すると mutate が正しい引数で呼ばれる', async () => {
       // Arrange
       render(<NicknameForm />)
-      await userEvent.type(screen.getByLabelText('ニックネーム'), 'テストあだ名')
+      await userEvent.type(screen.getByLabelText('ニックネーム'), 'てすと')
 
       // Act
       await userEvent.click(screen.getByRole('button', { name: '登録する' }))
 
       // Assert
       expect(mockUpdateDisplayName).toHaveBeenCalledWith(
-        { id: 'user-123', data: { display_name: 'テストあだ名' } },
+        { id: 'user-123', data: { display_name: 'てすと' } },
         expect.objectContaining({ onSuccess: expect.any(Function), onError: expect.any(Function) }),
       )
     })
@@ -70,7 +70,7 @@ describe('NicknameForm', () => {
         options?.onSuccess?.()
       })
       render(<NicknameForm />)
-      await userEvent.type(screen.getByLabelText('ニックネーム'), 'テストあだ名')
+      await userEvent.type(screen.getByLabelText('ニックネーム'), 'てすと')
 
       // Act
       await userEvent.click(screen.getByRole('button', { name: '登録する' }))
@@ -88,13 +88,28 @@ describe('NicknameForm', () => {
         options?.onError?.(error)
       })
       render(<NicknameForm />)
-      await userEvent.type(screen.getByLabelText('ニックネーム'), 'テストあだ名')
+      await userEvent.type(screen.getByLabelText('ニックネーム'), 'てすと')
 
       // Act
       await userEvent.click(screen.getByRole('button', { name: '登録する' }))
 
       // Assert
       expect(mockNotifyError).toHaveBeenCalledWith(error)
+    })
+
+    it('入力欄の下に、本名を入れずあだ名を入れる旨の説明を表示する', () => {
+      render(<NicknameForm />)
+
+      expect(screen.getByText('本名は入れず、あだ名を入れてください（ひらがな6文字以内）')).toBeTruthy()
+    })
+
+    it('ひらがな以外のニックネームで送信したとき API を呼ばない', async () => {
+      render(<NicknameForm />)
+      await userEvent.type(screen.getByLabelText('ニックネーム'), '山田')
+
+      await userEvent.click(screen.getByRole('button', { name: '登録する' }))
+
+      expect(mockUpdateDisplayName).not.toHaveBeenCalled()
     })
 
     it('空のニックネームで送信したとき API を呼ばない', async () => {

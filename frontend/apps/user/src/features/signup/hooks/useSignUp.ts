@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useSignup } from '@eiger/gen'
+import type { Grade } from '../utils/grades'
 import { useErrorNotification } from '@eiger/shared/errors'
 
 export type SignUpInput = {
@@ -7,7 +8,7 @@ export type SignUpInput = {
   displayName: string
   university: string
   faculty: string
-  grade: number
+  grade: Grade
 }
 
 // 初期登録（app DB に置いてよい項目のみ）。本名・学籍番号はここでは扱わない（サークル申請時に GAS へ送る）。

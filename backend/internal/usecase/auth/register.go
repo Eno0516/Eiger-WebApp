@@ -13,11 +13,11 @@ import (
 // RegisterInput は初期登録フォームから受け取るデータ。
 // 本名・学籍番号はフロントエンドから GAS 経由で直接 Sheets に書き込むため含まない。
 type RegisterInput struct {
-	UserID      string // JWT から取得した users.id
-	DisplayName string // 部内あだ名（app DB の user_profiles に保存）
-	University  string // 大学（app DB の user_profiles に保存）
-	Faculty     string // 学部（app DB の user_profiles に保存）
-	Grade       int    // 学年（app DB の user_profiles に保存）
+	UserID      string       // JWT から取得した users.id
+	DisplayName string       // 部内あだ名（app DB の user_profiles に保存）
+	University  string       // 大学（app DB の user_profiles に保存）
+	Faculty     string       // 学部（app DB の user_profiles に保存）
+	Grade       entity.Grade // 学年（app DB の user_profiles に保存）
 }
 
 type RegisterOutput struct {

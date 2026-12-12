@@ -19,16 +19,16 @@ get:
       content:
         application/json:
           schema:
-            $ref: "../../components/schemas/MyEventParticipation.yaml"
+            $ref: "../../../components/schemas/MyEventParticipation.yaml"
     "401":
       description: 認証エラー
       content:
         application/json:
           schema:
-            $ref: "../../components/schemas/Error.yaml"
+            $ref: "../../../components/schemas/Error.yaml"
     "404":
       description: イベントが存在しない
       content:
         application/json:
           schema:
-            $ref: "../../components/schemas/Error.yaml"
+            $ref: "../../../components/schemas/Error.yaml"
