@@ -21,7 +21,6 @@ import (
 
 	httphandler "github.com/enoro/eiger-webapp/backend/internal/handler/http"
 	"github.com/enoro/eiger-webapp/backend/internal/miniapp"
-	memrepo "github.com/enoro/eiger-webapp/backend/internal/repository/memory"
 	"github.com/enoro/eiger-webapp/backend/internal/repository/postgres"
 	authuc "github.com/enoro/eiger-webapp/backend/internal/usecase/auth"
 	circleuc "github.com/enoro/eiger-webapp/backend/internal/usecase/circle"
@@ -70,12 +69,10 @@ func run() error {
 	userProfileRepo := postgres.NewUserProfileRepository(db)
 	tokenBlacklist := redisinfra.NewTokenBlacklistRepository(redisClient)
 
-	// Circle / Event リポジトリはまだ postgres 実装がないため memory を使用
-	// TODO: postgres 実装が揃い次第差し替える
-	circleRepo := memrepo.NewCircleRepository()
-	circleMemberRepo := memrepo.NewCircleMemberRepository()
-	eventRepo := memrepo.NewEventRepository()
-	eventParticipantRepo := memrepo.NewEventParticipantRepository()
+	circleRepo := postgres.NewCircleRepository(db)
+	circleMemberRepo := postgres.NewCircleMemberRepository(db)
+	eventRepo := postgres.NewEventRepository(db)
+	eventParticipantRepo := postgres.NewEventParticipantRepository(db)
 
 	// ── Infrastructure ───────────────────────────────────────────────────────
 	lineVerifier := lineauth.NewVerifier(cfg.LineChannelID)

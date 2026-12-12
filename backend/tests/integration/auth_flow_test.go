@@ -31,16 +31,20 @@ func TestMain(m *testing.M) {
 		tcpostgres.WithDatabase("testdb"),
 		tcpostgres.WithUsername("test"),
 		tcpostgres.WithPassword("test"),
+		// 初期化スクリプトの適用後に再起動するため、起動の完了を待ってから接続する
+		// （testcontainers の postgres モジュールは、新しい版では自分で指定する必要がある）
+		tcpostgres.BasicWaitStrategies(),
 		// マイグレーションファイルをコンテナ初期化スクリプトとして適用する。
 		// ファイルは tests/integration/ からの相対パスで指定する。
 		tcpostgres.WithInitScripts(
-			"../../internal/infrastructure/database/migrations/001_create_users.sql",
-			"../../internal/infrastructure/database/migrations/002_create_circles.sql",
-			"../../internal/infrastructure/database/migrations/003_create_circle_members.sql",
-			"../../internal/infrastructure/database/migrations/004_create_user_profiles.sql",
-			"../../internal/infrastructure/database/migrations/005_create_user_line_accounts.sql",
-			"../../internal/infrastructure/database/migrations/006_create_events.sql",
-			"../../internal/infrastructure/database/migrations/007_create_event_participants.sql",
+			"../../internal/infrastructure/database/migrations/000001_create_users.up.sql",
+			"../../internal/infrastructure/database/migrations/000002_create_circles.up.sql",
+			"../../internal/infrastructure/database/migrations/000003_create_user_profiles.up.sql",
+			"../../internal/infrastructure/database/migrations/000004_create_user_line_accounts.up.sql",
+			"../../internal/infrastructure/database/migrations/000005_create_circle_members.up.sql",
+			"../../internal/infrastructure/database/migrations/000006_create_events.up.sql",
+			"../../internal/infrastructure/database/migrations/000007_create_event_participants.up.sql",
+			"../../internal/infrastructure/database/migrations/000008_add_circles_application_form_url.up.sql",
 		),
 	)
 	if err != nil {
