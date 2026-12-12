@@ -14,6 +14,9 @@ type Config struct {
 	JWTSecretKey         string `mapstructure:"JWT_SECRET_KEY"`
 	GoogleServiceAccount string `mapstructure:"GOOGLE_SERVICE_ACCOUNT"`
 	SignupSpreadsheetID  string `mapstructure:"SIGNUP_SPREADSHEET_ID"`
+	// LINE Messaging API（通知・Webhook）。未設定なら、通知は送らず Webhook も受け付けない。
+	LineMessagingAccessToken   string `mapstructure:"LINE_MESSAGING_CHANNEL_ACCESS_TOKEN"`
+	LineMessagingChannelSecret string `mapstructure:"LINE_MESSAGING_CHANNEL_SECRET"`
 }
 
 func Load() (*Config, error) {
@@ -28,6 +31,8 @@ func Load() (*Config, error) {
 		"JWT_SECRET_KEY",
 		"GOOGLE_SERVICE_ACCOUNT",
 		"SIGNUP_SPREADSHEET_ID",
+		"LINE_MESSAGING_CHANNEL_ACCESS_TOKEN",
+		"LINE_MESSAGING_CHANNEL_SECRET",
 	} {
 		if err := viper.BindEnv(key); err != nil {
 			return nil, err

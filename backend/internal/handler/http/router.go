@@ -17,9 +17,13 @@ import (
 // Mount は、ミニアプリを本体のルーターに載せるための組。
 // Handler には、/api/v1/miniapps/<Name> の接頭辞を外したパスが届く。
 // ミニアプリは、本体の JWTAuth を通ったリクエストだけを受け取る(認証は本体の責務)。
+//
+// Public が true のものは、JWT を要求せず /api/v1/<Name> に載る（LINE の Webhook など、
+// 本体が別の方法（署名）で送信元を確かめるもの用）。
 type Mount struct {
 	Name    string
 	Handler http.Handler
+	Public  bool
 }
 
 func NewRouter(
@@ -47,6 +51,13 @@ func NewRouter(
 	r.Route("/api/v1", func(r chi.Router) {
 		// 認証不要
 		r.Post("/auth/line", apiWrapper.LineAuth)
+
+		// 認証不要の載せ物（Webhook など。送信元の確認はハンドラ自身が行う）
+		for _, m := range mounts {
+			if m.Public {
+				r.Mount("/"+m.Name, http.StripPrefix("/api/v1/"+m.Name, m.Handler))
+			}
+		}
 
 		// ログイン必須
 		r.Group(func(r chi.Router) {
@@ -79,6 +90,9 @@ func NewRouter(
 			r.Use(middleware.JWTAuth(jwtGen, blacklist))
 
 			for _, m := range mounts {
+				if m.Public {
+					continue
+				}
 				prefix := "/api/v1/miniapps/" + m.Name
 				r.Mount("/miniapps/"+m.Name, http.StripPrefix(prefix, m.Handler))
 			}

@@ -29,7 +29,7 @@ func TestApproveMemberUseCase_Execute(t *testing.T) {
 					return nil
 				},
 			}
-			uc := NewApproveMemberUseCase(memberRepo)
+			uc := NewApproveMemberUseCase(memberRepo, &mockCircleRepo{}, newFakeUserRepo(), &fakeNotifier{})
 
 			// Act
 			err := uc.Execute(context.Background(), ApproveMemberInput{CircleID: "circle-1", TargetUserID: "user-1"})
@@ -48,7 +48,7 @@ func TestApproveMemberUseCase_Execute(t *testing.T) {
 					return nil, apperrors.ErrNotFound
 				},
 			}
-			uc := NewApproveMemberUseCase(memberRepo)
+			uc := NewApproveMemberUseCase(memberRepo, &mockCircleRepo{}, newFakeUserRepo(), &fakeNotifier{})
 
 			// Act / Assert
 			err := uc.Execute(context.Background(), ApproveMemberInput{CircleID: "circle-1", TargetUserID: "missing-user"})
@@ -63,7 +63,7 @@ func TestApproveMemberUseCase_Execute(t *testing.T) {
 					return &entity.CircleMember{CircleID: circleID, UserID: userID, Role: entity.CircleRoleAdmin}, nil
 				},
 			}
-			uc := NewApproveMemberUseCase(memberRepo)
+			uc := NewApproveMemberUseCase(memberRepo, &mockCircleRepo{}, newFakeUserRepo(), &fakeNotifier{})
 
 			// Act / Assert
 			err := uc.Execute(context.Background(), ApproveMemberInput{CircleID: "circle-1", TargetUserID: "user-1"})
@@ -82,7 +82,7 @@ func TestApproveMemberUseCase_Execute(t *testing.T) {
 					return upsertErr
 				},
 			}
-			uc := NewApproveMemberUseCase(memberRepo)
+			uc := NewApproveMemberUseCase(memberRepo, &mockCircleRepo{}, newFakeUserRepo(), &fakeNotifier{})
 
 			// Act / Assert
 			err := uc.Execute(context.Background(), ApproveMemberInput{CircleID: "circle-1", TargetUserID: "user-1"})

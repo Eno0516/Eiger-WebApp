@@ -137,11 +137,11 @@ func newTestServer(t *testing.T, cfg apiTestConfig) *httptest.Server {
 	}
 	var applyCircleUC *circleuc.ApplyCircleUseCase
 	if cfg.circleRepo != nil && cfg.circleMemberRepo != nil {
-		applyCircleUC = circleuc.NewApplyCircleUseCase(cfg.circleRepo, cfg.circleMemberRepo)
+		applyCircleUC = circleuc.NewApplyCircleUseCase(cfg.circleRepo, cfg.circleMemberRepo, cfg.userRepo, cfg.userProfileRepo, circleuc.NopNotifier{})
 	}
 	var approveMemberUC *circleuc.ApproveMemberUseCase
 	if cfg.circleMemberRepo != nil {
-		approveMemberUC = circleuc.NewApproveMemberUseCase(cfg.circleMemberRepo)
+		approveMemberUC = circleuc.NewApproveMemberUseCase(cfg.circleMemberRepo, cfg.circleRepo, cfg.userRepo, circleuc.NopNotifier{})
 	}
 	circleController := controller.NewCircleController(
 		listCirclesUC, listMyCirclesUC, createCircleUC, deleteCircleUC, applyCircleUC,

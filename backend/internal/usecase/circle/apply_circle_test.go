@@ -34,7 +34,7 @@ func TestApplyCircleUseCase_Execute(t *testing.T) {
 					return nil
 				},
 			}
-			uc := NewApplyCircleUseCase(circleRepo, memberRepo)
+			uc := NewApplyCircleUseCase(circleRepo, memberRepo, newFakeUserRepo(), &fakeProfileRepo{}, &fakeNotifier{})
 
 			// Act
 			err := uc.Execute(context.Background(), ApplyCircleInput{CircleID: "circle-1", UserID: "user-1"})
@@ -53,7 +53,7 @@ func TestApplyCircleUseCase_Execute(t *testing.T) {
 					return nil, apperrors.ErrNotFound
 				},
 			}
-			uc := NewApplyCircleUseCase(circleRepo, &mockCircleMemberRepo{})
+			uc := NewApplyCircleUseCase(circleRepo, &mockCircleMemberRepo{}, newFakeUserRepo(), &fakeProfileRepo{}, &fakeNotifier{})
 
 			// Act / Assert
 			err := uc.Execute(context.Background(), ApplyCircleInput{CircleID: "circle-1", UserID: "user-1"})
@@ -73,7 +73,7 @@ func TestApplyCircleUseCase_Execute(t *testing.T) {
 					return &entity.CircleMember{CircleID: circleID, UserID: userID, Role: entity.CircleRoleMember}, nil
 				},
 			}
-			uc := NewApplyCircleUseCase(circleRepo, memberRepo)
+			uc := NewApplyCircleUseCase(circleRepo, memberRepo, newFakeUserRepo(), &fakeProfileRepo{}, &fakeNotifier{})
 
 			// Act / Assert
 			err := uc.Execute(context.Background(), ApplyCircleInput{CircleID: "circle-1", UserID: "user-1"})
@@ -94,7 +94,7 @@ func TestApplyCircleUseCase_Execute(t *testing.T) {
 					return upsertErr
 				},
 			}
-			uc := NewApplyCircleUseCase(circleRepo, memberRepo)
+			uc := NewApplyCircleUseCase(circleRepo, memberRepo, newFakeUserRepo(), &fakeProfileRepo{}, &fakeNotifier{})
 
 			// Act / Assert
 			err := uc.Execute(context.Background(), ApplyCircleInput{CircleID: "circle-1", UserID: "user-1"})
