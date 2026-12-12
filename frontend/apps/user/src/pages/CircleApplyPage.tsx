@@ -9,7 +9,7 @@ import { useRequireRegistration } from '@features/signup'
 export function CircleApplyPage() {
   const navigate = useNavigate()
   const { circleId = '' } = useParams()
-  const { submit, isSubmitting } = useApplyToCircle(circleId)
+  const { submit, isSubmitting, friendRequired } = useApplyToCircle(circleId)
   // 初期登録がまだなら、先に登録してもらい、終わったらこのページへ戻す
   useRequireRegistration({
     onUnregistered: () =>
@@ -19,6 +19,14 @@ export function CircleApplyPage() {
   return (
     <div data-testid="circle-apply-page">
       <h2>サークルに申請する</h2>
+      {friendRequired && (
+        <p data-testid="friend-required">
+          申請には公式 LINE の友だち追加が必要です。
+          <a href={import.meta.env.VITE_LINE_OFFICIAL_ACCOUNT_URL as string} target="_blank" rel="noreferrer">
+            友だち追加する
+          </a>
+        </p>
+      )}
       <CircleApplyForm
         isSubmitting={isSubmitting}
         onSubmit={async (input) => {
