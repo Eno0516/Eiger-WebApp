@@ -17,6 +17,7 @@ import (
 	"github.com/enoro/eiger-webapp/backend/gen"
 	"github.com/enoro/eiger-webapp/backend/internal/controller"
 	httphandler "github.com/enoro/eiger-webapp/backend/internal/handler/http"
+	"github.com/enoro/eiger-webapp/backend/internal/handler/http/middleware"
 	"github.com/enoro/eiger-webapp/backend/internal/repository/memory"
 	authuc "github.com/enoro/eiger-webapp/backend/internal/usecase/auth"
 	circleuc "github.com/enoro/eiger-webapp/backend/internal/usecase/circle"
@@ -186,8 +187,12 @@ func newTestServer(t *testing.T, cfg apiTestConfig) *httptest.Server {
 		ResponseErrorHandlerFunc: controller.ResponseErrorHandler,
 	})
 
+	requireRegistered := func(next http.Handler) http.Handler { return next }
+	if cfg.enforceRegistration {
+		requireRegistered = middleware.RequireRegistered(cfg.userRepo, cfg.userProfileRepo)
+	}
 	router := httphandler.NewRouter(
-		userServer, cfg.circleMemberRepo, cfg.eventRepo, jwtGen, tokenBlacklist, log,
+		userServer, cfg.circleMemberRepo, cfg.eventRepo, jwtGen, tokenBlacklist, requireRegistered, log,
 	)
 	return httptest.NewServer(router)
 }

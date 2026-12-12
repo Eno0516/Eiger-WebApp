@@ -217,3 +217,40 @@ func TestGetUserUseCase_DisplayName(t *testing.T) {
 		assert.Error(t, err)
 	})
 }
+
+// is_registered は「登録フラグ かつ 必須項目が揃っている」で返す。
+func TestGetUserUseCase_ExecuteByID_登録完了の判定(t *testing.T) {
+	complete := &entity.UserProfile{UserID: "u1", DisplayName: "たろう", University: "大阪大学", Faculty: "工学部", Grade: entity.GradeB2}
+
+	cases := []struct {
+		name     string
+		flag     bool
+		profile  *entity.UserProfile
+		expected bool
+	}{
+		{"フラグが立ち、必須項目が揃っていれば true", true, complete, true},
+		{"フラグが立っていても、プロフィールが無ければ false", true, nil, false},
+		{"フラグが立っていても、必須項目が欠けていれば false", true, &entity.UserProfile{UserID: "u1", DisplayName: "たろう"}, false},
+		{"フラグが立っていなければ、プロフィールが揃っていても false", false, complete, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			users := &mockUserRepo{findByIDFn: func(_ context.Context, id string) (*entity.User, error) {
+				return &entity.User{ID: id, LineUserID: "line-1", IsRegistered: tc.flag}, nil
+			}}
+			profiles := &mockProfileRepo{}
+			if tc.profile != nil {
+				profiles.profiles = map[string]*entity.UserProfile{"u1": tc.profile}
+			}
+			uc := user.NewGetUserUseCase(users, profiles)
+
+			// Act
+			out, err := uc.ExecuteByID(context.Background(), "u1")
+
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, tc.expected, out.User.IsRegistered)
+		})
+	}
+}

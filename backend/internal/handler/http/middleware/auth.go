@@ -3,6 +3,7 @@ package middleware
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -10,6 +11,7 @@ import (
 
 	"github.com/enoro/eiger-webapp/backend/internal/domain/entity"
 	domainrepo "github.com/enoro/eiger-webapp/backend/internal/domain/repository"
+	"github.com/enoro/eiger-webapp/backend/pkg/apperrors"
 	"github.com/enoro/eiger-webapp/backend/pkg/jwt"
 	"github.com/rs/zerolog/log"
 )
@@ -28,6 +30,12 @@ func writeForbidden(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusForbidden)
 	json.NewEncoder(w).Encode(map[string]string{"error": "forbidden"}) //nolint:errcheck
+}
+
+func writeInternalError(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusInternalServerError)
+	json.NewEncoder(w).Encode(map[string]string{"error": "internal server error"}) //nolint:errcheck
 }
 
 // JWTAuth は Authorization: Bearer <token> を検証するミドルウェア。
@@ -69,6 +77,45 @@ func RequireSystemAdmin() func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			claims, ok := ClaimsFromContext(r.Context())
 			if !ok || !claims.IsSystemAdmin {
+				writeForbidden(w)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+// RequireRegistered は、初期登録が完了している（登録フラグが true で必須項目も揃っている）
+// ユーザーだけを通すミドルウェア。未完了なら 403 を返す。JWTAuth の後に使用すること。
+// 登録の入口（POST /auth/signup）、登録状況の確認（GET /users/{id}）、logout には付けない。
+func RequireRegistered(userRepo domainrepo.UserRepository, profileRepo domainrepo.UserProfileRepository) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			claims, ok := ClaimsFromContext(r.Context())
+			if !ok {
+				writeUnauthorized(w)
+				return
+			}
+			u, err := userRepo.FindByID(r.Context(), claims.UserID)
+			if err != nil {
+				if errors.Is(err, apperrors.ErrNotFound) {
+					writeForbidden(w)
+					return
+				}
+				log.Error().Err(err).Msg("find user failed")
+				writeInternalError(w)
+				return
+			}
+			profile, err := profileRepo.FindByUserID(r.Context(), claims.UserID)
+			if err != nil {
+				if !errors.Is(err, apperrors.ErrNotFound) {
+					log.Error().Err(err).Msg("find user profile failed")
+					writeInternalError(w)
+					return
+				}
+				profile = nil
+			}
+			if !u.IsRegistrationComplete(profile) {
 				writeForbidden(w)
 				return
 			}

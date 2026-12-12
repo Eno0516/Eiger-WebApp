@@ -39,7 +39,7 @@ func newFixture(t *testing.T) fixture {
 		t.Fatalf("ミニアプリを組み立てられるはず: %v", err)
 	}
 	jwtGen := jwtpkg.NewGenerator("test-secret", 0)
-	router := httphandler.NewRouter(nil, members, nil, jwtGen, memrepo.NewTokenBlacklistRepository(), zerolog.Nop(), mounts...)
+	router := httphandler.NewRouter(nil, members, nil, jwtGen, memrepo.NewTokenBlacklistRepository(), func(next http.Handler) http.Handler { return next }, zerolog.Nop(), mounts...)
 	return fixture{router: router, jwtGen: jwtGen}
 }
 

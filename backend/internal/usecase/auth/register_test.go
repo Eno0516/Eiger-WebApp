@@ -19,26 +19,31 @@ import (
 // mockUserProfileRepo は domainrepo.UserProfileRepository のテスト用モック。
 // memory 実装が完成次第、そちらに切り替える。
 type mockUserProfileRepo struct {
+	existing       *entity.UserProfile // 既にあるプロフィール（nil なら未作成）
 	createdProfile *entity.UserProfile
+	updatedProfile *entity.UserProfile
 	createErr      error
 }
 
 func (m *mockUserProfileRepo) FindByUserID(_ context.Context, _ string) (*entity.UserProfile, error) {
-	panic("not called in these tests")
+	if m.existing == nil {
+		return nil, apperrors.ErrNotFound
+	}
+	cp := *m.existing
+	return &cp, nil
 }
 
 func (m *mockUserProfileRepo) Create(_ context.Context, profile *entity.UserProfile) (*entity.UserProfile, error) {
 	if m.createErr != nil {
 		return nil, m.createErr
 	}
-	if m.createdProfile != nil {
-		return m.createdProfile, nil
-	}
+	m.createdProfile = profile
 	return profile, nil
 }
 
 func (m *mockUserProfileRepo) Update(_ context.Context, profile *entity.UserProfile) (*entity.UserProfile, error) {
-	panic("not called in these tests")
+	m.updatedProfile = profile
+	return profile, nil
 }
 
 var _ domainrepo.UserProfileRepository = (*mockUserProfileRepo)(nil)
@@ -89,10 +94,53 @@ func TestRegisterUseCase_Execute(t *testing.T) {
 			require.NoError(t, err)
 			assert.True(t, updated.IsRegistered)
 		})
+
+		t.Run("登録済みでも必須項目が欠けていれば、プロフィールを更新して補完できる", func(t *testing.T) {
+			// Arrange
+			userRepo := memory.NewUserRepository()
+			u := seedUser(t, userRepo, &entity.User{LineUserID: "line-user-fill", IsRegistered: true})
+			// 旧規則で登録済みの、あだ名が漢字・学部が空のプロフィール
+			old := &entity.UserProfile{UserID: u.ID, DisplayName: "山田", University: "○○大学"}
+			profileRepo := &mockUserProfileRepo{existing: old}
+			uc := newTestRegisterUseCase(userRepo, profileRepo)
+
+			// Act
+			out, err := uc.Execute(context.Background(), RegisterInput{
+				UserID: u.ID, DisplayName: "やまだ", University: "○○大学", Faculty: "工学部", Grade: "M1",
+			})
+
+			// Assert
+			require.NoError(t, err)
+			assert.Equal(t, "やまだ", out.Profile.DisplayName)
+			assert.Nil(t, profileRepo.createdProfile, "作成ではなく更新する")
+			require.NotNil(t, profileRepo.updatedProfile)
+			assert.Equal(t, entity.GradeM1, profileRepo.updatedProfile.Grade)
+		})
+
+		t.Run("あだ名だけのプロフィールが先にあっても、更新して登録を完了できる", func(t *testing.T) {
+			// Arrange
+			userRepo := memory.NewUserRepository()
+			u := seedUser(t, userRepo, &entity.User{LineUserID: "line-user-partial"})
+			partial := &entity.UserProfile{UserID: u.ID, DisplayName: "たろう"}
+			profileRepo := &mockUserProfileRepo{existing: partial}
+			uc := newTestRegisterUseCase(userRepo, profileRepo)
+
+			// Act
+			_, err := uc.Execute(context.Background(), RegisterInput{
+				UserID: u.ID, DisplayName: "たろう", University: "○○大学", Faculty: "工学部", Grade: "B2",
+			})
+
+			// Assert
+			require.NoError(t, err)
+			assert.Nil(t, profileRepo.createdProfile, "既にあるプロフィールは作り直さない")
+			assert.NotNil(t, profileRepo.updatedProfile)
+			after, _ := userRepo.FindByID(context.Background(), u.ID)
+			assert.True(t, after.IsRegistered)
+		})
 	})
 
 	t.Run("異常系", func(t *testing.T) {
-		t.Run("登録済みの場合 ErrConflict が返る", func(t *testing.T) {
+		t.Run("登録済みで必須項目も揃っている場合 ErrConflict が返る", func(t *testing.T) {
 			// Arrange
 			userRepo := memory.NewUserRepository()
 			u := seedUser(t, userRepo, &entity.User{LineUserID: "line-user-2"})
@@ -100,7 +148,8 @@ func TestRegisterUseCase_Execute(t *testing.T) {
 			_, err := userRepo.Update(context.Background(), u)
 			require.NoError(t, err)
 
-			uc := newTestRegisterUseCase(userRepo, &mockUserProfileRepo{})
+			complete := &entity.UserProfile{UserID: u.ID, DisplayName: "はなこ", University: "○○大学", Faculty: "文学部", Grade: entity.GradeB1}
+			uc := newTestRegisterUseCase(userRepo, &mockUserProfileRepo{existing: complete})
 			input := RegisterInput{
 				UserID: u.ID, DisplayName: "はなこ", University: "○○大学", Faculty: "文学部", Grade: "B1",
 			}

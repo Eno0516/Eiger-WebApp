@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { useSignup } from '@eiger/gen'
+import { useQueryClient } from '@tanstack/react-query'
+import { getGetUserByIdQueryKey, useSignup } from '@eiger/gen'
 import type { Grade } from '../utils/grades'
 import { useErrorNotification } from '@eiger/shared/errors'
+import { useAuth } from '@eiger/shared/hooks'
 
 export type SignUpInput = {
   /** 部内あだ名 */
@@ -16,6 +18,8 @@ export type SignUpInput = {
 export function useSignUp() {
   const { notifyError } = useErrorNotification()
   const { mutateAsync } = useSignup()
+  const { user } = useAuth()
+  const queryClient = useQueryClient()
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const submit = async (input: SignUpInput): Promise<boolean> => {
@@ -29,6 +33,8 @@ export function useSignUp() {
           grade: input.grade,
         },
       })
+      // ガード（useRegistrationStatus）が古い「未登録」を持ち続けないようにする
+      if (user) await queryClient.invalidateQueries({ queryKey: getGetUserByIdQueryKey(user.userId) })
       return true
     } catch (err) {
       notifyError(err)

@@ -163,4 +163,8 @@ type apiTestConfig struct {
 
 	eventRepo            domainrepo.EventRepository
 	eventParticipantRepo domainrepo.EventParticipantRepository
+
+	// true のとき、ログイン済み API に RequireRegistered を適用する（userRepo / userProfileRepo が必要）。
+	// false のときは素通しにして、登録状況と無関係なテストを書きやすくする。
+	enforceRegistration bool
 }

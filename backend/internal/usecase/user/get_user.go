@@ -59,15 +59,19 @@ func (uc *GetUserUseCase) ExecuteAll(ctx context.Context) (*GetUsersOutput, erro
 
 // withDisplayName はプロフィールの表示名を載せたコピーを返す。
 // プロフィールがまだ無い（初期登録前の）ユーザーは、表示名が空のまま返す。
+// IsRegistered は、登録フラグに加えて必須項目が揃っているかまで見た値にする
+// （項目が欠けているユーザーは false になり、初期登録の画面で補う）。
 func (uc *GetUserUseCase) withDisplayName(ctx context.Context, u *entity.User) (*entity.User, error) {
 	cp := *u
 	profile, err := uc.profileRepo.FindByUserID(ctx, u.ID)
 	if err != nil {
 		if errors.Is(err, apperrors.ErrNotFound) {
+			cp.IsRegistered = u.IsRegistrationComplete(nil)
 			return &cp, nil
 		}
 		return nil, fmt.Errorf("find profile: %w", err)
 	}
 	cp.DisplayName = profile.DisplayName
+	cp.IsRegistered = u.IsRegistrationComplete(profile)
 	return &cp, nil
 }

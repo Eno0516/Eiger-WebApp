@@ -1043,7 +1043,7 @@ components:
           example: 山田太郎
         is_registered:
           type: boolean
-          description: 初期登録（LIFFフォーム）完了フラグ
+          description: 初期登録の完了。登録フラグに加えて、必須項目（あだ名・大学・学部・学年）が揃っているときだけ true。欠けているユーザーは false になり、/sign_up で補う。
         is_system_admin:
           type: boolean
           description: サークル作成権限を持つスーパー管理者フラグ

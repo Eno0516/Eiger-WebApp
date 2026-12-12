@@ -219,12 +219,13 @@ func TestRegisterAPI(t *testing.T) {
 			assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
 		})
 
-		t.Run("登録済みの場合 409 が返る", func(t *testing.T) {
+		t.Run("登録済みで必須項目も揃っている場合 409 が返る", func(t *testing.T) {
 			// Arrange
 			registeredUser := &entity.User{ID: "user-2", LineUserID: "line-2", IsRegistered: true}
+			complete := &entity.UserProfile{UserID: "user-2", DisplayName: "はなこ", University: "○○大学", Faculty: "文学部", Grade: entity.GradeB1}
 			srv := newTestServer(t, apiTestConfig{
 				userRepo:        &mockFullUserRepo{findByIDUser: registeredUser},
-				userProfileRepo: &mockUserProfileRepoAPI{},
+				userProfileRepo: &mockUserProfileRepoAPI{stored: complete},
 			})
 			defer srv.Close()
 			token := makeToken(t, "user-2", false)

@@ -14,6 +14,7 @@ LINE Login 後の初回ユーザー向けに、**アプリ DB に置いてよい
 ## 登録状態の管理
 
 `users` テーブルの `is_registered` カラムで、初期登録の完了を管理する。
+API が返す `is_registered`（`GET /users/{id}`）は、このフラグに加えて **プロフィールの必須項目（あだ名・大学・学部・学年）が規則どおり揃っているか** まで見た値。規則を後から厳しくした場合などで項目が欠けたユーザーは `false` になり、`/sign_up` で補う（DB のフラグ自体は変えない）。
 `circle_members` のロール（visitor / member / admin）は、サークル内の役割・承認状態の管理に専念させる（**承認済みメンバーかどうかの正は app DB**）。
 
 | 状態 | users.is_registered | circle_members.role |
@@ -54,13 +55,14 @@ LINE Login 後の初回ユーザー向けに、**アプリ DB に置いてよい
 |------|------|
 | 認証要否 | LINE 認証済みであること（未認証 → LINE ログイン画面へ） |
 | クエリパラメータ | `redirect_url`（登録完了後の遷移先。省略時は `/`。アプリ内パスのみ許可） |
-| 登録完了済みでのアクセス | `redirect_url`（省略時 `/`）へリダイレクト |
+| 登録完了済みでのアクセス | `redirect_url`（省略時 `/`）へリダイレクト（完了 = 登録フラグが true で、必須項目も揃っている） |
+| 登録済みだが必須項目が欠けている場合 | 登録フォームを表示し、入力し直して補完できる |
 
 表示内容: あだ名・大学・学部・学年の入力欄、送信ボタン（送信中は無効化）、失敗時のエラー表示と再送信。
 
 ### `/`（ホーム）
 
-LINE 認証済みであること。`is_registered = false` でも閲覧可能。
+LINE 認証済みで、初期登録が完了していること。未完了（未登録・必須項目の欠落）の場合は、`/sign_up?redirect_url=<元のパス>` へリダイレクトする。入力が終わると元のパスへ戻る。
 
 ---
 
@@ -125,16 +127,27 @@ GAS の Web アプリは URL を知っていれば誰でも呼べる。**LINE �
 
 | パス | 認証 | is_registered | 説明 |
 |------|------|--------------|------|
-| `/` | 必須（LINE 認証） | 不要 | ホーム |
+| `/` ほか、`/sign_up` 以外の認証必須ページ | 必須（LINE 認証） | **必要**（未完了は `/sign_up` へ） | ホーム・サークル・イベントなど |
 | `/sign_up` | 必須（LINE 認証） | 不要 | 初期登録ページ。完了済みなら遷移先へリダイレクト |
 
 ## API エンドポイント
 
 | Method | Path | 必要ロール | 説明 |
 |--------|------|-----------|------|
-| GET | `/users/{id}` | ログイン済み | ユーザー情報取得（is_registered 確認に使用） |
-| POST | `/auth/signup` | ログイン済み | あだ名・大学・学部・学年の登録、`is_registered` 更新（**個人情報は受け取らない**） |
+| GET | `/users/{id}` | ログイン済み | ユーザー情報取得（is_registered 確認に使用）。登録状況を問わず呼べる |
+| POST | `/auth/signup` | ログイン済み | あだ名・大学・学部・学年の登録、`is_registered` 更新（**個人情報は受け取らない**）。登録済みでも必須項目が欠けていれば、更新して補完できる（完全に登録済みなら 409） |
 | POST | `/circles/{id}/apply` | ログイン済み・登録済み | サークル参加申請（visitor 作成）。呼ぶ前に、フロントが GAS を呼ぶ |
+
+### 登録の強制（バックエンド）
+
+フロントのガードだけでは API を直接叩いて回避できるため、バックエンドでも強制する。
+`RequireRegistered` ミドルウェア（`JWTAuth` の後段）が、登録が完了していないユーザーに **403** を返す。
+
+| 対象 | 登録の完了 |
+|------|-----------|
+| `POST /auth/line`（認証前）、`POST /auth/logout`、`POST /auth/signup`、`GET /users/{id}` | 不要 |
+| 上記以外のログイン済み API（サークル一覧・参加申請・イベント・ユーザー一覧・あだ名変更・ミニアプリ） | 必要 |
+| system_admin / circle_admin 専用の API | ロールで制御（登録の完了は問わない） |
 
 アプリ・GAS が個人情報のシートを読む API（旧: signup-form-response、活動フォーム回答との JOIN）は作らない。
 
@@ -176,6 +189,7 @@ VITE_GAS_CIRCLE_SHEET_URL=     # GAS Web アプリ（サークル申請時の書
 ### Backend
 
 - [x] `users.is_registered`・`POST /auth/signup`
+- [x] `RequireRegistered` ミドルウェア（未完了は 403）、`is_registered` を必須項目の充足まで見た値にする
 - [ ] サークル admin 向けに、申請者・メンバー（あだ名・属性・承認状態・`line_user_id`）を返す
 
 ### Frontend（user アプリ）
@@ -185,7 +199,7 @@ VITE_GAS_CIRCLE_SHEET_URL=     # GAS Web アプリ（サークル申請時の書
 - [ ] `useSignUp`・`SignUpForm` を、DB の項目のみ・バックエンドのみ呼ぶ形に戻す（本名・学籍番号を外す）
 - [ ] サークル申請の hook（GAS → `POST /circles/{id}/apply`）と入力欄
 - [ ] `.env.example` を `VITE_GAS_CIRCLE_SHEET_URL` に変更
-- [ ] `RequireAuth` ガードを `/` にも適用
+- [x] 登録ガード（`RequireRegistered`）を、`/sign_up` 以外の認証必須ページに適用
 
 ### Frontend（admin アプリ）
 
