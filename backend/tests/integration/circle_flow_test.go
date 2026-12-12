@@ -64,6 +64,20 @@ func TestCircleRepository_Create(t *testing.T) {
 			}
 			assert.Contains(t, names, "テストサークルA")
 		})
+
+		t.Run("作成後、渡したサークルに ID と作成日時が入る（API が作成結果を返せる）", func(t *testing.T) {
+			// Arrange
+			repo := newCircleRepo()
+			c := &entity.Circle{Name: "テストサークルID"}
+
+			// Act
+			err := repo.Create(context.Background(), c)
+
+			// Assert
+			require.NoError(t, err)
+			assert.NotEmpty(t, c.ID)
+			assert.False(t, c.CreatedAt.IsZero())
+		})
 	})
 }
 
