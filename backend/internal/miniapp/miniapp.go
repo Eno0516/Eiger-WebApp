@@ -24,21 +24,22 @@ import (
 //
 // 載せ先のルーターは、ミニアプリを JWTAuth の内側に置く(NewRouter)。
 // ミニアプリは、そこで本体が検証した本人の情報を、host 経由で受け取る。
-func Mounts(ctx context.Context, db *pgxpool.Pool, members domainrepo.CircleMemberRepository) ([]httphandler.Mount, error) {
+func Mounts(ctx context.Context, db *pgxpool.Pool, members domainrepo.CircleMemberRepository, profiles domainrepo.UserProfileRepository) ([]httphandler.Mount, error) {
 	if db != nil {
 		if err := car.Migrate(ctx, db); err != nil {
 			return nil, fmt.Errorf("migrate car: %w", err)
 		}
 	}
-	h := host{members: members}
+	h := host{members: members, profiles: profiles}
 	return []httphandler.Mount{
-		{Name: "car", Handler: car.NewHandler(car.Deps{Members: h, Identity: h, DB: db})},
+		{Name: "car", Handler: car.NewHandler(car.Deps{Members: h, Identity: h, Names: h, DB: db})},
 	}, nil
 }
 
-// host は、ミニアプリが求める2つの interface(Identity / MemberDirectory)を、本体の認証とサークル管理で実装する。
+// host は、ミニアプリが求める3つの interface(Identity / MemberDirectory / MemberNames)を、本体の認証とサークル管理で実装する。
 type host struct {
-	members domainrepo.CircleMemberRepository
+	members  domainrepo.CircleMemberRepository
+	profiles domainrepo.UserProfileRepository
 }
 
 // MemberID は、本体の JWTAuth が context に入れた claims から、本人の user_id を取り出す。
@@ -61,4 +62,24 @@ func (h host) IsMember(ctx context.Context, circleID, memberID string) (bool, er
 		return false, err
 	}
 	return m.Role == entity.CircleRoleAdmin || m.Role == entity.CircleRoleMember, nil
+}
+
+// DisplayNames は、ユーザーのプロフィールの表示名を、ユーザー ID ごとに返す。
+// プロフィールが無い人は、結果に含めない。
+func (h host) DisplayNames(ctx context.Context, memberIDs []string) (map[string]string, error) {
+	out := make(map[string]string, len(memberIDs))
+	for _, id := range memberIDs {
+		if _, done := out[id]; done {
+			continue
+		}
+		p, err := h.profiles.FindByUserID(ctx, id)
+		if errors.Is(err, apperrors.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out[id] = p.DisplayName
+	}
+	return out, nil
 }

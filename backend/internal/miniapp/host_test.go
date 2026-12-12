@@ -1,0 +1,47 @@
+package miniapp
+
+import (
+	"context"
+	"testing"
+
+	"github.com/enoro/eiger-webapp/backend/internal/domain/entity"
+	memrepo "github.com/enoro/eiger-webapp/backend/internal/repository/memory"
+)
+
+func TestHost_DisplayNames(t *testing.T) {
+	ctx := context.Background()
+	profiles := memrepo.NewUserProfileRepository()
+	for id, name := range map[string]string{"u1": "たろう", "u2": "はなこ"} {
+		if _, err := profiles.Create(ctx, &entity.UserProfile{UserID: id, DisplayName: name}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h := host{profiles: profiles}
+
+	t.Run("プロフィールの表示名を、ユーザー ID ごとに返す", func(t *testing.T) {
+		got, err := h.DisplayNames(ctx, []string{"u1", "u2"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got["u1"] != "たろう" || got["u2"] != "はなこ" {
+			t.Errorf("表示名が引けるはず: %v", got)
+		}
+	})
+
+	t.Run("プロフィールが無い人は、エラーにせず結果に含めない", func(t *testing.T) {
+		got, err := h.DisplayNames(ctx, []string{"u1", "nobody"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := got["nobody"]; ok || got["u1"] != "たろう" {
+			t.Errorf("u1 だけのはず: %v", got)
+		}
+	})
+
+	t.Run("同じ人が複数あっても、1 回だけ引く", func(t *testing.T) {
+		got, err := h.DisplayNames(ctx, []string{"u1", "u1", "u1"})
+		if err != nil || len(got) != 1 {
+			t.Errorf("1 件のはず: %v %v", got, err)
+		}
+	})
+}

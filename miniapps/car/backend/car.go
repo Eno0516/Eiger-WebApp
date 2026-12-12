@@ -17,6 +17,7 @@ import (
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/repository/memory"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/repository/postgres"
 	carusecase "github.com/enoro/eiger-webapp/miniapps/car/backend/internal/usecase/car"
+	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/usecase/membership"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/usecase/location"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/usecase/reservation"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/migrations"
@@ -25,6 +26,12 @@ import (
 // MemberDirectory は、「そのサークルのメンバーか」の判定。本体(サークル管理)が実装して渡す。
 type MemberDirectory interface {
 	IsMember(ctx context.Context, circleID, memberID string) (bool, error)
+}
+
+// MemberNames は、メンバーの表示名を引く。本体(プロフィール)が実装して渡す。
+// 名前が分からないメンバーは、結果に含めなくてよい。
+type MemberNames interface {
+	DisplayNames(ctx context.Context, memberIDs []string) (map[string]string, error)
 }
 
 // Identity は、リクエストから「誰が操作しているか」を取り出す。本体の認証(JWT)が実装して渡す。
@@ -37,6 +44,8 @@ type Identity interface {
 type Deps struct {
 	Members  MemberDirectory
 	Identity Identity
+	// Names が nil の場合、カレンダーに予約した人の名前は出ない。
+	Names MemberNames
 	// DB が nil の場合は、memory(再起動で消える)で動く。開発・デモ用。
 	// 本番は、先に Migrate を実行した DB を渡すこと。
 	DB *pgxpool.Pool
@@ -69,6 +78,10 @@ func NewHandler(deps Deps) http.Handler {
 		locations = memLocations
 		returns = memory.NewReturnRecorder(memReservations, memLocations)
 	}
+	var names membership.NameResolver = noNames{}
+	if deps.Names != nil {
+		names = deps.Names
+	}
 	clock := system.Clock{}
 	ids := system.RandomID{}
 
@@ -78,9 +91,14 @@ func NewHandler(deps Deps) http.Handler {
 		CancelReservation: reservation.NewCancel(reservations, deps.Members),
 		StartReservation:  reservation.NewStart(reservations, deps.Members),
 		ReturnReservation: reservation.NewReturn(reservations, returns, deps.Members, clock),
-		ListByRange:       reservation.NewListByRange(reservations, deps.Members),
+		ListByRange:       reservation.NewListByRange(reservations, deps.Members, names),
 		ListMine:          reservation.NewListMine(reservations, deps.Members),
 		ReportLocation:    location.NewReport(reservations, locations, deps.Members, clock),
 		GetLocation:       location.NewGet(cars, locations, deps.Members),
 	}, deps.Identity)
 }
+
+// noNames は、表示名を引く手段が渡されなかったときの代わり。誰の名前も返さない。
+type noNames struct{}
+
+func (noNames) DisplayNames(context.Context, []string) (map[string]string, error) { return nil, nil }

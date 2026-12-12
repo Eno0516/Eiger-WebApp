@@ -97,7 +97,7 @@ func (h *handler) listByRange(w http.ResponseWriter, r *http.Request, memberID s
 		writeError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"reservations": toReservationsJSON(list)})
+	writeJSON(w, http.StatusOK, map[string]any{"reservations": toCalendarJSON(list)})
 }
 
 func (h *handler) listMine(w http.ResponseWriter, r *http.Request, memberID string) {

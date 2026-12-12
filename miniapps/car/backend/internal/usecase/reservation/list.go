@@ -17,17 +17,24 @@ type ListByRangeInput struct {
 	To       time.Time
 }
 
-// ListByRangeUseCase は、カレンダー表示用に、期間と重なる予約を返す。キャンセル済みは含めない。
+// CalendarEntry は、カレンダーに出す 1 件の予約と、予約した人の表示名(分からなければ空)。
+type CalendarEntry struct {
+	entity.Reservation
+	MemberName string
+}
+
+// ListByRangeUseCase は、カレンダー表示用に、期間と重なる予約を予約した人の表示名つきで返す。キャンセル済みは含めない。
 type ListByRangeUseCase struct {
 	reservations repository.ReservationRepository
 	members      membership.Directory
+	names        membership.NameResolver
 }
 
-func NewListByRange(reservations repository.ReservationRepository, members membership.Directory) *ListByRangeUseCase {
-	return &ListByRangeUseCase{reservations: reservations, members: members}
+func NewListByRange(reservations repository.ReservationRepository, members membership.Directory, names membership.NameResolver) *ListByRangeUseCase {
+	return &ListByRangeUseCase{reservations: reservations, members: members, names: names}
 }
 
-func (uc *ListByRangeUseCase) Execute(ctx context.Context, in ListByRangeInput) ([]entity.Reservation, error) {
+func (uc *ListByRangeUseCase) Execute(ctx context.Context, in ListByRangeInput) ([]CalendarEntry, error) {
 	if err := membership.Require(ctx, uc.members, in.CircleID, in.MemberID); err != nil {
 		return nil, err
 	}
@@ -39,11 +46,21 @@ func (uc *ListByRangeUseCase) Execute(ctx context.Context, in ListByRangeInput) 
 	if err != nil {
 		return nil, err
 	}
-	out := make([]entity.Reservation, 0, len(all))
+	active := make([]entity.Reservation, 0, len(all))
+	ids := make([]string, 0, len(all))
 	for _, r := range all {
 		if r.Status != entity.StatusCancelled {
-			out = append(out, r)
+			active = append(active, r)
+			ids = append(ids, r.MemberID)
 		}
+	}
+	names, err := uc.names.DisplayNames(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]CalendarEntry, 0, len(active))
+	for _, r := range active {
+		out = append(out, CalendarEntry{Reservation: r, MemberName: names[r.MemberID]})
 	}
 	return out, nil
 }

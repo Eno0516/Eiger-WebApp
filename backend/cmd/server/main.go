@@ -147,7 +147,7 @@ func run() error {
 	})
 
 	// ── Mini apps ────────────────────────────────────────────────────────────
-	mounts, err := miniapp.Mounts(ctx, db, circleMemberRepo)
+	mounts, err := miniapp.Mounts(ctx, db, circleMemberRepo, userProfileRepo)
 	if err != nil {
 		return fmt.Errorf("mount miniapps: %w", err)
 	}

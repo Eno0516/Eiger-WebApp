@@ -18,7 +18,7 @@ func TestListByRange(t *testing.T) {
 		late := e.SeedReservation(t, testutil.Member1, 6, 8)
 		early := e.SeedReservation(t, testutil.Member2, 1, 3)
 		e.SeedReservation(t, testutil.Member1, 40, 42) // 期間外
-		uc := reservation.NewListByRange(e.Reservations, e.Members)
+		uc := reservation.NewListByRange(e.Reservations, e.Members, e.Names)
 
 		got, err := uc.Execute(ctx, reservation.ListByRangeInput{
 			CircleID: testutil.CircleID, MemberID: testutil.Member1, From: e.After(0), To: e.After(24),
@@ -31,13 +31,45 @@ func TestListByRange(t *testing.T) {
 		}
 	})
 
+	t.Run("各予約に、予約した人の表示名が付く", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		e.SeedReservation(t, testutil.Member2, 1, 3)
+		uc := reservation.NewListByRange(e.Reservations, e.Members, e.Names)
+
+		got, err := uc.Execute(ctx, reservation.ListByRangeInput{
+			CircleID: testutil.CircleID, MemberID: testutil.Member1, From: e.After(0), To: e.After(24),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != 1 || got[0].MemberName != "はなこ" {
+			t.Errorf("表示名「はなこ」が付くはず: %+v", got)
+		}
+	})
+
+	t.Run("表示名が分からない人の予約も、名前なしで返す", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		e.SeedReservation(t, testutil.Member2, 1, 3)
+		uc := reservation.NewListByRange(e.Reservations, e.Members, testutil.FakeNames{})
+
+		got, err := uc.Execute(ctx, reservation.ListByRangeInput{
+			CircleID: testutil.CircleID, MemberID: testutil.Member1, From: e.After(0), To: e.After(24),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != 1 || got[0].MemberName != "" {
+			t.Errorf("名前なしで 1 件のはず: %+v", got)
+		}
+	})
+
 	t.Run("キャンセル済みの予約はカレンダーに出さない", func(t *testing.T) {
 		e := testutil.NewEnv(t)
 		r := e.SeedReservation(t, testutil.Member1, 1, 3)
 		if _, err := reservation.NewCancel(e.Reservations, e.Members).Execute(ctx, reservation.CancelInput{ReservationID: r.ID, MemberID: testutil.Member1}); err != nil {
 			t.Fatal(err)
 		}
-		uc := reservation.NewListByRange(e.Reservations, e.Members)
+		uc := reservation.NewListByRange(e.Reservations, e.Members, e.Names)
 
 		got, err := uc.Execute(ctx, reservation.ListByRangeInput{
 			CircleID: testutil.CircleID, MemberID: testutil.Member1, From: e.After(0), To: e.After(24),
@@ -52,7 +84,7 @@ func TestListByRange(t *testing.T) {
 
 	t.Run("サークルのメンバーでない人は見られない", func(t *testing.T) {
 		e := testutil.NewEnv(t)
-		uc := reservation.NewListByRange(e.Reservations, e.Members)
+		uc := reservation.NewListByRange(e.Reservations, e.Members, e.Names)
 		_, err := uc.Execute(ctx, reservation.ListByRangeInput{
 			CircleID: testutil.CircleID, MemberID: testutil.Outsider, From: e.After(0), To: e.After(24),
 		})
@@ -63,7 +95,7 @@ func TestListByRange(t *testing.T) {
 
 	t.Run("期間が不正だと見られない", func(t *testing.T) {
 		e := testutil.NewEnv(t)
-		uc := reservation.NewListByRange(e.Reservations, e.Members)
+		uc := reservation.NewListByRange(e.Reservations, e.Members, e.Names)
 		_, err := uc.Execute(ctx, reservation.ListByRangeInput{
 			CircleID: testutil.CircleID, MemberID: testutil.Member1, From: e.After(24), To: e.After(0),
 		})

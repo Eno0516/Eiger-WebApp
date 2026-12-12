@@ -52,7 +52,7 @@ func TestMounts_起動時にミニアプリのマイグレーションが適用�
 	ctx := context.Background()
 	db := newEmptyDB(t)
 
-	if _, err := miniapp.Mounts(ctx, db, memrepo.NewCircleMemberRepository()); err != nil {
+	if _, err := miniapp.Mounts(ctx, db, memrepo.NewCircleMemberRepository(), memrepo.NewUserProfileRepository()); err != nil {
 		t.Fatalf("マイグレーションできるはず: %v", err)
 	}
 
@@ -70,7 +70,7 @@ func TestMounts_再起動しても何度でも安全(t *testing.T) {
 	db := newEmptyDB(t)
 
 	for i := 0; i < 2; i++ {
-		if _, err := miniapp.Mounts(ctx, db, memrepo.NewCircleMemberRepository()); err != nil {
+		if _, err := miniapp.Mounts(ctx, db, memrepo.NewCircleMemberRepository(), memrepo.NewUserProfileRepository()); err != nil {
 			t.Fatalf("%d 回目の起動でも成功するはず: %v", i+1, err)
 		}
 	}
