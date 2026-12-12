@@ -25,13 +25,18 @@ func NewCircleRepository(db *pgxpool.Pool) *CircleRepository {
 }
 
 func (r *CircleRepository) Create(ctx context.Context, circle *entity.Circle) error {
-	_, err := r.q.CreateCircle(ctx, sqlcgen.CreateCircleParams{
+	row, err := r.q.CreateCircle(ctx, sqlcgen.CreateCircleParams{
 		Name:               circle.Name,
 		Description:        circle.Description,
 		ApplicationFormUrl: circle.ApplicationFormURL,
 		SpreadsheetID:      circle.SpreadsheetID,
 	})
-	return err
+	if err != nil {
+		return err
+	}
+	// 作成結果（ID・日時）を呼び出し側のエンティティに反映する
+	*circle = *toCircleEntity(row)
+	return nil
 }
 
 func (r *CircleRepository) FindByID(ctx context.Context, id string) (*entity.Circle, error) {
