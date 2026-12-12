@@ -101,12 +101,12 @@ func newTestServer(t *testing.T, cfg apiTestConfig) *httptest.Server {
 
 	// user
 	var getUserUC *userusecase.GetUserUseCase
-	if cfg.userRepo != nil {
-		getUserUC = userusecase.NewGetUserUseCase(cfg.userRepo)
+	if cfg.userRepo != nil && cfg.userProfileRepo != nil {
+		getUserUC = userusecase.NewGetUserUseCase(cfg.userRepo, cfg.userProfileRepo)
 	}
 	var updateDisplayNameUC *userusecase.UpdateDisplayNameUseCase
-	if cfg.userRepo != nil {
-		updateDisplayNameUC = userusecase.NewUpdateDisplayNameUseCase(cfg.userRepo, log)
+	if cfg.userRepo != nil && cfg.userProfileRepo != nil {
+		updateDisplayNameUC = userusecase.NewUpdateDisplayNameUseCase(cfg.userRepo, cfg.userProfileRepo, log)
 	}
 
 	// circle use cases（admin/circle 両ハンドラで共有）

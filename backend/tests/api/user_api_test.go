@@ -59,7 +59,7 @@ func TestGetUserByIDAPI(t *testing.T) {
 			const userID = "11111111-1111-1111-1111-111111111111"
 			user := &entity.User{ID: userID, IsRegistered: true}
 			srv := newTestServer(t, apiTestConfig{
-				userRepo: &mockUserGetRepo{findByIDUser: user},
+				userProfileRepo: &mockUserProfileRepoAPI{}, userRepo: &mockUserGetRepo{findByIDUser: user},
 			})
 			defer srv.Close()
 			token := makeToken(t, userID, false)
@@ -78,7 +78,7 @@ func TestGetUserByIDAPI(t *testing.T) {
 	t.Run("異常系", func(t *testing.T) {
 		t.Run("JWT がない場合 401 が返る", func(t *testing.T) {
 			// Arrange
-			srv := newTestServer(t, apiTestConfig{userRepo: &mockUserGetRepo{}})
+			srv := newTestServer(t, apiTestConfig{userProfileRepo: &mockUserProfileRepoAPI{}, userRepo: &mockUserGetRepo{}})
 			defer srv.Close()
 
 			// Act
@@ -91,7 +91,7 @@ func TestGetUserByIDAPI(t *testing.T) {
 		t.Run("ユーザーが存在しない場合 404 が返る", func(t *testing.T) {
 			// Arrange
 			srv := newTestServer(t, apiTestConfig{
-				userRepo: &mockUserGetRepo{findByIDErr: apperrors.ErrNotFound},
+				userProfileRepo: &mockUserProfileRepoAPI{}, userRepo: &mockUserGetRepo{findByIDErr: apperrors.ErrNotFound},
 			})
 			defer srv.Close()
 			token := makeToken(t, "caller", false)
@@ -118,7 +118,7 @@ func TestListUsersAPI(t *testing.T) {
 				{ID: "22222222-2222-2222-2222-222222222222", IsRegistered: false},
 			}
 			srv := newTestServer(t, apiTestConfig{
-				userRepo: &mockUserGetRepo{findAllUsers: users},
+				userProfileRepo: &mockUserProfileRepoAPI{}, userRepo: &mockUserGetRepo{findAllUsers: users},
 			})
 			defer srv.Close()
 			token := makeToken(t, "caller", false)
@@ -138,7 +138,7 @@ func TestListUsersAPI(t *testing.T) {
 		t.Run("ユーザーがいない場合空のリストが返る", func(t *testing.T) {
 			// Arrange
 			srv := newTestServer(t, apiTestConfig{
-				userRepo: &mockUserGetRepo{findAllUsers: []*entity.User{}},
+				userProfileRepo: &mockUserProfileRepoAPI{}, userRepo: &mockUserGetRepo{findAllUsers: []*entity.User{}},
 			})
 			defer srv.Close()
 			token := makeToken(t, "caller", false)
@@ -157,7 +157,7 @@ func TestListUsersAPI(t *testing.T) {
 	t.Run("異常系", func(t *testing.T) {
 		t.Run("JWT がない場合 401 が返る", func(t *testing.T) {
 			// Arrange
-			srv := newTestServer(t, apiTestConfig{userRepo: &mockUserGetRepo{}})
+			srv := newTestServer(t, apiTestConfig{userProfileRepo: &mockUserProfileRepoAPI{}, userRepo: &mockUserGetRepo{}})
 			defer srv.Close()
 
 			// Act
@@ -179,8 +179,9 @@ func TestUpdateDisplayNameAPI(t *testing.T) {
 	t.Run("正常系", func(t *testing.T) {
 		t.Run("200 + 更新後のユーザーが返る", func(t *testing.T) {
 			// Arrange
-			user := &entity.User{ID: userID, LineUserID: "line-1", DisplayName: "旧名前"}
-			srv := newTestServer(t, apiTestConfig{userRepo: &mockUserGetRepo{findByIDUser: user}})
+			user := &entity.User{ID: userID, LineUserID: "line-1"}
+			profiles := &mockUserProfileRepoAPI{stored: &entity.UserProfile{UserID: userID, DisplayName: "旧名前"}}
+			srv := newTestServer(t, apiTestConfig{userProfileRepo: profiles, userRepo: &mockUserGetRepo{findByIDUser: user}})
 			defer srv.Close()
 			token := makeToken(t, userID, false)
 
@@ -200,7 +201,7 @@ func TestUpdateDisplayNameAPI(t *testing.T) {
 	t.Run("異常系", func(t *testing.T) {
 		t.Run("JWT がない場合 401 が返る", func(t *testing.T) {
 			// Arrange
-			srv := newTestServer(t, apiTestConfig{userRepo: &mockUserGetRepo{}})
+			srv := newTestServer(t, apiTestConfig{userProfileRepo: &mockUserProfileRepoAPI{}, userRepo: &mockUserGetRepo{}})
 			defer srv.Close()
 
 			// Act
@@ -214,7 +215,7 @@ func TestUpdateDisplayNameAPI(t *testing.T) {
 
 		t.Run("他ユーザーの ID を指定した場合 403 が返る", func(t *testing.T) {
 			// Arrange
-			srv := newTestServer(t, apiTestConfig{userRepo: &mockUserGetRepo{}})
+			srv := newTestServer(t, apiTestConfig{userProfileRepo: &mockUserProfileRepoAPI{}, userRepo: &mockUserGetRepo{}})
 			defer srv.Close()
 			token := makeToken(t, "22222222-2222-2222-2222-222222222222", false)
 
@@ -230,7 +231,7 @@ func TestUpdateDisplayNameAPI(t *testing.T) {
 		t.Run("ユーザーが存在しない場合 404 が返る", func(t *testing.T) {
 			// Arrange
 			srv := newTestServer(t, apiTestConfig{
-				userRepo: &mockUserGetRepo{findByIDErr: apperrors.ErrNotFound},
+				userProfileRepo: &mockUserProfileRepoAPI{}, userRepo: &mockUserGetRepo{findByIDErr: apperrors.ErrNotFound},
 			})
 			defer srv.Close()
 			token := makeToken(t, userID, false)
@@ -246,14 +247,14 @@ func TestUpdateDisplayNameAPI(t *testing.T) {
 
 		t.Run("バリデーションエラーの場合 400 が返る", func(t *testing.T) {
 			// Arrange
-			user := &entity.User{ID: userID, LineUserID: "", DisplayName: "旧名前"}
-			srv := newTestServer(t, apiTestConfig{userRepo: &mockUserGetRepo{findByIDUser: user}})
+			user := &entity.User{ID: userID, LineUserID: "line-1"}
+			srv := newTestServer(t, apiTestConfig{userProfileRepo: &mockUserProfileRepoAPI{}, userRepo: &mockUserGetRepo{findByIDUser: user}})
 			defer srv.Close()
 			token := makeToken(t, userID, false)
 
 			// Act
 			resp := doRequest(t, http.MethodPatch, srv.URL+"/api/v1/users/"+userID+"/display-name", token,
-				gen.UpdateDisplayNameJSONBody{DisplayName: "新しい名前"},
+				gen.UpdateDisplayNameJSONBody{DisplayName: "   "},
 			)
 
 			// Assert

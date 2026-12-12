@@ -96,8 +96,8 @@ func run() error {
 	issueTokenUC := authuc.NewIssueTokenUseCase(jwtGen)
 	registerUC := authuc.NewRegisterUseCase(userRepo, userProfileRepo, log)
 	logoutUC := authuc.NewLogoutUseCase(tokenBlacklist)
-	getUserUC := useruс.NewGetUserUseCase(userRepo)
-	updateDisplayNameUC := useruс.NewUpdateDisplayNameUseCase(userRepo, log)
+	getUserUC := useruс.NewGetUserUseCase(userRepo, userProfileRepo)
+	updateDisplayNameUC := useruс.NewUpdateDisplayNameUseCase(userRepo, userProfileRepo, log)
 	getOrCreateUC := useruс.NewGetOrCreateUserUseCase(userRepo, log)
 
 	// Circle use cases

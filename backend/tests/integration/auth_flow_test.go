@@ -131,23 +131,25 @@ func TestUserRepository_FindByLineUserID(t *testing.T) {
 
 func TestUserRepository_Update(t *testing.T) {
 	t.Run("正常系", func(t *testing.T) {
-		t.Run("DisplayName の変更が反映される", func(t *testing.T) {
+		t.Run("初期登録の完了（IsRegistered）の変更が反映される", func(t *testing.T) {
 			// Arrange
 			ctx := context.Background()
 			repo := newUserRepo()
 
 			created, err := repo.Create(ctx, &entity.User{LineUserID: "line-update-001"})
 			require.NoError(t, err)
+			require.False(t, created.IsRegistered)
 
 			// Act
-			created.DisplayName = "変更後の名前"
+			created.IsRegistered = true
 			updated, err := repo.Update(ctx, created)
 			require.NoError(t, err)
 
 			// Assert
+			assert.True(t, updated.IsRegistered)
 			found, err := repo.FindByID(ctx, updated.ID)
 			require.NoError(t, err)
-			assert.Equal(t, "変更後の名前", found.DisplayName)
+			assert.True(t, found.IsRegistered)
 		})
 	})
 }

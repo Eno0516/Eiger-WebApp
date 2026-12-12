@@ -2,11 +2,13 @@ package user
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/rs/zerolog"
 
+	"github.com/enoro/eiger-webapp/backend/internal/domain/entity"
 	domainrepo "github.com/enoro/eiger-webapp/backend/internal/domain/repository"
 	"github.com/enoro/eiger-webapp/backend/pkg/apperrors"
 )
@@ -21,34 +23,47 @@ type UpdateDisplayNameOutput struct {
 	DisplayName string
 }
 
-// UpdateDisplayNameUseCase は display_name を更新する。
-// 初回ログイン時のニックネーム設定と、その後の変更に使用する。
+// UpdateDisplayNameUseCase は表示名を更新する。
+// 表示名は users ではなく user_profiles が持つ。プロフィールがまだ無ければ、表示名だけで作成する。
 type UpdateDisplayNameUseCase struct {
-	userRepo domainrepo.UserRepository
-	log      zerolog.Logger
+	userRepo    domainrepo.UserRepository
+	profileRepo domainrepo.UserProfileRepository
+	log         zerolog.Logger
 }
 
-func NewUpdateDisplayNameUseCase(userRepo domainrepo.UserRepository, log zerolog.Logger) *UpdateDisplayNameUseCase {
-	return &UpdateDisplayNameUseCase{userRepo: userRepo, log: log}
+func NewUpdateDisplayNameUseCase(
+	userRepo domainrepo.UserRepository,
+	profileRepo domainrepo.UserProfileRepository,
+	log zerolog.Logger,
+) *UpdateDisplayNameUseCase {
+	return &UpdateDisplayNameUseCase{userRepo: userRepo, profileRepo: profileRepo, log: log}
 }
 
-// Execute は display_name を更新して更新後のユーザー情報を返す。
+// Execute は表示名を保存して、保存後の値を返す。
 func (uc *UpdateDisplayNameUseCase) Execute(ctx context.Context, input UpdateDisplayNameInput) (*UpdateDisplayNameOutput, error) {
 	if strings.TrimSpace(input.DisplayName) == "" {
 		return nil, apperrors.NewBadRequest("validation failed", nil)
 	}
-
-	u, err := uc.userRepo.FindByID(ctx, input.UserID)
-	if err != nil {
+	if _, err := uc.userRepo.FindByID(ctx, input.UserID); err != nil {
 		return nil, err
 	}
-	u.DisplayName = input.DisplayName
-	if err := u.Validate(); err != nil {
-		return nil, apperrors.NewBadRequest("validation failed", err)
+
+	profile, err := uc.profileRepo.FindByUserID(ctx, input.UserID)
+	switch {
+	case errors.Is(err, apperrors.ErrNotFound):
+		created, err := uc.profileRepo.Create(ctx, &entity.UserProfile{UserID: input.UserID, DisplayName: input.DisplayName})
+		if err != nil {
+			return nil, fmt.Errorf("create profile: %w", err)
+		}
+		return &UpdateDisplayNameOutput{UserID: created.UserID, DisplayName: created.DisplayName}, nil
+	case err != nil:
+		return nil, fmt.Errorf("find profile: %w", err)
 	}
-	updated, err := uc.userRepo.Update(ctx, u)
+
+	profile.DisplayName = input.DisplayName
+	updated, err := uc.profileRepo.Update(ctx, profile)
 	if err != nil {
-		return nil, fmt.Errorf("update user: %w", err)
+		return nil, fmt.Errorf("update profile: %w", err)
 	}
-	return &UpdateDisplayNameOutput{UserID: updated.ID, DisplayName: updated.DisplayName}, nil
+	return &UpdateDisplayNameOutput{UserID: updated.UserID, DisplayName: updated.DisplayName}, nil
 }
