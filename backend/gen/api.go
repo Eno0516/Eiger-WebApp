@@ -86,6 +86,45 @@ func (e MyEventParticipationStatus) Valid() bool {
 	}
 }
 
+// Defines values for SignupJSONBodyGrade.
+const (
+	B1 SignupJSONBodyGrade = "B1"
+	B2 SignupJSONBodyGrade = "B2"
+	B3 SignupJSONBodyGrade = "B3"
+	B4 SignupJSONBodyGrade = "B4"
+	D  SignupJSONBodyGrade = "D"
+	M1 SignupJSONBodyGrade = "M1"
+	M2 SignupJSONBodyGrade = "M2"
+	OB SignupJSONBodyGrade = "OB"
+	OG SignupJSONBodyGrade = "OG"
+)
+
+// Valid indicates whether the value is a known member of the SignupJSONBodyGrade enum.
+func (e SignupJSONBodyGrade) Valid() bool {
+	switch e {
+	case B1:
+		return true
+	case B2:
+		return true
+	case B3:
+		return true
+	case B4:
+		return true
+	case D:
+		return true
+	case M1:
+		return true
+	case M2:
+		return true
+	case OB:
+		return true
+	case OG:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UpdateCircleMemberRoleJSONBodyRole.
 const (
 	UpdateCircleMemberRoleJSONBodyRoleAdmin   UpdateCircleMemberRoleJSONBodyRole = "admin"
@@ -272,11 +311,17 @@ type LineAuthJSONBody struct {
 
 // SignupJSONBody defines parameters for Signup.
 type SignupJSONBody struct {
+	// DisplayName 部内あだ名。ひらがなと長音（ー）のみ、1〜6 文字。本名は入れない。
 	DisplayName string `json:"display_name"`
 	Faculty     string `json:"faculty"`
-	Grade       int    `json:"grade"`
-	University  string `json:"university"`
+
+	// Grade 学年。B1〜B4=学部、M1・M2=修士、D=博士、OB・OG=卒業生。
+	Grade      SignupJSONBodyGrade `json:"grade"`
+	University string              `json:"university"`
 }
+
+// SignupJSONBodyGrade defines parameters for Signup.
+type SignupJSONBodyGrade string
 
 // CreateCircleJSONBody defines parameters for CreateCircle.
 type CreateCircleJSONBody struct {
@@ -325,6 +370,7 @@ type UpdateParticipantStatusJSONBodyStatus string
 
 // UpdateDisplayNameJSONBody defines parameters for UpdateDisplayName.
 type UpdateDisplayNameJSONBody struct {
+	// DisplayName 部内あだ名。ひらがなと長音（ー）のみ、1〜6 文字。本名は入れない。
 	DisplayName string `json:"display_name"`
 }
 

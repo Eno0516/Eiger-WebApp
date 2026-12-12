@@ -7,6 +7,7 @@ import (
 	"github.com/rs/zerolog"
 
 	"github.com/enoro/eiger-webapp/backend/gen"
+	"github.com/enoro/eiger-webapp/backend/internal/domain/entity"
 	"github.com/enoro/eiger-webapp/backend/internal/handler/http/middleware"
 	authuc "github.com/enoro/eiger-webapp/backend/internal/usecase/auth"
 	useruc "github.com/enoro/eiger-webapp/backend/internal/usecase/user"
@@ -88,7 +89,7 @@ func (c *AuthController) Signup(ctx context.Context, req gen.SignupRequestObject
 		DisplayName: req.Body.DisplayName,
 		University:  req.Body.University,
 		Faculty:     req.Body.Faculty,
-		Grade:       req.Body.Grade,
+		Grade:       entity.Grade(req.Body.Grade),
 	})
 	if err != nil {
 		return nil, err

@@ -72,10 +72,10 @@ func TestRegisterUseCase_Execute(t *testing.T) {
 
 			input := RegisterInput{
 				UserID:      u.ID,
-				DisplayName: "テスト太郎",
+				DisplayName: "たろう",
 				University:  "○○大学",
 				Faculty:     "工学部",
-				Grade:       2,
+				Grade:       "B2",
 			}
 
 			// Act
@@ -83,7 +83,7 @@ func TestRegisterUseCase_Execute(t *testing.T) {
 
 			// Assert
 			require.NoError(t, err)
-			assert.Equal(t, "テスト太郎", out.Profile.DisplayName)
+			assert.Equal(t, "たろう", out.Profile.DisplayName)
 
 			updated, err := userRepo.FindByID(context.Background(), u.ID)
 			require.NoError(t, err)
@@ -102,7 +102,7 @@ func TestRegisterUseCase_Execute(t *testing.T) {
 
 			uc := newTestRegisterUseCase(userRepo, &mockUserProfileRepo{})
 			input := RegisterInput{
-				UserID: u.ID, DisplayName: "テスト花子", University: "○○大学", Faculty: "文学部", Grade: 1,
+				UserID: u.ID, DisplayName: "はなこ", University: "○○大学", Faculty: "文学部", Grade: "B1",
 			}
 
 			// Act
@@ -118,7 +118,7 @@ func TestRegisterUseCase_Execute(t *testing.T) {
 			userRepo := memory.NewUserRepository()
 			uc := newTestRegisterUseCase(userRepo, &mockUserProfileRepo{})
 			input := RegisterInput{
-				UserID: "non-existent-id", DisplayName: "テスト", University: "○○大学", Faculty: "理学部", Grade: 3,
+				UserID: "non-existent-id", DisplayName: "てすと", University: "○○大学", Faculty: "理学部", Grade: "B3",
 			}
 
 			// Act
@@ -135,7 +135,7 @@ func TestRegisterUseCase_Execute(t *testing.T) {
 			u := seedUser(t, userRepo, &entity.User{LineUserID: "line-user-3"})
 			uc := newTestRegisterUseCase(userRepo, &mockUserProfileRepo{})
 			input := RegisterInput{
-				UserID: u.ID, DisplayName: "", University: "○○大学", Faculty: "法学部", Grade: 2,
+				UserID: u.ID, DisplayName: "", University: "○○大学", Faculty: "法学部", Grade: "B2",
 			}
 
 			// Act
@@ -146,6 +146,39 @@ func TestRegisterUseCase_Execute(t *testing.T) {
 			assert.Equal(t, 400, apperrors.HTTPStatusCode(err))
 		})
 
+		t.Run("必須項目が規則に合わない場合 400 が返り、プロフィールを作らない", func(t *testing.T) {
+			valid := RegisterInput{DisplayName: "たろう", University: "○○大学", Faculty: "工学部", Grade: "B2"}
+			cases := map[string]func(in *RegisterInput){
+				"あだ名が漢字":      func(in *RegisterInput) { in.DisplayName = "山田" },
+				"あだ名が 7 文字以上": func(in *RegisterInput) { in.DisplayName = "ななもじもじもじ" },
+				"大学が空":        func(in *RegisterInput) { in.University = "" },
+				"学部が空":        func(in *RegisterInput) { in.Faculty = " " },
+				"学年が選択肢にない":   func(in *RegisterInput) { in.Grade = "B5" },
+			}
+			for name, mutate := range cases {
+				t.Run(name, func(t *testing.T) {
+					// Arrange
+					userRepo := memory.NewUserRepository()
+					u := seedUser(t, userRepo, &entity.User{LineUserID: "line-user-" + name})
+					profileRepo := &mockUserProfileRepo{}
+					uc := newTestRegisterUseCase(userRepo, profileRepo)
+					in := valid
+					in.UserID = u.ID
+					mutate(&in)
+
+					// Act
+					_, err := uc.Execute(context.Background(), in)
+
+					// Assert
+					require.Error(t, err)
+					assert.Equal(t, 400, apperrors.HTTPStatusCode(err))
+					assert.Nil(t, profileRepo.createdProfile)
+					after, _ := userRepo.FindByID(context.Background(), u.ID)
+					assert.False(t, after.IsRegistered)
+				})
+			}
+		})
+
 		t.Run("プロフィール作成に失敗した場合 ErrInternal が返る", func(t *testing.T) {
 			// Arrange
 			userRepo := memory.NewUserRepository()
@@ -153,7 +186,7 @@ func TestRegisterUseCase_Execute(t *testing.T) {
 			profileRepo := &mockUserProfileRepo{createErr: apperrors.NewInternal("db error", nil)}
 			uc := newTestRegisterUseCase(userRepo, profileRepo)
 			input := RegisterInput{
-				UserID: u.ID, DisplayName: "テスト次郎", University: "○○大学", Faculty: "経済学部", Grade: 4,
+				UserID: u.ID, DisplayName: "じろう", University: "○○大学", Faculty: "経済学部", Grade: "B4",
 			}
 
 			// Act

@@ -40,7 +40,7 @@ func TestUserProfileRepository_Create(t *testing.T) {
 				DisplayName: "テスト太郎",
 				University:  "○○大学",
 				Faculty:     "工学部",
-				Grade:       2,
+				Grade:       entity.GradeB2,
 			})
 
 			// Assert
@@ -49,7 +49,7 @@ func TestUserProfileRepository_Create(t *testing.T) {
 			assert.Equal(t, "テスト太郎", created.DisplayName)
 			assert.Equal(t, "○○大学", created.University)
 			assert.Equal(t, "工学部", created.Faculty)
-			assert.Equal(t, 2, created.Grade)
+			assert.Equal(t, entity.GradeB2, created.Grade)
 		})
 
 		t.Run("university・faculty・grade を省略しても作成できる", func(t *testing.T) {
@@ -69,7 +69,7 @@ func TestUserProfileRepository_Create(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, "", created.University)
 			assert.Equal(t, "", created.Faculty)
-			assert.Equal(t, 0, created.Grade)
+			assert.Equal(t, entity.Grade(""), created.Grade)
 		})
 	})
 

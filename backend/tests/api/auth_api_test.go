@@ -151,17 +151,17 @@ func TestRegisterAPI(t *testing.T) {
 
 			// Act
 			resp := doRequest(t, http.MethodPost, srv.URL+"/api/v1/auth/signup", token, gen.SignupJSONRequestBody{
-				DisplayName: "テスト太郎",
+				DisplayName: "たろう",
 				University:  "○○大学",
 				Faculty:     "工学部",
-				Grade:       2,
+				Grade:       gen.B2,
 			})
 
 			// Assert
 			require.Equal(t, http.StatusCreated, resp.StatusCode)
 			var body gen.RegisterResponse
 			decodeJSON(t, resp, &body)
-			assert.Equal(t, "テスト太郎", body.DisplayName)
+			assert.Equal(t, "たろう", body.DisplayName)
 		})
 	})
 
@@ -181,6 +181,44 @@ func TestRegisterAPI(t *testing.T) {
 			assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
 		})
 
+		t.Run("あだ名がひらがな 6 文字以内でない場合 400 が返る", func(t *testing.T) {
+			// Arrange
+			user := &entity.User{ID: "user-3", LineUserID: "line-3"}
+			srv := newTestServer(t, apiTestConfig{
+				userRepo:        &mockFullUserRepo{findByIDUser: user, updateUser: user},
+				userProfileRepo: &mockUserProfileRepoAPI{},
+			})
+			defer srv.Close()
+			token := makeToken(t, "user-3", false)
+
+			// Act
+			resp := doRequest(t, http.MethodPost, srv.URL+"/api/v1/auth/signup", token, gen.SignupJSONRequestBody{
+				DisplayName: "山田太郎", University: "○○大学", Faculty: "工学部", Grade: gen.B2,
+			})
+
+			// Assert
+			assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+		})
+
+		t.Run("学年が選択肢にない場合 400 が返る", func(t *testing.T) {
+			// Arrange
+			user := &entity.User{ID: "user-4", LineUserID: "line-4"}
+			srv := newTestServer(t, apiTestConfig{
+				userRepo:        &mockFullUserRepo{findByIDUser: user, updateUser: user},
+				userProfileRepo: &mockUserProfileRepoAPI{},
+			})
+			defer srv.Close()
+			token := makeToken(t, "user-4", false)
+
+			// Act
+			resp := doRequest(t, http.MethodPost, srv.URL+"/api/v1/auth/signup", token, gen.SignupJSONRequestBody{
+				DisplayName: "たろう", University: "○○大学", Faculty: "工学部", Grade: "B5",
+			})
+
+			// Assert
+			assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+		})
+
 		t.Run("登録済みの場合 409 が返る", func(t *testing.T) {
 			// Arrange
 			registeredUser := &entity.User{ID: "user-2", LineUserID: "line-2", IsRegistered: true}
@@ -193,7 +231,7 @@ func TestRegisterAPI(t *testing.T) {
 
 			// Act
 			resp := doRequest(t, http.MethodPost, srv.URL+"/api/v1/auth/signup", token, gen.SignupJSONRequestBody{
-				DisplayName: "テスト花子", University: "○○大学", Faculty: "文学部", Grade: 1,
+				DisplayName: "はなこ", University: "○○大学", Faculty: "文学部", Grade: gen.B1,
 			})
 
 			// Assert

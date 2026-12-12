@@ -80,7 +80,11 @@ paths:
               properties:
                 display_name:
                   type: string
-                  example: 山田太郎
+                  description: 部内あだ名。ひらがなと長音（ー）のみ、1〜6 文字。本名は入れない。
+                  pattern: ^[ぁ-ゖー]{1,6}$
+                  minLength: 1
+                  maxLength: 6
+                  example: たろう
                 university:
                   type: string
                   example: 大阪大学
@@ -88,8 +92,19 @@ paths:
                   type: string
                   example: 工学部
                 grade:
-                  type: integer
-                  example: 2
+                  type: string
+                  description: 学年。B1〜B4=学部、M1・M2=修士、D=博士、OB・OG=卒業生。
+                  enum:
+                    - B1
+                    - B2
+                    - B3
+                    - B4
+                    - M1
+                    - M2
+                    - D
+                    - OB
+                    - OG
+                  example: B2
       responses:
         '201':
           description: 登録成功
@@ -200,6 +215,10 @@ paths:
               properties:
                 display_name:
                   type: string
+                  description: 部内あだ名。ひらがなと長音（ー）のみ、1〜6 文字。本名は入れない。
+                  pattern: ^[ぁ-ゖー]{1,6}$
+                  minLength: 1
+                  maxLength: 6
                   example: たろう
       responses:
         '200':

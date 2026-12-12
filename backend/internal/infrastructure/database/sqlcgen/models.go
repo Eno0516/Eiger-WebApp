@@ -62,7 +62,7 @@ type UserProfile struct {
 	DisplayName string
 	University  *string
 	Faculty     *string
-	Grade       *int16
+	Grade       *string
 	CreatedAt   pgtype.Timestamptz
 	UpdatedAt   pgtype.Timestamptz
 }

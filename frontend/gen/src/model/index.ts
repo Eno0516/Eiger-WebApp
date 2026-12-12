@@ -27,6 +27,7 @@ export * from './myEventParticipation';
 export * from './myEventParticipationStatus';
 export * from './registerResponse';
 export * from './signupBody';
+export * from './signupBodyGrade';
 export * from './updateCircleMemberRoleBody';
 export * from './updateCircleMemberRoleBodyRole';
 export * from './updateDisplayNameBody';
