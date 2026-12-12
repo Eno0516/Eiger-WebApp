@@ -1,7 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { HomeScreen, useBranding } from '../features/branding'
 import { useCircleMemberships, useHomeCircles } from '../features/home'
-import { useEnsureRegistered } from '../features/signup'
 
 // ホームページ（認証済みユーザー向け）。
 // サークルへの参加申請ができ、参加済みのサークルには入れる。
@@ -9,8 +8,7 @@ export function HomePage() {
   const navigate = useNavigate()
   const branding = useBranding()
   const { circles, isLoading: isCirclesLoading } = useHomeCircles()
-  const ensureRegistered = useEnsureRegistered()
-  const { statusOf, apply, isApplying, isLoading: isMembershipsLoading } = useCircleMemberships()
+  const { statusOf, isApplying, isLoading: isMembershipsLoading } = useCircleMemberships()
 
   return (
     <HomeScreen
@@ -21,11 +19,8 @@ export function HomePage() {
       isLoading={isCirclesLoading || isMembershipsLoading}
       isApplying={isApplying}
       onSelectCircle={(id) => navigate(`/club_page/${id}`)}
-      onApplyCircle={async (id) => {
-        // 申請の前に初期登録を済ませてもらう。終わったらホームに戻す
-        if (await ensureRegistered()) apply(id)
-        else navigate(`/sign_up?redirect_url=${encodeURIComponent('/')}`)
-      }}
+      // 申請は専用ページを通す（本名・学籍番号をサークルのシートへ書くため。未登録ならそこで登録へ促す）
+      onApplyCircle={(id) => navigate(`/circles/${id}/apply`)}
     />
   )
 }
