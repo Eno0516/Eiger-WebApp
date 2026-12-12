@@ -101,7 +101,7 @@ jobs:
       - name: Vet
         run: go vet ./...
 
-      # build tag 付きのテストもコンパイルが通るかを確認する（integration は実 DB が要るため実行はしない）
+      # build tag 付きのテストも、先にコンパイルが通るかを確認する
       - name: Vet (api / integration tests)
         if: matrix.module == 'backend'
         run: |
@@ -115,6 +115,13 @@ jobs:
       - name: Test (api)
         if: matrix.module == 'backend'
         run: go test -race -tags=api ./tests/api/...
+
+      # 統合テスト: 実 PostgreSQL（testcontainers が Docker で自前に起動する）に対して、
+      # マイグレーションと repository の SQL が合っているかを検証する。
+      # メモリ実装だけでは気づけない、カラム不足やスキーマのずれをここで見つける。
+      - name: Test (integration)
+        if: matrix.module == 'backend'
+        run: go test -tags=integration -count=1 -timeout 10m ./tests/integration/...
 
       - name: Upload coverage
         uses: actions/upload-artifact@v4
