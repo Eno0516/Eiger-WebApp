@@ -103,6 +103,7 @@ func run() error {
 	// Circle use cases
 	createCircleUC := circleuc.NewCreateCircleUseCase(circleRepo)
 	listCirclesUC := circleuc.NewListCirclesUseCase(circleRepo)
+	listMyCirclesUC := circleuc.NewListMyCirclesUseCase(circleMemberRepo)
 	deleteCircleUC := circleuc.NewDeleteCircleUseCase(circleRepo)
 	getCircleMembersUC := circleuc.NewGetCircleMembersUseCase(circleMemberRepo)
 	applyCircleUC := circleuc.NewApplyCircleUseCase(circleRepo, circleMemberRepo)
@@ -119,7 +120,7 @@ func run() error {
 
 	// ── Generated server (OpenAPI strict handler) ──────────────────────────────
 	circleController := controller.NewCircleController(
-		listCirclesUC, createCircleUC, deleteCircleUC, applyCircleUC,
+		listCirclesUC, listMyCirclesUC, createCircleUC, deleteCircleUC, applyCircleUC,
 		getCircleMembersUC, approveMemberUC, updateMemberRoleUC,
 	)
 	eventController := controller.NewEventController(

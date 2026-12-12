@@ -21,6 +21,8 @@ paths:
     $ref: "./paths/users/{id}.yaml"
   /users/{id}/display-name:
     $ref: "./paths/users/{id}/display-name.yaml"
+  /me/circles:
+    $ref: "./paths/me/circles.yaml"
   /circles:
     $ref: "./paths/circles/index.yaml"
   /circles/{id}:
@@ -69,6 +71,8 @@ components:
       $ref: "./components/schemas/Circle.yaml"
     CircleMember:
       $ref: "./components/schemas/CircleMember.yaml"
+    MyCircleMembership:
+      $ref: "./components/schemas/MyCircleMembership.yaml"
     Event:
       $ref: "./components/schemas/Event.yaml"
     EventParticipant:

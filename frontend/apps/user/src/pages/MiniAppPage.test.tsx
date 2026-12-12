@@ -4,10 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { MiniAppPage } from './MiniAppPage'
 
-const { mockStatusOf } = vi.hoisted(() => ({ mockStatusOf: vi.fn() }))
+const { mockStatusOf, mockIsLoading } = vi.hoisted(() => ({ mockStatusOf: vi.fn(), mockIsLoading: vi.fn() }))
 
 vi.mock('../features/home', () => ({
-  useCircleMemberships: () => ({ statusOf: mockStatusOf }),
+  useCircleMemberships: () => ({ statusOf: mockStatusOf, isLoading: mockIsLoading() }),
 }))
 
 // 本物のミニアプリは通信するため、registry を差し替えて「渡された props」だけを確認する
@@ -31,7 +31,10 @@ function renderAt(path: string) {
 }
 
 describe('MiniAppPage', () => {
-  beforeEach(() => mockStatusOf.mockReturnValue('member'))
+  beforeEach(() => {
+    mockStatusOf.mockReturnValue('member')
+    mockIsLoading.mockReturnValue(false)
+  })
 
   it('参加済みのサークルでは、ミニアプリの Panel をそのサークルの ID で表示する', () => {
     renderAt('/club_page/k1/apps/car')
@@ -43,6 +46,15 @@ describe('MiniAppPage', () => {
     renderAt('/club_page/k1/apps/unknown')
 
     expect(screen.getByText('launcher')).toBeInTheDocument()
+  })
+
+  it('参加状況を読み込み中は、ホームへ戻さずに待つ', () => {
+    mockIsLoading.mockReturnValue(true)
+    mockStatusOf.mockReturnValue('none')
+    renderAt('/club_page/k1/apps/car')
+
+    expect(screen.getByRole('status')).toBeInTheDocument()
+    expect(screen.queryByText('home')).not.toBeInTheDocument()
   })
 
   it('参加済みでないサークルでは、ホームへ戻す', () => {

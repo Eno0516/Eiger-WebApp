@@ -1,0 +1,25 @@
+get:
+  summary: 自分のサークル参加状況の取得
+  description: |
+    ログイン中のユーザーが、参加申請中（visitor）または参加済み（member / admin）のサークルを返す。
+    どのサークルにも関わっていないユーザーには空の配列を返す。
+  operationId: listMyCircles
+  tags:
+    - circles
+  security:
+    - BearerAuth: []
+  responses:
+    "200":
+      description: 取得成功
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: "../../components/schemas/MyCircleMembership.yaml"
+    "401":
+      description: 認証エラー
+      content:
+        application/json:
+          schema:
+            $ref: "../../components/schemas/Error.yaml"

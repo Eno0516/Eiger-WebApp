@@ -32,6 +32,7 @@ import type {
   LineAuthBody,
   LoginResponse,
   MessageResponse,
+  MyCircleMembership,
   MyEventParticipation,
   RegisterResponse,
   SignupBody,
@@ -444,6 +445,77 @@ export const useUpdateDisplayName = <TError = Error | Error | Error | Error,
       return useMutation(mutationOptions);
     }
     
+/**
+ * ログイン中のユーザーが、参加申請中（visitor）または参加済み（member / admin）のサークルを返す。
+どのサークルにも関わっていないユーザーには空の配列を返す。
+
+ * @summary 自分のサークル参加状況の取得
+ */
+export const listMyCircles = (
+    
+ signal?: AbortSignal
+) => {
+      
+      
+      return customMutator<MyCircleMembership[]>(
+      {url: `/me/circles`, method: 'GET', signal
+    },
+      );
+    }
+  
+
+
+
+export const getListMyCirclesQueryKey = () => {
+    return [
+    `/me/circles`
+    ] as const;
+    }
+
+    
+export const getListMyCirclesQueryOptions = <TData = Awaited<ReturnType<typeof listMyCircles>>, TError = Error>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMyCircles>>, TError, TData>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMyCirclesQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMyCircles>>> = ({ signal }) => listMyCircles(signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMyCircles>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListMyCirclesQueryResult = NonNullable<Awaited<ReturnType<typeof listMyCircles>>>
+export type ListMyCirclesQueryError = Error
+
+
+/**
+ * @summary 自分のサークル参加状況の取得
+ */
+
+export function useListMyCircles<TData = Awaited<ReturnType<typeof listMyCircles>>, TError = Error>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMyCircles>>, TError, TData>, }
+  
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListMyCirclesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
 /**
  * @summary サークル一覧取得
  */

@@ -22,6 +22,7 @@ export * from './eventParticipantStatus';
 export * from './lineAuthBody';
 export * from './loginResponse';
 export * from './messageResponse';
+export * from './myCircleMembership';
 export * from './myEventParticipation';
 export * from './myEventParticipationStatus';
 export * from './registerResponse';

@@ -14,6 +14,7 @@ import (
 
 type CircleController struct {
 	listCirclesUC      *circleuc.ListCirclesUseCase
+	listMyCirclesUC    *circleuc.ListMyCirclesUseCase
 	createCircleUC     *circleuc.CreateCircleUseCase
 	deleteCircleUC     *circleuc.DeleteCircleUseCase
 	applyCircleUC      *circleuc.ApplyCircleUseCase
@@ -24,6 +25,7 @@ type CircleController struct {
 
 func NewCircleController(
 	listCirclesUC *circleuc.ListCirclesUseCase,
+	listMyCirclesUC *circleuc.ListMyCirclesUseCase,
 	createCircleUC *circleuc.CreateCircleUseCase,
 	deleteCircleUC *circleuc.DeleteCircleUseCase,
 	applyCircleUC *circleuc.ApplyCircleUseCase,
@@ -33,6 +35,7 @@ func NewCircleController(
 ) *CircleController {
 	return &CircleController{
 		listCirclesUC:      listCirclesUC,
+		listMyCirclesUC:    listMyCirclesUC,
 		createCircleUC:     createCircleUC,
 		deleteCircleUC:     deleteCircleUC,
 		applyCircleUC:      applyCircleUC,
@@ -78,6 +81,24 @@ func (c *CircleController) ListCircles(ctx context.Context, req gen.ListCirclesR
 	res := make(gen.ListCircles200JSONResponse, len(circles))
 	for i, circle := range circles {
 		res[i] = circleToGen(circle)
+	}
+	return res, nil
+}
+
+// ListMyCircles GET /me/circles
+// 自分が関わっているサークルと、その立場（visitor = 申請中 / member / admin）を返す。
+func (c *CircleController) ListMyCircles(ctx context.Context, req gen.ListMyCirclesRequestObject) (gen.ListMyCirclesResponseObject, error) {
+	claims, ok := middleware.ClaimsFromContext(ctx)
+	if !ok {
+		return gen.ListMyCircles401JSONResponse{Error: "unauthorized"}, nil
+	}
+	members, err := c.listMyCirclesUC.Execute(ctx, circleuc.ListMyCirclesInput{UserID: claims.UserID})
+	if err != nil {
+		return nil, err
+	}
+	res := make(gen.ListMyCircles200JSONResponse, len(members))
+	for i, m := range members {
+		res[i] = gen.MyCircleMembership{CircleId: uuid.MustParse(m.CircleID), Role: string(m.Role)}
 	}
 	return res, nil
 }

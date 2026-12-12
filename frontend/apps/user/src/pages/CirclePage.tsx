@@ -7,10 +7,10 @@ import { useCircleMemberships, useHomeCircles } from '../features/home'
 export function CirclePage() {
   const { circleUUID = '' } = useParams()
   const navigate = useNavigate()
-  const { circles, isLoading } = useHomeCircles()
-  const { statusOf } = useCircleMemberships()
+  const { circles, isLoading: isCirclesLoading } = useHomeCircles()
+  const { statusOf, isLoading: isMembershipsLoading } = useCircleMemberships()
 
-  if (isLoading) return <div role="status">Loading...</div>
+  if (isCirclesLoading || isMembershipsLoading) return <div role="status">Loading...</div>
 
   const circle = circles.find((c) => c.id === circleUUID)
   if (!circle || statusOf(circleUUID) !== 'member') return <Navigate to="/" replace />

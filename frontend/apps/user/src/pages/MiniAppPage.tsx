@@ -11,10 +11,11 @@ import { createMiniappClient } from '../features/miniapp'
 export function MiniAppPage() {
   const { circleUUID = '', appId = '' } = useParams()
   const navigate = useNavigate()
-  const { statusOf } = useCircleMemberships()
+  const { statusOf, isLoading } = useCircleMemberships()
   const miniapp = findMiniapp(appId)
   const client = useMemo(() => createMiniappClient(appId), [appId])
 
+  if (isLoading) return <div role="status">Loading...</div>
   if (statusOf(circleUUID) !== 'member') return <Navigate to="/" replace />
   if (!miniapp) return <Navigate to={`/club_page/${circleUUID}`} replace />
 

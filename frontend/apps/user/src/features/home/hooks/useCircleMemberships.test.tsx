@@ -2,30 +2,58 @@ import { act, renderHook } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { useCircleMemberships } from './useCircleMemberships'
 
-const { mockMutate } = vi.hoisted(() => ({ mockMutate: vi.fn() }))
-
-vi.mock('@eiger/gen', () => ({
-  useApplyCircle: () => ({ mutate: mockMutate, isPending: false }),
+const { mockUseListMyCircles, mockMutate, mockInvalidate } = vi.hoisted(() => ({
+  mockUseListMyCircles: vi.fn(),
+  mockMutate: vi.fn(),
+  mockInvalidate: vi.fn(),
 }))
 
-const STORAGE_KEY = 'eiger.circleMemberships'
+vi.mock('@eiger/gen', () => ({
+  useListMyCircles: () => mockUseListMyCircles(),
+  useApplyCircle: () => ({ mutate: mockMutate, isPending: false }),
+  getListMyCirclesQueryKey: () => ['/me/circles'],
+}))
+
+vi.mock('@tanstack/react-query', () => ({
+  useQueryClient: () => ({ invalidateQueries: mockInvalidate }),
+}))
+
+const mine = (circle_id: string, role: string) => ({ circle_id, role })
 
 describe('useCircleMemberships', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    window.localStorage.clear()
+    mockUseListMyCircles.mockReturnValue({ data: [], isLoading: false })
   })
 
   describe('正常系', () => {
-    it('申請していないサークルは none になる', () => {
+    it('関わりのないサークルは none になる', () => {
       const { result } = renderHook(() => useCircleMemberships())
       expect(result.current.statusOf('c1')).toBe('none')
     })
 
-    it('保存されている参加済みのサークルは member になる', () => {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ c1: 'member' }))
+    it('参加申請中（visitor）のサークルは pending になる', () => {
+      mockUseListMyCircles.mockReturnValue({ data: [mine('c1', 'visitor')], isLoading: false })
+      const { result } = renderHook(() => useCircleMemberships())
+      expect(result.current.statusOf('c1')).toBe('pending')
+    })
+
+    it('参加済み（member）のサークルは member になる', () => {
+      mockUseListMyCircles.mockReturnValue({ data: [mine('c1', 'member')], isLoading: false })
       const { result } = renderHook(() => useCircleMemberships())
       expect(result.current.statusOf('c1')).toBe('member')
+    })
+
+    it('管理者（admin）のサークルも、入れるので member になる', () => {
+      mockUseListMyCircles.mockReturnValue({ data: [mine('c1', 'admin')], isLoading: false })
+      const { result } = renderHook(() => useCircleMemberships())
+      expect(result.current.statusOf('c1')).toBe('member')
+    })
+
+    it('読み込み中であることを返す', () => {
+      mockUseListMyCircles.mockReturnValue({ data: undefined, isLoading: true })
+      const { result } = renderHook(() => useCircleMemberships())
+      expect(result.current.isLoading).toBe(true)
     })
 
     it('apply するとそのサークルの参加申請 API を呼ぶ', () => {
@@ -34,33 +62,30 @@ describe('useCircleMemberships', () => {
       expect(mockMutate).toHaveBeenCalledWith({ id: 'c1' }, expect.any(Object))
     })
 
-    it('参加申請が成功すると pending になり、再読み込みしても保たれる', () => {
+    it('参加申請が成功すると、参加状況を取り直す', () => {
       mockMutate.mockImplementation((_vars, options) => options.onSuccess())
       const { result } = renderHook(() => useCircleMemberships())
       act(() => result.current.apply('c1'))
-      expect(result.current.statusOf('c1')).toBe('pending')
-
-      const { result: reloaded } = renderHook(() => useCircleMemberships())
-      expect(reloaded.current.statusOf('c1')).toBe('pending')
+      expect(mockInvalidate).toHaveBeenCalledWith({ queryKey: ['/me/circles'] })
     })
   })
 
   describe('異常系', () => {
-    it('参加申請が失敗したら none のまま', () => {
+    it('参加申請が失敗したら、参加状況は取り直さない', () => {
       mockMutate.mockImplementation((_vars, options) => options.onError?.(new Error('x')))
       const { result } = renderHook(() => useCircleMemberships())
       act(() => result.current.apply('c1'))
-      expect(result.current.statusOf('c1')).toBe('none')
+      expect(mockInvalidate).not.toHaveBeenCalled()
     })
 
-    it('保存値が壊れていても none として扱い、落ちない', () => {
-      window.localStorage.setItem(STORAGE_KEY, '{broken')
+    it('想定外の立場の値は none として扱う', () => {
+      mockUseListMyCircles.mockReturnValue({ data: [mine('c1', 'owner')], isLoading: false })
       const { result } = renderHook(() => useCircleMemberships())
       expect(result.current.statusOf('c1')).toBe('none')
     })
 
-    it('想定外の状態値は none として扱う', () => {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ c1: 'owner' }))
+    it('取得に失敗して data が無いときも、none として扱い落ちない', () => {
+      mockUseListMyCircles.mockReturnValue({ data: undefined, isLoading: false })
       const { result } = renderHook(() => useCircleMemberships())
       expect(result.current.statusOf('c1')).toBe('none')
     })
