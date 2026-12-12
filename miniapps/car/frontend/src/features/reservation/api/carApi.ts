@@ -1,4 +1,4 @@
-import type { Car, CarHttpClient, Reservation } from '../types'
+import type { Car, CarHttpClient, Reservation, ReturnInput } from '../types'
 
 // 車の予約 API の呼び出し。HTTP クライアントは本体から渡してもらう。
 export function createCarApi(client: CarHttpClient) {
@@ -13,6 +13,19 @@ export function createCarApi(client: CarHttpClient) {
         to: to.toISOString(),
       })) as { reservations: Reservation[] }
       return res.reservations
+    },
+    async listMine(circleId: string): Promise<Reservation[]> {
+      const res = (await client.get(`/circles/${circleId}/reservations/mine`)) as { reservations: Reservation[] }
+      return res.reservations
+    },
+    async cancel(reservationId: string): Promise<Reservation> {
+      return (await client.post(`/reservations/${reservationId}/cancel`)) as Reservation
+    },
+    async start(reservationId: string): Promise<Reservation> {
+      return (await client.post(`/reservations/${reservationId}/start`)) as Reservation
+    },
+    async returnCar(reservationId: string, input: ReturnInput): Promise<Reservation> {
+      return (await client.post(`/reservations/${reservationId}/return`, input)) as Reservation
     },
     async createReservation(carId: string, start: Date, end: Date): Promise<Reservation> {
       return (await client.post(`/cars/${carId}/reservations`, {
@@ -31,10 +44,15 @@ const MESSAGES: Record<string, string> = {
   INVALID_PERIOD: '終了は開始より後にしてください',
   CAR_UNAVAILABLE: 'この車は現在利用できません',
   NOT_MEMBER: 'このサークルのメンバーだけが予約できます',
+  NOT_OWNER: '自分の予約だけ操作できます',
+  INVALID_STATUS: 'この予約は、今の状態ではその操作ができません',
+  INVALID_DISTANCE: '走行距離は 0 以上の整数で入力してください',
+  INVALID_LOCATION_LINK: '駐車位置は、地図のリンク（https://…）で入力してください',
+  NOTE_TOO_LONG: 'メモが長すぎます',
 }
 
 // 予約の失敗を、利用者に見せる文言にする。
 export function errorMessage(error: unknown): string {
   const code = (error as { code?: string } | null)?.code
-  return (code && MESSAGES[code]) || '予約に失敗しました。もう一度お試しください。'
+  return (code && MESSAGES[code]) || '操作に失敗しました。もう一度お試しください。'
 }

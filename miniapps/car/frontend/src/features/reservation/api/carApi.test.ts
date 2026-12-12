@@ -46,6 +46,39 @@ describe('createCarApi', () => {
       end: '2026-12-14T03:00:00.000Z',
     })
   })
+
+  it('自分の予約は、サークルの mine を取得し reservations を返す', async () => {
+    const client = fakeClient()
+    vi.mocked(client.get).mockResolvedValue({ reservations: [{ id: 'r1' }] })
+
+    const list = await createCarApi(client).listMine('k1')
+
+    expect(client.get).toHaveBeenCalledWith('/circles/k1/reservations/mine')
+    expect(list).toEqual([{ id: 'r1' }])
+  })
+
+  it('キャンセル・利用開始は、予約を指定して POST する', async () => {
+    const client = fakeClient()
+    const api = createCarApi(client)
+
+    await api.cancel('r1')
+    await api.start('r2')
+
+    expect(client.post).toHaveBeenCalledWith('/reservations/r1/cancel')
+    expect(client.post).toHaveBeenCalledWith('/reservations/r2/start')
+  })
+
+  it('返却は、走行距離・メモ・駐車位置を送る', async () => {
+    const client = fakeClient()
+
+    await createCarApi(client).returnCar('r1', { distanceKm: 12, note: '問題なし', parkingLink: 'https://maps.example/x' })
+
+    expect(client.post).toHaveBeenCalledWith('/reservations/r1/return', {
+      distanceKm: 12,
+      note: '問題なし',
+      parkingLink: 'https://maps.example/x',
+    })
+  })
 })
 
 describe('errorMessage', () => {
@@ -57,7 +90,11 @@ describe('errorMessage', () => {
     expect(errorMessage({ code: 'PAST_PERIOD', message: 'x' })).toContain('過去')
   })
 
+  it('自分の予約でないときは、自分の予約だけ操作できると伝える', () => {
+    expect(errorMessage({ code: 'NOT_OWNER', message: 'x' })).toContain('自分の予約')
+  })
+
   it('知らないエラーは、汎用のメッセージにする', () => {
-    expect(errorMessage(new Error('boom'))).toBe('予約に失敗しました。もう一度お試しください。')
+    expect(errorMessage(new Error('boom'))).toBe('操作に失敗しました。もう一度お試しください。')
   })
 })

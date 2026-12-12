@@ -12,10 +12,10 @@ const existing = {
   end: new Date(2026, 11, 16, 11, 0).toISOString(),
 }
 
-function fakeClient(reservations: unknown[] = [existing]): CarHttpClient {
+function fakeClient(reservations: unknown[] = [existing], mine: unknown[] = []): CarHttpClient {
   return {
     get: vi.fn(async (path: string) =>
-      path.endsWith('/cars') ? { cars } : { reservations },
+      path.endsWith('/cars') ? { cars } : path.endsWith('/mine') ? { reservations: mine } : { reservations },
     ),
     post: vi.fn().mockResolvedValue({}),
   }
@@ -43,7 +43,7 @@ describe('ReservationsPage', () => {
     await userEvent.click(screen.getByRole('button', { name: '次の週' }))
 
     await waitFor(() =>
-      expect(client.get).toHaveBeenLastCalledWith(
+      expect(client.get).toHaveBeenCalledWith(
         '/circles/k1/reservations',
         expect.objectContaining({ from: new Date(2026, 11, 21).toISOString() }),
       ),
@@ -80,6 +80,28 @@ describe('ReservationsPage', () => {
     await userEvent.click(screen.getByRole('button', { name: '予約する' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('すでに')
+  })
+
+  it('自分の予約を一覧し、「利用開始」を押すと開始してカレンダーも取り直す', async () => {
+    const client = fakeClient([existing], [existing])
+    render(<ReservationsPage circleId="k1" client={client} />)
+    const start = await screen.findByRole('button', { name: '利用開始' })
+    const before = vi.mocked(client.get).mock.calls.length
+
+    await userEvent.click(start)
+
+    await waitFor(() => expect(client.post).toHaveBeenCalledWith('/reservations/r1/start'))
+    await waitFor(() => expect(vi.mocked(client.get).mock.calls.length).toBeGreaterThan(before))
+  })
+
+  it('自分の予約をキャンセルできなかったときは、その理由を表示する', async () => {
+    const client = fakeClient([existing], [existing])
+    vi.mocked(client.post).mockRejectedValue({ code: 'INVALID_STATUS', message: 'x' })
+    render(<ReservationsPage circleId="k1" client={client} />)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'キャンセル' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('今の状態では')
   })
 
   it('読み込みに失敗したときは、エラーを表示する', async () => {

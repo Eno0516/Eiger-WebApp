@@ -29,3 +29,11 @@ export interface CarHttpClient {
   get(path: string, params?: Record<string, string>): Promise<unknown>
   post(path: string, body?: unknown): Promise<unknown>
 }
+
+// 返却の入力。駐車位置は任意（リンクを入れたときだけ位置情報として共有される）。
+export type ReturnInput = {
+  distanceKm: number
+  note: string
+  parkingLink?: string
+  parkingNote?: string
+}
