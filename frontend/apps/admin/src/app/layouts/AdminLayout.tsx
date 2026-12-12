@@ -4,7 +4,7 @@ export function AdminLayout() {
   return (
     <div style={{ display: 'flex', minHeight: '100vh' }}>
       <nav style={{ width: '240px', background: '#1e293b', color: '#fff', padding: '1.5rem 1rem', flexShrink: 0 }}>
-        <h1 style={{ margin: '0 0 2rem', fontSize: '1.125rem', fontWeight: 700 }}>Eiger Admin</h1>
+        <h1 style={{ margin: '0 0 2rem', fontSize: '1.125rem', fontWeight: 700 }}>CircleHub Admin</h1>
         <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
           <li>
             <NavLink

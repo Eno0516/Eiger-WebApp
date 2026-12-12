@@ -1,7 +1,7 @@
 import type { BrandingConfig } from '../types'
 
 export const DEFAULT_BRANDING: BrandingConfig = {
-  appName: 'Eiger',
+  appName: 'CircleHub',
   tagline: 'サークルのみんなとつながるプラットフォーム',
   logoUrl: null,
   faviconUrl: null,
