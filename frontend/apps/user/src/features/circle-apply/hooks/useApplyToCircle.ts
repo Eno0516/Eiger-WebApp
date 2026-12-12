@@ -20,12 +20,13 @@ export function useApplyToCircle(circleId: string) {
   const { notifyError } = useErrorNotification()
   const { mutateAsync } = useApplyCircle()
   const [isSubmitting, setIsSubmitting] = useState(false)
+  // 公式 LINE を友だち追加していない（通知が届かない）ため申請できない状態
+  const [friendRequired, setFriendRequired] = useState(false)
 
   const writeToCircleSheet = async (input: CircleApplyInput) => {
     const gasUrl = import.meta.env.VITE_GAS_CIRCLE_SHEET_URL as string | undefined
     if (!gasUrl) throw new Error('登録先の設定がありません。管理者にお問い合わせください。')
 
-    await liff.init({ liffId: import.meta.env.VITE_LIFF_ID as string })
     const idToken = liff.getIDToken()
     if (!idToken) throw new Error('ログインの有効期限が切れました。もう一度ログインしてください。')
 
@@ -46,9 +47,21 @@ export function useApplyToCircle(circleId: string) {
     }
   }
 
+  // 参加確定などの通知は公式 LINE の友だちにしか送れないため、未追加なら申請させない
+  const ensureFriend = async () => {
+    await liff.init({ liffId: import.meta.env.VITE_LIFF_ID as string })
+    const { friendFlag } = await liff.getFriendship()
+    if (!friendFlag) {
+      setFriendRequired(true)
+      throw new Error('申請するには、公式 LINE を友だち追加してください。追加後にもう一度お試しください。')
+    }
+    setFriendRequired(false)
+  }
+
   const submit = async (input: CircleApplyInput): Promise<boolean> => {
     setIsSubmitting(true)
     try {
+      await ensureFriend()
       await writeToCircleSheet(input)
       await mutateAsync({ id: circleId })
       return true
@@ -60,5 +73,5 @@ export function useApplyToCircle(circleId: string) {
     }
   }
 
-  return { submit, isSubmitting }
+  return { submit, isSubmitting, friendRequired }
 }

@@ -94,6 +94,7 @@ Cloudflare ダッシュボード
 |---|---|
 | `VITE_LIFF_ID` | LINE LIFF アプリの ID（LIFF 登録後に設定） |
 | `VITE_GAS_CIRCLE_SHEET_URL` | GAS Web アプリ（サークル申請時の本名・学籍番号の書き込み）の URL |
+| `VITE_LINE_OFFICIAL_ACCOUNT_URL` | 公式 LINE の友だち追加 URL（サークル申請で未追加の人に案内する） |
 
 ---
 

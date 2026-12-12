@@ -2,15 +2,16 @@ import { renderHook, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { useApplyToCircle } from './useApplyToCircle'
 
-const { mockMutateAsync, mockNotifyError, mockGetIDToken, mockInit, mockFetch } = vi.hoisted(() => ({
+const { mockMutateAsync, mockNotifyError, mockGetIDToken, mockInit, mockFetch, mockGetFriendship } = vi.hoisted(() => ({
   mockMutateAsync: vi.fn(),
   mockNotifyError: vi.fn(),
   mockGetIDToken: vi.fn(),
   mockInit: vi.fn(),
   mockFetch: vi.fn(),
+  mockGetFriendship: vi.fn(),
 }))
 
-vi.mock('@line/liff', () => ({ default: { init: mockInit, getIDToken: mockGetIDToken } }))
+vi.mock('@line/liff', () => ({ default: { init: mockInit, getIDToken: mockGetIDToken, getFriendship: mockGetFriendship } }))
 vi.mock('@eiger/gen', () => ({ useApplyCircle: () => ({ mutateAsync: mockMutateAsync }) }))
 vi.mock('@eiger/shared/errors', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@eiger/shared/errors')>()
@@ -28,6 +29,7 @@ describe('useApplyToCircle', () => {
     vi.stubEnv('VITE_GAS_CIRCLE_SHEET_URL', 'https://gas.example/exec')
     mockInit.mockResolvedValue(undefined)
     mockGetIDToken.mockReturnValue('id-token')
+    mockGetFriendship.mockResolvedValue({ friendFlag: true })
     mockFetch.mockResolvedValue(gasOk())
     mockMutateAsync.mockResolvedValue(undefined)
   })
@@ -80,6 +82,22 @@ describe('useApplyToCircle', () => {
   })
 
   describe('異常系', () => {
+    it('公式 LINE を友だち追加していないときは何も送らず、友だち追加を求める', async () => {
+      mockGetFriendship.mockResolvedValue({ friendFlag: false })
+      const { result } = renderHook(() => useApplyToCircle('circle-1'))
+
+      let ok: boolean | undefined
+      await act(async () => {
+        ok = await result.current.submit(input)
+      })
+
+      expect(ok).toBe(false)
+      expect(result.current.friendRequired).toBe(true)
+      expect(mockFetch).not.toHaveBeenCalled()
+      expect(mockMutateAsync).not.toHaveBeenCalled()
+      expect(mockNotifyError).toHaveBeenCalled()
+    })
+
     it('GAS が失敗したらバックエンドを呼ばずエラー通知する', async () => {
       mockFetch.mockResolvedValue(gasError())
       const { result } = renderHook(() => useApplyToCircle('circle-1'))
