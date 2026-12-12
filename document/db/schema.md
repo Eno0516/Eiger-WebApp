@@ -49,10 +49,11 @@ CREATE TABLE users (
 ```sql
 CREATE TABLE user_profiles (
   user_id      UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-  display_name VARCHAR(255) NOT NULL,  -- ニックネーム
+  display_name VARCHAR(255) NOT NULL,  -- 部内あだ名（ひらがな・長音のみ、1〜6 文字。アプリ側で検証）
   university   VARCHAR(255),           -- 広告ターゲティング用
   faculty      VARCHAR(255),           -- 広告ターゲティング用
-  grade        SMALLINT,               -- 学年（1〜4）。留年時は本人が更新
+  grade        VARCHAR(2)              -- 学年（B1〜B4 / M1 / M2 / D / OB / OG）。進級・留年時は本人が更新
+               CHECK (grade IN ('B1','B2','B3','B4','M1','M2','D','OB','OG')),
   created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -62,6 +63,7 @@ CREATE TABLE user_profiles (
 - ユーザーが自己申告で入力し、プロフィール編集で更新可能
 - 留年・休学などの場合は本人が手動更新する
 - 広告用途のため、多少の不正確さは許容
+- 選択肢は B1〜B4（学部）・M1・M2（修士）・D（博士）・OB・OG（卒業生）。旧データの 1〜4 は B1〜B4 に変換済み（migration 000009）
 
 ### user_line_accounts
 

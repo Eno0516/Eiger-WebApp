@@ -45,6 +45,7 @@ func TestMain(m *testing.M) {
 			"../../internal/infrastructure/database/migrations/000006_create_events.up.sql",
 			"../../internal/infrastructure/database/migrations/000007_create_event_participants.up.sql",
 			"../../internal/infrastructure/database/migrations/000008_add_circles_application_form_url.up.sql",
+			"../../internal/infrastructure/database/migrations/000009_user_profiles_grade_to_text.up.sql",
 		),
 	)
 	if err != nil {

@@ -5,10 +5,18 @@
  * CircleHub のバックエンド API 仕様
  * OpenAPI spec version: 1.0.0
  */
+import type { SignupBodyGrade } from './signupBodyGrade';
 
 export type SignupBody = {
+  /**
+   * 部内あだ名。ひらがなと長音（ー）のみ、1〜6 文字。本名は入れない。
+   * @minLength 1
+   * @maxLength 6
+   * @pattern ^[ぁ-ゖー]{1,6}$
+   */
   display_name: string;
   university: string;
   faculty: string;
-  grade: number;
+  /** 学年。B1〜B4=学部、M1・M2=修士、D=博士、OB・OG=卒業生。 */
+  grade: SignupBodyGrade;
 };

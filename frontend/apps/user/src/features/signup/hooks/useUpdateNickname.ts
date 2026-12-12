@@ -1,6 +1,7 @@
 import { useUpdateDisplayName } from '@eiger/gen'
 import { useErrorNotification } from '@eiger/shared/errors'
 import { useAuth } from '@eiger/shared/hooks'
+import { isValidDisplayName } from '../utils/displayName'
 
 type SubmitOptions = {
   /** 更新成功時に呼ばれる。ログイン中ユーザーの ID を受け取る */
@@ -14,9 +15,9 @@ export function useUpdateNickname() {
   const { notifyError } = useErrorNotification()
   const { mutate, isPending } = useUpdateDisplayName()
 
-  /** 未ログイン・空文字の場合は何もしない */
+  /** 未ログイン・あだ名の規則（ひらがな 6 文字以内）に合わない場合は何もしない */
   const submit = (nickname: string, options?: SubmitOptions) => {
-    if (!user || !nickname.trim()) return
+    if (!user || !isValidDisplayName(nickname)) return
     mutate(
       { id: user.userId, data: { display_name: nickname } },
       {

@@ -16,7 +16,7 @@ vi.mock('@eiger/shared/errors', async (importOriginal) => {
   return { ...actual, useErrorNotification: () => ({ notifyError: mockNotifyError }) }
 })
 
-const input = { displayName: 'たろう', university: '大阪大学', faculty: '工学部', grade: 2 }
+const input = { displayName: 'たろう', university: '大阪大学', faculty: '工学部', grade: 'B2' as const }
 
 describe('useSignUp', () => {
   beforeEach(() => {
@@ -31,7 +31,7 @@ describe('useSignUp', () => {
       await act(() => result.current.submit(input))
 
       expect(mockMutateAsync).toHaveBeenCalledWith({
-        data: { display_name: 'たろう', university: '大阪大学', faculty: '工学部', grade: 2 },
+        data: { display_name: 'たろう', university: '大阪大学', faculty: '工学部', grade: 'B2' },
       })
     })
 

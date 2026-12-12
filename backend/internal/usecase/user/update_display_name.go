@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/rs/zerolog"
 
@@ -41,8 +40,8 @@ func NewUpdateDisplayNameUseCase(
 
 // Execute は表示名を保存して、保存後の値を返す。
 func (uc *UpdateDisplayNameUseCase) Execute(ctx context.Context, input UpdateDisplayNameInput) (*UpdateDisplayNameOutput, error) {
-	if strings.TrimSpace(input.DisplayName) == "" {
-		return nil, apperrors.NewBadRequest("validation failed", nil)
+	if err := entity.ValidateDisplayName(input.DisplayName); err != nil {
+		return nil, apperrors.NewBadRequest("validation failed", err)
 	}
 	if _, err := uc.userRepo.FindByID(ctx, input.UserID); err != nil {
 		return nil, err

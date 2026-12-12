@@ -180,21 +180,21 @@ func TestUpdateDisplayNameAPI(t *testing.T) {
 		t.Run("200 + 更新後のユーザーが返る", func(t *testing.T) {
 			// Arrange
 			user := &entity.User{ID: userID, LineUserID: "line-1"}
-			profiles := &mockUserProfileRepoAPI{stored: &entity.UserProfile{UserID: userID, DisplayName: "旧名前"}}
+			profiles := &mockUserProfileRepoAPI{stored: &entity.UserProfile{UserID: userID, DisplayName: "きゅうなまえ"}}
 			srv := newTestServer(t, apiTestConfig{userProfileRepo: profiles, userRepo: &mockUserGetRepo{findByIDUser: user}})
 			defer srv.Close()
 			token := makeToken(t, userID, false)
 
 			// Act
 			resp := doRequest(t, http.MethodPatch, srv.URL+"/api/v1/users/"+userID+"/display-name", token,
-				gen.UpdateDisplayNameJSONBody{DisplayName: "新しい名前"},
+				gen.UpdateDisplayNameJSONBody{DisplayName: "あたらしい"},
 			)
 
 			// Assert
 			require.Equal(t, http.StatusOK, resp.StatusCode)
 			var body gen.User
 			decodeJSON(t, resp, &body)
-			assert.Equal(t, "新しい名前", body.DisplayName)
+			assert.Equal(t, "あたらしい", body.DisplayName)
 		})
 	})
 
@@ -206,7 +206,7 @@ func TestUpdateDisplayNameAPI(t *testing.T) {
 
 			// Act
 			resp := doRequest(t, http.MethodPatch, srv.URL+"/api/v1/users/"+userID+"/display-name", "",
-				gen.UpdateDisplayNameJSONBody{DisplayName: "新しい名前"},
+				gen.UpdateDisplayNameJSONBody{DisplayName: "あたらしい"},
 			)
 
 			// Assert
@@ -221,7 +221,7 @@ func TestUpdateDisplayNameAPI(t *testing.T) {
 
 			// Act
 			resp := doRequest(t, http.MethodPatch, srv.URL+"/api/v1/users/"+userID+"/display-name", token,
-				gen.UpdateDisplayNameJSONBody{DisplayName: "新しい名前"},
+				gen.UpdateDisplayNameJSONBody{DisplayName: "あたらしい"},
 			)
 
 			// Assert
@@ -238,11 +238,29 @@ func TestUpdateDisplayNameAPI(t *testing.T) {
 
 			// Act
 			resp := doRequest(t, http.MethodPatch, srv.URL+"/api/v1/users/"+userID+"/display-name", token,
-				gen.UpdateDisplayNameJSONBody{DisplayName: "新しい名前"},
+				gen.UpdateDisplayNameJSONBody{DisplayName: "あたらしい"},
 			)
 
 			// Assert
 			assert.Equal(t, http.StatusNotFound, resp.StatusCode)
+		})
+
+		t.Run("あだ名がひらがな以外・7 文字以上の場合 400 が返る", func(t *testing.T) {
+			for _, name := range []string{"山田", "ななもじもじもじ"} {
+				// Arrange
+				user := &entity.User{ID: userID, LineUserID: "line-1"}
+				srv := newTestServer(t, apiTestConfig{userProfileRepo: &mockUserProfileRepoAPI{}, userRepo: &mockUserGetRepo{findByIDUser: user}})
+				token := makeToken(t, userID, false)
+
+				// Act
+				resp := doRequest(t, http.MethodPatch, srv.URL+"/api/v1/users/"+userID+"/display-name", token,
+					gen.UpdateDisplayNameJSONBody{DisplayName: name},
+				)
+				srv.Close()
+
+				// Assert
+				assert.Equal(t, http.StatusBadRequest, resp.StatusCode, name)
+			}
 		})
 
 		t.Run("バリデーションエラーの場合 400 が返る", func(t *testing.T) {

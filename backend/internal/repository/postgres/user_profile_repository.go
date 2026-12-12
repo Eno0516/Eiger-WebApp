@@ -50,7 +50,7 @@ func (r *UserProfileRepository) Create(ctx context.Context, profile *entity.User
 		DisplayName: profile.DisplayName,
 		University:  nullableString(profile.University),
 		Faculty:     nullableString(profile.Faculty),
-		Grade:       nullableInt16(profile.Grade),
+		Grade:       nullableString(string(profile.Grade)),
 	})
 	if err != nil {
 		var pgErr *pgconn.PgError
@@ -71,7 +71,7 @@ func (r *UserProfileRepository) Update(ctx context.Context, profile *entity.User
 		DisplayName: profile.DisplayName,
 		University:  nullableString(profile.University),
 		Faculty:     nullableString(profile.Faculty),
-		Grade:       nullableInt16(profile.Grade),
+		Grade:       nullableString(string(profile.Grade)),
 		UserID:      uid,
 	})
 	if err != nil {
@@ -85,16 +85,12 @@ func (r *UserProfileRepository) Update(ctx context.Context, profile *entity.User
 
 // toProfileEntity は sqlcgen.UserProfile をドメインエンティティに変換する。
 func toProfileEntity(row sqlcgen.UserProfile) *entity.UserProfile {
-	var grade int
-	if row.Grade != nil {
-		grade = int(*row.Grade)
-	}
 	return &entity.UserProfile{
 		UserID:      uuidToString(row.UserID),
 		DisplayName: row.DisplayName,
 		University:  derefString(row.University),
 		Faculty:     derefString(row.Faculty),
-		Grade:       grade,
+		Grade:       entity.Grade(derefString(row.Grade)),
 		CreatedAt:   row.CreatedAt.Time,
 		UpdatedAt:   row.UpdatedAt.Time,
 	}
@@ -106,15 +102,6 @@ func nullableString(s string) *string {
 		return nil
 	}
 	return &s
-}
-
-// nullableInt16 は 0 を nil に変換する。
-func nullableInt16(n int) *int16 {
-	if n == 0 {
-		return nil
-	}
-	v := int16(n)
-	return &v
 }
 
 // derefString はポインタが nil の場合に空文字列を返す。

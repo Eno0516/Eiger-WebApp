@@ -22,7 +22,7 @@ type CreateUserProfileParams struct {
 	DisplayName string
 	University  *string
 	Faculty     *string
-	Grade       *int16
+	Grade       *string
 }
 
 func (q *Queries) CreateUserProfile(ctx context.Context, arg CreateUserProfileParams) (UserProfile, error) {
@@ -80,7 +80,7 @@ type UpdateUserProfileParams struct {
 	DisplayName string
 	University  *string
 	Faculty     *string
-	Grade       *int16
+	Grade       *string
 	UserID      pgtype.UUID
 }
 

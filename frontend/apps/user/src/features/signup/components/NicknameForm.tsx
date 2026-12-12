@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useUpdateNickname } from '../hooks/useUpdateNickname'
+import { DISPLAY_NAME_HELP, DISPLAY_NAME_MAX_LENGTH } from '../utils/displayName'
 
 export function NicknameForm() {
   const navigate = useNavigate()
@@ -14,7 +15,6 @@ export function NicknameForm() {
 
   return (
     <form onSubmit={handleSubmit}>
-      <p>部内のあだ名を入力してください。本名の入力はNGです。</p>
       <label htmlFor="nickname">ニックネーム</label>
       <input
         id="nickname"
@@ -22,7 +22,10 @@ export function NicknameForm() {
         value={nickname}
         onChange={(e) => setNickname(e.target.value)}
         placeholder="あだ名を入力"
+        maxLength={DISPLAY_NAME_MAX_LENGTH}
+        aria-describedby="nickname-help"
       />
+      <small id="nickname-help">{DISPLAY_NAME_HELP}</small>
       <button type="submit" disabled={isSubmitting}>
         {isSubmitting ? '送信中...' : '登録する'}
       </button>

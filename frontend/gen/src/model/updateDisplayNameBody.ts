@@ -7,5 +7,11 @@
  */
 
 export type UpdateDisplayNameBody = {
+  /**
+   * 部内あだ名。ひらがなと長音（ー）のみ、1〜6 文字。本名は入れない。
+   * @minLength 1
+   * @maxLength 6
+   * @pattern ^[ぁ-ゖー]{1,6}$
+   */
   display_name: string;
 };
