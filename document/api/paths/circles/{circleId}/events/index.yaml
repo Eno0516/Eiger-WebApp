@@ -21,19 +21,19 @@ get:
           schema:
             type: array
             items:
-              $ref: "../../../../../components/schemas/Event.yaml"
+              $ref: "../../../../components/schemas/Event.yaml"
     "401":
       description: 認証エラー
       content:
         application/json:
           schema:
-            $ref: "../../../../../components/schemas/Error.yaml"
+            $ref: "../../../../components/schemas/Error.yaml"
     "404":
       description: サークルが存在しない
       content:
         application/json:
           schema:
-            $ref: "../../../../../components/schemas/Error.yaml"
+            $ref: "../../../../components/schemas/Error.yaml"
 
 post:
   summary: イベント作成
@@ -86,22 +86,22 @@ post:
       content:
         application/json:
           schema:
-            $ref: "../../../../../components/schemas/Event.yaml"
+            $ref: "../../../../components/schemas/Event.yaml"
     "400":
       description: バリデーションエラー
       content:
         application/json:
           schema:
-            $ref: "../../../../../components/schemas/Error.yaml"
+            $ref: "../../../../components/schemas/Error.yaml"
     "401":
       description: 認証エラー
       content:
         application/json:
           schema:
-            $ref: "../../../../../components/schemas/Error.yaml"
+            $ref: "../../../../components/schemas/Error.yaml"
     "403":
       description: 権限エラー（circle_admin のみ）
       content:
         application/json:
           schema:
-            $ref: "../../../../../components/schemas/Error.yaml"
+            $ref: "../../../../components/schemas/Error.yaml"

@@ -1,13 +1,11 @@
-openapi: "3.0.3"
+openapi: 3.0.3
 info:
-  title: Eiger WebApp API
-  version: "1.0.0"
-  description: Eiger WebApp のバックエンド API 仕様
-
+  title: CircleHub API
+  version: 1.0.0
+  description: CircleHub のバックエンド API 仕様
 servers:
   - url: http://localhost:8080/api/v1
     description: ローカル開発環境
-
 paths:
   /auth/line:
     post:
@@ -21,32 +19,32 @@ paths:
           application/json:
             schema:
               type: object
-              required: [id_token]
+              required:
+                - id_token
               properties:
                 id_token:
                   type: string
                   description: LINE LIFF から取得した ID Token
-                  example: "eyJhbGciOiJSUzI1NiIsImtpZCI6Ij..."
+                  example: eyJhbGciOiJSUzI1NiIsImtpZCI6Ij...
       responses:
-        "200":
+        '200':
           description: 認証成功
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/LoginResponse"
-        "400":
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
           description: バリデーションエラー
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "401":
+                $ref: '#/components/schemas/Error'
+        '401':
           description: ID Token が無効
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-
+                $ref: '#/components/schemas/Error'
   /auth/logout:
     post:
       summary: ログアウト
@@ -54,13 +52,12 @@ paths:
       tags:
         - auth
       responses:
-        "200":
+        '200':
           description: ログアウト成功（JWT はステートレスのためサーバー側処理なし）
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/MessageResponse"
-
+                $ref: '#/components/schemas/MessageResponse'
   /auth/signup:
     post:
       summary: 初期登録（LIFFフォーム）
@@ -75,46 +72,49 @@ paths:
           application/json:
             schema:
               type: object
-              required: [display_name, university, faculty, grade]
+              required:
+                - display_name
+                - university
+                - faculty
+                - grade
               properties:
                 display_name:
                   type: string
-                  example: "山田太郎"
+                  example: 山田太郎
                 university:
                   type: string
-                  example: "大阪大学"
+                  example: 大阪大学
                 faculty:
                   type: string
-                  example: "工学部"
+                  example: 工学部
                 grade:
                   type: integer
                   example: 2
       responses:
-        "201":
+        '201':
           description: 登録成功
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/RegisterResponse"
-        "400":
+                $ref: '#/components/schemas/RegisterResponse'
+        '400':
           description: バリデーションエラー
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "401":
+                $ref: '#/components/schemas/Error'
+        '401':
           description: 認証エラー
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "409":
+                $ref: '#/components/schemas/Error'
+        '409':
           description: 既に登録済み
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-
+                $ref: '#/components/schemas/Error'
   /users:
     get:
       summary: ユーザー一覧取得
@@ -124,21 +124,20 @@ paths:
       security:
         - BearerAuth: []
       responses:
-        "200":
+        '200':
           description: 取得成功
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/User"
-        "401":
+                  $ref: '#/components/schemas/User'
+        '401':
           description: 認証エラー
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-
+                $ref: '#/components/schemas/Error'
   /users/{id}:
     get:
       summary: ユーザー取得
@@ -156,25 +155,24 @@ paths:
             format: uuid
           description: ユーザーID
       responses:
-        "200":
+        '200':
           description: 取得成功
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/User"
-        "401":
+                $ref: '#/components/schemas/User'
+        '401':
           description: 認証エラー
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "404":
+                $ref: '#/components/schemas/Error'
+        '404':
           description: ユーザーが存在しない
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-
+                $ref: '#/components/schemas/Error'
   /users/{id}/display-name:
     patch:
       summary: 表示名（ニックネーム）の更新
@@ -197,43 +195,43 @@ paths:
           application/json:
             schema:
               type: object
-              required: [display_name]
+              required:
+                - display_name
               properties:
                 display_name:
                   type: string
-                  example: "たろう"
+                  example: たろう
       responses:
-        "200":
+        '200':
           description: 更新成功
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/User"
-        "400":
+                $ref: '#/components/schemas/User'
+        '400':
           description: バリデーションエラー
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "401":
+                $ref: '#/components/schemas/Error'
+        '401':
           description: 認証エラー
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "403":
+                $ref: '#/components/schemas/Error'
+        '403':
           description: 権限エラー（本人のみ更新可能）
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "404":
+                $ref: '#/components/schemas/Error'
+        '404':
           description: ユーザーが存在しない
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-
+                $ref: '#/components/schemas/Error'
   /me/circles:
     get:
       summary: 自分のサークル参加状況の取得
@@ -246,21 +244,20 @@ paths:
       security:
         - BearerAuth: []
       responses:
-        "200":
+        '200':
           description: 取得成功
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/MyCircleMembership"
-        "401":
+                  $ref: '#/components/schemas/MyCircleMembership'
+        '401':
           description: 認証エラー
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-
+                $ref: '#/components/schemas/Error'
   /circles:
     get:
       summary: サークル一覧取得
@@ -270,20 +267,20 @@ paths:
       security:
         - BearerAuth: []
       responses:
-        "200":
+        '200':
           description: 取得成功
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/Circle"
-        "401":
+                  $ref: '#/components/schemas/Circle'
+        '401':
           description: 認証エラー
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: '#/components/schemas/Error'
     post:
       summary: サークル作成
       operationId: createCircle
@@ -297,47 +294,50 @@ paths:
           application/json:
             schema:
               type: object
-              required: [name, description, application_form_url, spreadsheet_id]
+              required:
+                - name
+                - description
+                - application_form_url
+                - spreadsheet_id
               properties:
                 name:
                   type: string
-                  example: "バスケットボール部"
+                  example: バスケットボール部
                 description:
                   type: string
-                  example: "週2回活動しています"
+                  example: 週2回活動しています
                 application_form_url:
                   type: string
                   format: uri
-                  example: "https://liff.line.me/xxxxx"
+                  example: https://liff.line.me/xxxxx
                 spreadsheet_id:
                   type: string
-                  example: "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgVE2upms"
+                  example: 1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgVE2upms
       responses:
-        "201":
+        '201':
           description: 作成成功
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Circle"
-        "400":
+                $ref: '#/components/schemas/Circle'
+        '400':
           description: バリデーションエラー
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "401":
+                $ref: '#/components/schemas/Error'
+        '401':
           description: 認証エラー
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "403":
+                $ref: '#/components/schemas/Error'
+        '403':
           description: 権限エラー（system_admin のみ）
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-
+                $ref: '#/components/schemas/Error'
   /circles/{id}:
     delete:
       summary: サークル削除
@@ -355,27 +355,26 @@ paths:
             format: uuid
           description: サークルID
       responses:
-        "204":
+        '204':
           description: 削除成功
-        "401":
+        '401':
           description: 認証エラー
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "403":
+                $ref: '#/components/schemas/Error'
+        '403':
           description: 権限エラー（system_admin のみ）
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "404":
+                $ref: '#/components/schemas/Error'
+        '404':
           description: サークルが存在しない
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-
+                $ref: '#/components/schemas/Error'
   /circles/{id}/apply:
     post:
       summary: サークルへの参加申請
@@ -393,27 +392,26 @@ paths:
             format: uuid
           description: サークルID
       responses:
-        "204":
+        '204':
           description: 申請成功
-        "401":
+        '401':
           description: 認証エラー
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "404":
+                $ref: '#/components/schemas/Error'
+        '404':
           description: サークルが存在しない
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "409":
+                $ref: '#/components/schemas/Error'
+        '409':
           description: 既に申請済み・メンバー
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-
+                $ref: '#/components/schemas/Error'
   /circles/{id}/members:
     get:
       summary: サークルメンバー一覧取得
@@ -431,27 +429,26 @@ paths:
             format: uuid
           description: サークルID
       responses:
-        "200":
+        '200':
           description: 取得成功
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/CircleMember"
-        "401":
+                  $ref: '#/components/schemas/CircleMember'
+        '401':
           description: 認証エラー
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "404":
+                $ref: '#/components/schemas/Error'
+        '404':
           description: サークルが存在しない
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-
+                $ref: '#/components/schemas/Error'
   /circles/{id}/members/{userId}/approve:
     post:
       summary: メンバー承認（visitor → member）
@@ -476,33 +473,32 @@ paths:
             format: uuid
           description: 承認対象のユーザーID
       responses:
-        "204":
+        '204':
           description: 承認成功
-        "400":
+        '400':
           description: 対象ユーザーが visitor でない
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "401":
+                $ref: '#/components/schemas/Error'
+        '401':
           description: 認証エラー
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "403":
+                $ref: '#/components/schemas/Error'
+        '403':
           description: 権限エラー（circle_admin のみ）
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "404":
+                $ref: '#/components/schemas/Error'
+        '404':
           description: メンバーが存在しない
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-
+                $ref: '#/components/schemas/Error'
   /circles/{id}/members/{userId}/role:
     patch:
       summary: サークルメンバーのロール変更
@@ -532,44 +528,47 @@ paths:
           application/json:
             schema:
               type: object
-              required: [role]
+              required:
+                - role
               properties:
                 role:
                   type: string
-                  enum: [admin, member, visitor]
-                  example: "member"
+                  enum:
+                    - admin
+                    - member
+                    - visitor
+                  example: member
       responses:
-        "200":
+        '200':
           description: 更新成功
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/MessageResponse"
-        "400":
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
           description: バリデーションエラー
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "401":
+                $ref: '#/components/schemas/Error'
+        '401':
           description: 認証エラー
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "403":
+                $ref: '#/components/schemas/Error'
+        '403':
           description: 権限エラー（circle_admin のみ）
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "404":
+                $ref: '#/components/schemas/Error'
+        '404':
           description: メンバーが存在しない
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-
+                $ref: '#/components/schemas/Error'
   /circles/{circleId}/events:
     get:
       summary: イベント一覧取得
@@ -587,26 +586,26 @@ paths:
             format: uuid
           description: サークルID
       responses:
-        "200":
+        '200':
           description: 取得成功
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/Event"
-        "401":
+                  $ref: '#/components/schemas/Event'
+        '401':
           description: 認証エラー
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "404":
+                $ref: '#/components/schemas/Error'
+        '404':
           description: サークルが存在しない
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: '#/components/schemas/Error'
     post:
       summary: イベント作成
       operationId: createEvent
@@ -628,56 +627,60 @@ paths:
           application/json:
             schema:
               type: object
-              required: [title, date, description, liff_url, line_group_url]
+              required:
+                - title
+                - date
+                - description
+                - liff_url
+                - line_group_url
               properties:
                 title:
                   type: string
-                  example: "第3回練習試合"
+                  example: 第3回練習試合
                 date:
                   type: string
                   format: date-time
-                  example: "2026-06-01T10:00:00Z"
+                  example: '2026-06-01T10:00:00Z'
                 description:
                   type: string
-                  example: "場所：〇〇体育館"
+                  example: 場所：〇〇体育館
                 form_id:
                   type: string
                   nullable: true
-                  example: "1FAIpQLSe..."
+                  example: 1FAIpQLSe...
                 liff_url:
                   type: string
                   format: uri
-                  example: "https://liff.line.me/xxxxx"
+                  example: https://liff.line.me/xxxxx
                 line_group_url:
                   type: string
                   format: uri
-                  example: "https://line.me/g2/xxxxx"
+                  example: https://line.me/g2/xxxxx
       responses:
-        "201":
+        '201':
           description: 作成成功
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Event"
-        "400":
+                $ref: '#/components/schemas/Event'
+        '400':
           description: バリデーションエラー
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "401":
+                $ref: '#/components/schemas/Error'
+        '401':
           description: 認証エラー
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "403":
+                $ref: '#/components/schemas/Error'
+        '403':
           description: 権限エラー（circle_admin のみ）
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-
+                $ref: '#/components/schemas/Error'
   /events/{id}/apply:
     post:
       summary: イベントへの参加申請
@@ -695,27 +698,26 @@ paths:
             format: uuid
           description: イベントID
       responses:
-        "204":
+        '204':
           description: 申請成功
-        "401":
+        '401':
           description: 認証エラー
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "404":
+                $ref: '#/components/schemas/Error'
+        '404':
           description: イベントが存在しない
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "409":
+                $ref: '#/components/schemas/Error'
+        '409':
           description: 既に申請済み
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-
+                $ref: '#/components/schemas/Error'
   /events/{id}/confirm:
     post:
       summary: イベント参加者確定
@@ -733,33 +735,32 @@ paths:
             format: uuid
           description: イベントID
       responses:
-        "204":
+        '204':
           description: 確定成功
-        "401":
+        '401':
           description: 認証エラー
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "403":
+                $ref: '#/components/schemas/Error'
+        '403':
           description: 権限エラー（circle_admin のみ）
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "404":
+                $ref: '#/components/schemas/Error'
+        '404':
           description: イベントが存在しない
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "409":
+                $ref: '#/components/schemas/Error'
+        '409':
           description: 既に確定済み
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-
+                $ref: '#/components/schemas/Error'
   /events/{id}/participants:
     get:
       summary: イベント参加者一覧取得
@@ -777,32 +778,32 @@ paths:
             format: uuid
           description: イベントID
       responses:
-        "200":
+        '200':
           description: 取得成功
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/EventParticipant"
-        "401":
+                  $ref: '#/components/schemas/EventParticipant'
+        '401':
           description: 認証エラー
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "403":
+                $ref: '#/components/schemas/Error'
+        '403':
           description: 権限エラー（circle_admin のみ）
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "404":
+                $ref: '#/components/schemas/Error'
+        '404':
           description: イベントが存在しない
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: '#/components/schemas/Error'
     put:
       summary: 参加者ステータス一括更新
       operationId: bulkUpdateParticipants
@@ -824,42 +825,47 @@ paths:
           application/json:
             schema:
               type: object
-              required: [participants]
+              required:
+                - participants
               properties:
                 participants:
                   type: array
                   items:
                     type: object
-                    required: [user_id, status]
+                    required:
+                      - user_id
+                      - status
                     properties:
                       user_id:
                         type: string
                         format: uuid
                       status:
                         type: string
-                        enum: [applied, confirmed, rejected]
+                        enum:
+                          - applied
+                          - confirmed
+                          - rejected
       responses:
-        "204":
+        '204':
           description: 更新成功
-        "400":
+        '400':
           description: バリデーションエラー
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "401":
+                $ref: '#/components/schemas/Error'
+        '401':
           description: 認証エラー
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "403":
+                $ref: '#/components/schemas/Error'
+        '403':
           description: 権限エラー（circle_admin のみ）
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-
+                $ref: '#/components/schemas/Error'
   /events/{id}/participants/{userId}:
     patch:
       summary: 参加者ステータス個別更新
@@ -889,40 +895,43 @@ paths:
           application/json:
             schema:
               type: object
-              required: [status]
+              required:
+                - status
               properties:
                 status:
                   type: string
-                  enum: [applied, confirmed, rejected]
-                  example: "confirmed"
+                  enum:
+                    - applied
+                    - confirmed
+                    - rejected
+                  example: confirmed
       responses:
-        "204":
+        '204':
           description: 更新成功
-        "400":
+        '400':
           description: 無効なステータス
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "401":
+                $ref: '#/components/schemas/Error'
+        '401':
           description: 認証エラー
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "403":
+                $ref: '#/components/schemas/Error'
+        '403':
           description: 権限エラー（circle_admin のみ）
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "404":
+                $ref: '#/components/schemas/Error'
+        '404':
           description: 参加者が存在しない
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-
+                $ref: '#/components/schemas/Error'
   /events/{id}/my-status:
     get:
       summary: 自分の参加状況取得
@@ -940,25 +949,24 @@ paths:
             format: uuid
           description: イベントID
       responses:
-        "200":
+        '200':
           description: 取得成功
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/MyEventParticipation"
-        "401":
+                $ref: '#/components/schemas/MyEventParticipation'
+        '401':
           description: 認証エラー
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "404":
+                $ref: '#/components/schemas/Error'
+        '404':
           description: イベントが存在しない
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-
+                $ref: '#/components/schemas/Error'
   /events/{id}/confirmed-members:
     get:
       summary: 確定メンバー一覧取得
@@ -976,27 +984,26 @@ paths:
             format: uuid
           description: イベントID
       responses:
-        "200":
+        '200':
           description: 取得成功
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/ConfirmedMember"
-        "401":
+                  $ref: '#/components/schemas/ConfirmedMember'
+        '401':
           description: 認証エラー
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-        "404":
+                $ref: '#/components/schemas/Error'
+        '404':
           description: イベントが存在しない
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     BearerAuth:
@@ -1010,11 +1017,11 @@ components:
         id:
           type: string
           format: uuid
-          example: "01234567-89ab-cdef-0123-456789abcdef"
+          example: 01234567-89ab-cdef-0123-456789abcdef
         display_name:
           type: string
           description: 表示名（ニックネーム）。初期登録未完了の場合は空文字。
-          example: "山田太郎"
+          example: 山田太郎
         is_registered:
           type: boolean
           description: 初期登録（LIFFフォーム）完了フラグ
@@ -1039,7 +1046,7 @@ components:
       properties:
         error:
           type: string
-          example: "invalid request body"
+          example: invalid request body
       required:
         - error
     LoginResponse:
@@ -1048,7 +1055,7 @@ components:
         token:
           type: string
           description: JWT アクセストークン
-          example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
         is_new_user:
           type: boolean
           description: 初期登録未完了の新規ユーザーかどうか
@@ -1061,7 +1068,7 @@ components:
         display_name:
           type: string
           description: 登録された表示名（ニックネーム）
-          example: "山田太郎"
+          example: 山田太郎
       required:
         - display_name
     MessageResponse:
@@ -1069,7 +1076,7 @@ components:
       properties:
         message:
           type: string
-          example: "操作が完了しました"
+          example: 操作が完了しました
       required:
         - message
     Circle:
@@ -1078,20 +1085,20 @@ components:
         id:
           type: string
           format: uuid
-          example: "01234567-89ab-cdef-0123-456789abcdef"
+          example: 01234567-89ab-cdef-0123-456789abcdef
         name:
           type: string
-          example: "バスケットボール部"
+          example: バスケットボール部
         description:
           type: string
-          example: "週2回活動しています"
+          example: 週2回活動しています
         application_form_url:
           type: string
           format: uri
-          example: "https://liff.line.me/xxxxx"
+          example: https://liff.line.me/xxxxx
         spreadsheet_id:
           type: string
-          example: "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgVE2upms"
+          example: 1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgVE2upms
         created_at:
           type: string
           format: date-time
@@ -1106,38 +1113,24 @@ components:
         - spreadsheet_id
         - created_at
         - updated_at
-    MyCircleMembership:
-      type: object
-      description: 自分とサークルの関係（参加状況）
-      properties:
-        circle_id:
-          type: string
-          format: uuid
-          example: "01234567-89ab-cdef-0123-456789abcdef"
-        role:
-          type: string
-          description: |
-            サークルでの立場。admin / member（参加済み）、visitor（参加申請中・承認待ち）のいずれか。
-            生成コードで既存の role の列挙と定数名が衝突するため、列挙にはしていない。
-          example: "member"
-      required:
-        - circle_id
-        - role
     CircleMember:
       type: object
       properties:
         circle_id:
           type: string
           format: uuid
-          example: "01234567-89ab-cdef-0123-456789abcdef"
+          example: 01234567-89ab-cdef-0123-456789abcdef
         user_id:
           type: string
           format: uuid
-          example: "01234567-89ab-cdef-0123-456789abcdef"
+          example: 01234567-89ab-cdef-0123-456789abcdef
         role:
           type: string
-          enum: [admin, member, visitor]
-          example: "member"
+          enum:
+            - admin
+            - member
+            - visitor
+          example: member
         joined_at:
           type: string
           format: date-time
@@ -1146,39 +1139,56 @@ components:
         - user_id
         - role
         - joined_at
+    MyCircleMembership:
+      type: object
+      description: 自分とサークルの関係（参加状況）
+      properties:
+        circle_id:
+          type: string
+          format: uuid
+          example: 01234567-89ab-cdef-0123-456789abcdef
+        role:
+          type: string
+          description: |
+            サークルでの立場。admin / member（参加済み）、visitor（参加申請中・承認待ち）のいずれか。
+            生成コードで既存の role の列挙と定数名が衝突するため、列挙にはしていない。
+          example: member
+      required:
+        - circle_id
+        - role
     Event:
       type: object
       properties:
         id:
           type: string
           format: uuid
-          example: "01234567-89ab-cdef-0123-456789abcdef"
+          example: 01234567-89ab-cdef-0123-456789abcdef
         circle_id:
           type: string
           format: uuid
-          example: "01234567-89ab-cdef-0123-456789abcdef"
+          example: 01234567-89ab-cdef-0123-456789abcdef
         title:
           type: string
-          example: "第3回練習試合"
+          example: 第3回練習試合
         date:
           type: string
           format: date-time
-          example: "2026-06-01T10:00:00Z"
+          example: '2026-06-01T10:00:00Z'
         description:
           type: string
-          example: "場所：〇〇体育館"
+          example: 場所：〇〇体育館
         form_id:
           type: string
           nullable: true
-          example: "1FAIpQLSe..."
+          example: 1FAIpQLSe...
         liff_url:
           type: string
           format: uri
-          example: "https://liff.line.me/xxxxx"
+          example: https://liff.line.me/xxxxx
         line_group_url:
           type: string
           format: uri
-          example: "https://line.me/g2/xxxxx"
+          example: https://line.me/g2/xxxxx
         confirmed_at:
           type: string
           format: date-time
@@ -1205,15 +1215,18 @@ components:
         event_id:
           type: string
           format: uuid
-          example: "01234567-89ab-cdef-0123-456789abcdef"
+          example: 01234567-89ab-cdef-0123-456789abcdef
         user_id:
           type: string
           format: uuid
-          example: "01234567-89ab-cdef-0123-456789abcdef"
+          example: 01234567-89ab-cdef-0123-456789abcdef
         status:
           type: string
-          enum: [applied, confirmed, rejected]
-          example: "applied"
+          enum:
+            - applied
+            - confirmed
+            - rejected
+          example: applied
         created_at:
           type: string
           format: date-time
@@ -1231,8 +1244,12 @@ components:
       properties:
         status:
           type: string
-          enum: [none, applied, confirmed, rejected]
-          example: "applied"
+          enum:
+            - none
+            - applied
+            - confirmed
+            - rejected
+          example: applied
       required:
         - status
     ConfirmedMember:
@@ -1241,6 +1258,6 @@ components:
         user_id:
           type: string
           format: uuid
-          example: "01234567-89ab-cdef-0123-456789abcdef"
+          example: 01234567-89ab-cdef-0123-456789abcdef
       required:
         - user_id
