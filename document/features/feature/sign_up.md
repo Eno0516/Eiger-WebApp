@@ -2,20 +2,19 @@
 
 ## 概要
 
-LINE Login 後の初回ユーザー向けに、外部 LIFF フォームへ誘導する登録ページ。
-個人情報の入力・管理はすべて LIFF フォーム（外部）で行い、アプリ内には保持しない。
-フォーム送信後はタブを閉じ、元ページが `window.focus` イベントで完了を検知してリダイレクトする。
+LINE Login 後の初回ユーザー向けに、**アプリ DB に置いてよい範囲の情報だけ**を入力させる初期登録ページ。
+本名・学籍番号などの個人情報は、**初期登録では集めない**。サークルへ参加申請するときに初めて入力させ、GAS 経由でそのサークル専用のスプレッドシート（Circle Sheet）にだけ保存する（[circle_sheet.md](../../gas/circle_sheet.md)）。
+
+> 方針変更の履歴
+> - 当初: 外部 LIFF フォーム → 次: アプリ内入力 + GAS（Global Sheet に本名・学籍番号）
+> - 現在: 初期登録は DB の項目のみ。個人情報は、サークル申請時に Circle Sheet へ（Global Sheet は廃止）
 
 ---
 
 ## 登録状態の管理
 
-`users` テーブルに `is_registered` カラムを追加して初期登録の完了を管理する。
-`circle_members` のロール（visitor / member / admin）はサークル内役割の管理に専念させる。
-
-```sql
-ALTER TABLE users ADD COLUMN is_registered BOOLEAN NOT NULL DEFAULT false;
-```
+`users` テーブルの `is_registered` カラムで、初期登録の完了を管理する。
+`circle_members` のロール（visitor / member / admin）は、サークル内の役割・承認状態の管理に専念させる（**承認済みメンバーかどうかの正は app DB**）。
 
 | 状態 | users.is_registered | circle_members.role |
 |------|---------------------|---------------------|
@@ -26,55 +25,15 @@ ALTER TABLE users ADD COLUMN is_registered BOOLEAN NOT NULL DEFAULT false;
 
 ---
 
-## 個人情報の保存方針
+## 収集する情報
 
-初期登録フォームで収集する個人情報は **Google Sheets にのみ保存** し、app DB には書き込まない。
-app DB には `is_registered = true` と `display_name`（部内あだ名）のみ記録する。
+| 項目 | 保存先 | いつ | 送信先 |
+|------|--------|------|--------|
+| 部内あだ名（display_name） | app DB | 初期登録 | バックエンド |
+| 大学・学部・学年 | app DB | 初期登録 | バックエンド |
+| 本名・学籍番号 | **Circle Sheet のみ** | **サークル申請時** | GAS（バックエンドを通さない） |
 
-### 収集する個人情報
-
-| 項目 | 保存先 |
-|------|--------|
-| 大学・学部・学科 | Sheets のみ |
-| 本名 | Sheets のみ |
-| 学籍番号 | Sheets のみ |
-| 部内あだ名（display_name） | app DB（users テーブル） |
-
-Sheets の行は `line_user_id` をキーとして管理する。
-
-### Sheets データのアクセス権限
-
-| アクセス者 | 閲覧範囲 |
-|-----------|---------|
-| `system_admin` | 全ユーザーの初期登録データ |
-| サークル `admin` | 自分のサークルの `circle_members` に存在するユーザーのみ |
-| それ以外 | 閲覧不可 |
-
-サークル admin が閲覧する際、バックエンドは `circle_members` を参照してフィルタリングを行う（pass-through 表示）。
-
----
-
-## 活動フォームとの自動紐付け
-
-ユーザーが活動フォームを回答する際、**毎回名前・学籍番号を入力させない**ことを原則とする。
-LIFF SDK が自動で `line_user_id` を付与するため、バックエンドが集計時に初期登録 Sheets と JOIN して名前などを補完する。
-
-```
-[初期登録 Sheets]
-line_user_id | 本名 | 学籍番号 | 大学 | 学部 | 学科
-
-[活動フォーム Sheets]（LIFF 経由で line_user_id を自動付与）
-line_user_id | 回答内容 | タイムスタンプ
-
-↓ バックエンドが集計 API 呼び出し時に JOIN
-
-[admin への集計結果]
-本名 | 学籍番号 | 回答内容
-```
-
-### 制約
-- 活動フォームの LIFF は `line_user_id` を自動送信する設計であること
-- JOIN は集計 API のレスポンス生成時のみ行い、結果は app DB に保存しない（pass-through）
+バックエンド（Go）は、本名・学籍番号に一切触れない。個人情報のシートは、アプリ・GAS からは読み出さない（管理者が Google ログインの権限で閲覧する）。
 
 ---
 
@@ -85,75 +44,71 @@ line_user_id | 回答内容 | タイムスタンプ
 | 項目 | 内容 |
 |------|------|
 | 認証要否 | LINE 認証済みであること（未認証 → LINE ログイン画面へ） |
-| 個人情報登録 | 不要（is_registered = false でもアクセス可能） |
-| クエリパラメータ | `redirect_url`（登録完了後の遷移先。省略時は `/`） |
-| 登録完了済みでのアクセス | `/` にリダイレクト |
+| クエリパラメータ | `redirect_url`（登録完了後の遷移先。省略時は `/`。アプリ内パスのみ許可） |
+| 登録完了済みでのアクセス | `redirect_url`（省略時 `/`）へリダイレクト |
 
-#### 表示内容
-
-- 登録手順の説明テキスト
-- LIFF フォームを新規タブで開くボタン
-- フォーム送信後の案内（タブを閉じるよう促す）
+表示内容: あだ名・大学・学部・学年の入力欄、送信ボタン（送信中は無効化）、失敗時のエラー表示と再送信。
 
 ### `/`（ホーム）
 
-| 項目 | 内容 |
-|------|------|
-| 認証要否 | LINE 認証済みであること（未認証 → LINE ログイン画面へ） |
-| 個人情報登録 | 不要（is_registered = false でも閲覧可能） |
+LINE 認証済みであること。`is_registered = false` でも閲覧可能。
 
 ---
 
 ## ユーザーフロー
 
-### 初期登録フロー
+### 初期登録
 
-```
-1. ユーザーが `/sign_up?redirect_url=<遷移先>` にアクセス（LINE 認証済み）
-2. ページ上の「登録フォームを開く」ボタンをクリック
-3. 外部 LIFF フォームが新規タブで開く
-4. ユーザーが本名・学籍番号・大学・学部・学科・あだ名を記入して送信
-5. バックエンドが受け取る:
-   - app DB: users.is_registered = true, display_name を更新
-   - Sheets: 個人情報を line_user_id をキーに書き込み（app DB には書かない）
-6. LIFF フォームのタブを閉じる（LIFF 側で自動 or ユーザーが手動）
-7. 元のタブ（/sign_up）が window の focus イベントを検知
-8. GET /users/me でユーザー状態を再取得
-   - is_registered = true → `redirect_url`（省略時は `/`）へ遷移
-   - is_registered = false → そのまま待機（再度フォームへのリンクを表示）
-```
+```plantuml
+@startuml
+actor User
+participant "フロント\n(/sign_up)" as FE
+participant "バックエンド" as BE
+database "app DB" as DB
 
-### 活動フォーム集計フロー
-
-```
-1. ユーザーが LIFF 活動フォームを回答（line_user_id が自動付与）
-2. 活動フォーム Sheets に line_user_id + 回答内容が記録される
-3. circle admin が集計 API を呼び出す
-4. バックエンドが:
-   a. 活動フォーム Sheets から回答行を取得
-   b. 各行の line_user_id で初期登録 Sheets を参照（JOIN）
-   c. 本名・学籍番号等を補完してレスポンスを返す（app DB には保存しない）
+User -> FE : あだ名・大学・学部・学年を入力して送信
+FE -> BE : POST /auth/signup + JWT
+BE -> DB : プロフィール保存, is_registered = true
+BE --> FE : 201
+FE -> User : redirect_url（省略時は /）へ遷移
+@enduml
 ```
 
-### ホーム（`/`）アクセスフロー
+### サークル申請（個人情報の書き込み）
 
+```plantuml
+@startuml
+actor User
+participant "フロント" as FE
+participant "GAS Web アプリ" as GAS
+participant "LINE 検証 API" as LINE
+database "Circle Sheet" as Sheet
+participant "バックエンド" as BE
+database "app DB" as DB
+
+User -> FE : 本名・学籍番号を入力して申請
+FE -> FE : liff.getIDToken()
+FE -> GAS : POST {id_token, circle_key, real_name, student_id}
+GAS -> LINE : verify(id_token, client_id)
+LINE --> GAS : sub (= line_user_id)
+GAS -> Sheet : line_user_id をキーに upsert
+GAS --> FE : {status: ok}
+FE -> BE : POST /circles/{id}/apply + JWT
+BE -> DB : circle_members に visitor を作成
+BE --> FE : 201
+@enduml
 ```
-1. ユーザーが `/` にアクセス
-2. 認証状態を確認
-   - 未認証 → LINE 認証ページへリダイレクト
-   - 認証済み（is_registered = false でも可） → ホームコンテンツを表示
-```
 
----
+順序と失敗時の扱い:
 
-## LIFF フォーム連携
+1. **GAS（シート書き込み）→ バックエンド（申請作成）の順**で呼ぶ
+2. GAS の書き込みは upsert（再送信しても行が重複しない）
+3. GAS が失敗 → バックエンドは呼ばず、エラー表示と再送信を促す
+4. バックエンドが失敗 → エラー表示と再送信を促す
 
-| 項目 | 内容 |
-|------|------|
-| フォーム URL | 環境変数 `VITE_LIFF_SIGNUP_FORM_URL` で設定 |
-| 開き方 | `target="_blank"` で新規タブ |
-| 完了検知 | 親ウィンドウの `window.addEventListener('focus', ...)` |
-| 完了判定 | focus 後に `GET /users/me` を呼び `is_registered` を確認 |
+### 本人確認（なりすまし対策）
+
+GAS の Web アプリは URL を知っていれば誰でも呼べる。**LINE の ID トークン**を、GAS 自身が LINE に問い合わせて検証する（アプリの検証結果は信用しない）。詳細は [circle_sheet.md](../../gas/circle_sheet.md)。
 
 ---
 
@@ -161,60 +116,69 @@ line_user_id | 回答内容 | タイムスタンプ
 
 | パス | 認証 | is_registered | 説明 |
 |------|------|--------------|------|
-| `/` | 必須（LINE 認証） | 不要 | ホーム。未認証は LINE ログインへリダイレクト |
-| `/sign_up` | 必須（LINE 認証） | 不要 | 初期登録ページ。完了済みなら `/` へリダイレクト |
-
----
+| `/` | 必須（LINE 認証） | 不要 | ホーム |
+| `/sign_up` | 必須（LINE 認証） | 不要 | 初期登録ページ。完了済みなら遷移先へリダイレクト |
 
 ## API エンドポイント
 
 | Method | Path | 必要ロール | 説明 |
 |--------|------|-----------|------|
-| GET | `/users/me` | ログイン済み | 自分のユーザー情報取得（is_registered 確認に使用） |
-| POST | `/auth/signup` | ログイン済み | 初期登録フォーム受付（is_registered 更新・Sheets 書き込み） |
-| GET | `/circles/:id/members/:userId/signup-form-response` | admin（対象サークル）または system_admin | 対象ユーザーの初期登録 Sheets 回答を取得（pass-through） |
-| GET | `/circles/:id/activities/:activityId/responses` | admin（対象サークル） | 活動フォーム回答一覧（初期登録 Sheets と JOIN して名前等を補完） |
+| GET | `/users/{id}` | ログイン済み | ユーザー情報取得（is_registered 確認に使用） |
+| POST | `/auth/signup` | ログイン済み | あだ名・大学・学部・学年の登録、`is_registered` 更新（**個人情報は受け取らない**） |
+| POST | `/circles/{id}/apply` | ログイン済み・登録済み | サークル参加申請（visitor 作成）。呼ぶ前に、フロントが GAS を呼ぶ |
 
----
+アプリ・GAS が個人情報のシートを読む API（旧: signup-form-response、活動フォーム回答との JOIN）は作らない。
 
 ## 環境変数
 
 ```
-VITE_LIFF_SIGNUP_FORM_URL=   # 初期登録 LIFF フォームの URL
+VITE_LIFF_ID=                  # LIFF アプリの ID
+VITE_GAS_CIRCLE_SHEET_URL=     # GAS Web アプリ（サークル申請時の書き込み）の URL
 ```
 
 ---
 
+## 決定事項
+
+- 大学・学部・学年は **app DB** に保存する
+- 本名・学籍番号は **サークル申請時** に集め、サークルごとの Circle Sheet にだけ置く（Global Sheet は無い）
+- 承認済みメンバーかどうかは **app DB** が持つ（シートは申請者の自己申告）
+- サークル admin は、自分の Google 権限で Circle Sheet を読み（ブラウザから Sheets API）、バックエンドから取得したメンバー情報と `line_user_id` で突き合わせた画面を見る。突き合わせはブラウザ内で行い、本名・学籍番号はバックエンドに送らない
+- 登録済みユーザーが `/sign_up` を開いたら、`redirect_url` へ戻す
+- `redirect_url` は、アプリ内パス以外を `/` にする（`resolveRedirectUrl`）
+
 ## 未決事項
 
-- LIFF フォームタブを閉じるタイミング（フォーム側で自動 or ユーザーが手動）
-- `redirect_url` のホワイトリスト検証（オープンリダイレクト対策）
+- 学籍番号を本当に集めるか（不要なら項目ごと削除）
+- GAS 側の連続送信の回数制限（`LockService` は導入する。回数制限は未導入）
+- サークルごとに本名・学籍番号を入力し直す手間の扱い
+- admin 画面の Google ログイン（OAuth クライアント ID の用意、同意画面の運用）
 
 ---
 
-## 実装タスク（骨格）
+## 実装タスク
+
+### GAS（[circle_sheet.md](../../gas/circle_sheet.md)）
+
+- [ ] `gas/circle_sheet/Code.gs`: ID トークン検証 → `circle_key` で対応表からシートを決定 → upsert
+- [ ] デプロイ・スクリプトプロパティ設定（`LINE_CHANNEL_ID`、`CIRCLE_SHEETS`）
+- [x] 旧 `gas/global_sheet/` の削除
 
 ### Backend
 
-- [ ] `users` テーブルに `is_registered` カラム追加（マイグレーション）
-- [ ] `POST /auth/signup` エンドポイント骨格（is_registered 更新・Sheets 書き込み）
-- [ ] `GET /circles/:id/members/:userId/signup-form-response` 骨格（pass-through）
-  - circle admin: 自サークルメンバーのみ閲覧可
-  - system_admin: 全ユーザー閲覧可
-- [ ] `GET /circles/:id/activities/:activityId/responses` 骨格
-  - 活動フォーム Sheets + 初期登録 Sheets を line_user_id で JOIN
-  - 結果は pass-through（app DB に保存しない）
-- [ ] `User` エンティティに `IsRegistered` フィールド追加
-- [ ] Sheets JOIN ロジック（`internal/infrastructure/sheets/`）
+- [x] `users.is_registered`・`POST /auth/signup`
+- [ ] サークル admin 向けに、申請者・メンバー（あだ名・属性・承認状態・`line_user_id`）を返す
 
 ### Frontend（user アプリ）
 
-- [ ] `SignUpPage`（`/sign_up`）骨格
-  - LIFF フォーム URL をボタンとして表示（`target="_blank"`）
-  - `window.addEventListener('focus', ...)` で完了を検知
-  - `GET /users/me` で `is_registered` を確認して遷移
-  - 登録完了済みでアクセスした場合は `/` へリダイレクト
-- [ ] `features/signup/` に `LiffFormLink` コンポーネント骨格
+- [x] `LiffFormLink` と `VITE_LIFF_SIGNUP_FORM_URL` の削除
+- [x] 登録済みなら `redirect_url` へ戻す
+- [ ] `useSignUp`・`SignUpForm` を、DB の項目のみ・バックエンドのみ呼ぶ形に戻す（本名・学籍番号を外す）
+- [ ] サークル申請の hook（GAS → `POST /circles/{id}/apply`）と入力欄
+- [ ] `.env.example` を `VITE_GAS_CIRCLE_SHEET_URL` に変更
 - [ ] `RequireAuth` ガードを `/` にも適用
-- [ ] `router.tsx` に `/sign_up` ルート追加（RequireAuth 配下）
-- [ ] `.env.example` に `VITE_LIFF_SIGNUP_FORM_URL` 追加
+
+### Frontend（admin アプリ）
+
+- [ ] Google ログイン（`spreadsheets.readonly`）→ Circle Sheet を読む hook
+- [ ] シートの行とバックエンドのメンバー情報を `line_user_id` で突き合わせた一覧画面

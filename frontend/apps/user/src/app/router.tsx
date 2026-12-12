@@ -5,6 +5,7 @@ import { LoginPage } from '@pages/LoginPage'
 import { HomePage } from '@pages/HomePage'
 import { SignUpPage } from '@pages/SignUpPage'
 import { EventPage } from '@pages/EventPage'
+import { CircleApplyPage } from '@pages/CircleApplyPage'
 import { CirclePage } from '@pages/CirclePage'
 import { MiniAppPage } from '@pages/MiniAppPage'
 
@@ -24,6 +25,7 @@ export function AppRouter() {
             <Route path="/club_page/:circleUUID" element={<CirclePage />} />
             <Route path="/club_page/:circleUUID/apps/:appId" element={<MiniAppPage />} />
             <Route path="/circles/:circleId/events/:eventId" element={<EventPage />} />
+            <Route path="/circles/:circleId/apply" element={<CircleApplyPage />} />
           </Route>
         </Route>
       </Routes>

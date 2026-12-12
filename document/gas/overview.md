@@ -2,41 +2,39 @@
 
 ## 役割
 
-GAS はバックエンドを経由させたくない個人情報（本名・学籍番号）の Sheets 書き込みを担当する。
-アプリバックエンド（Go）は個人情報に一切触れない。
+GAS は、バックエンドを経由させたくない個人情報（本名・学籍番号）を、サークルごとのスプレッドシート（Circle Sheet）へ**書き込む**ことだけを担当する。
+アプリバックエンド（Go）は個人情報に一切触れない。GAS は読み出し用のエンドポイントを持たない。
 
 ## 責務の分担
 
 | 処理 | 担当 | 理由 |
 |---|---|---|
-| 本名・学籍番号 → Global Sheet | GAS | 個人情報をバックエンドに通さない |
-| display_name・大学・学部・学年 → DB | バックエンド（Go） | 個人情報ではない、API で管理 |
-| Global Sheet → Circle Sheet コピー | GAS | 個人情報の連鎖、バックエンド不要 |
+| 本名・学籍番号 → Circle Sheet | GAS | 個人情報をバックエンドに通さない |
+| 本人確認（LINE の ID トークンの検証） | GAS（自分で LINE に問い合わせる） | 他人の名前を書き込ませない |
+| あだ名・大学・学部・学年 | バックエンド（app DB） | 個人を特定しない属性 |
+| 申請・承認・メンバーの状態 | バックエンド（app DB） | 承認済みかどうかの正はアプリ DB |
+| 名簿の閲覧 | 管理者が Google ログインの権限で Circle Sheet を見る | アプリ・GAS は読まない |
 
-## フロントエンドからの呼び出し方式
-
-フロントエンドが GAS と バックエンドの両方を並行して呼び出す（JWT は GAS に渡さない）。
-
-```
-フロント（/sign_up ページ）
-  ├─ GAS web app を呼ぶ（本名・学籍番号・app UUID）
-  │     └─ GAS が Global Sheet に書き込む
-  └─ POST /auth/signup（display_name・大学・学部・学年 + JWT）
-        └─ バックエンドが user_profiles を作成・is_registered = true
-```
-
-サークル参加時：
+## 呼び出し方式
 
 ```
-フロント（サークル申し込み後）
-  ├─ POST /circles/{id}/apply → バックエンドで circle_members 作成
-  └─ GAS web app を呼ぶ（app UUID + circle_sheets_id）
-        └─ GAS が Global Sheet から本名を検索 → Circle Sheet に書き込む
+フロント（サークル申請ページ）
+  ├─ 1. GAS web app を呼ぶ（本名・学籍番号・circle_key・LINE の ID トークン）
+  │     └─ GAS が ID トークンを検証し、circle_key から対応表でシートを決め、line_user_id をキーに upsert
+  └─ 2. POST /circles/{id}/apply（JWT）
+        └─ バックエンドが申請（visitor）を作る
 ```
+
+GAS が失敗したときは、バックエンドを呼ばない。初期登録（`/sign_up`）では GAS を呼ばない。
+
+## 安全の前提
+
+- 公開 URL が知られても読めない（読み出しの入口が無い）。この前提を崩す変更（シートの内容を返す処理）は禁止
+- シートの ID はフロントに渡させず、GAS の対応表から引く
+- 閲覧は、専用 Google アカウントの所有シートを、admin に「閲覧者」として個別共有する
 
 ## GAS web app 一覧
 
-| web app | エンドポイント定義 |
+| web app | 仕様 |
 |---|---|
-| 初期登録データ書き込み | [global_sheet.md](global_sheet.md) |
-| サークルシートへのコピー | [circle_sheet.md](circle_sheet.md) |
+| サークル申請時の書き込み | [circle_sheet.md](circle_sheet.md) |

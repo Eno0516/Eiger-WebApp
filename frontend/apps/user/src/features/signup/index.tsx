@@ -1,5 +1,7 @@
 export { NicknameForm } from './components/NicknameForm'
-export { LiffFormLink } from './components/LiffFormLink'
+export { SignUpForm } from './components/SignUpForm'
 export { useUpdateNickname } from './hooks/useUpdateNickname'
 export { useRegistrationWatcher } from './hooks/useRegistrationWatcher'
+export { useSignUp } from './hooks/useSignUp'
+export type { SignUpInput } from './hooks/useSignUp'
 export { resolveRedirectUrl } from './utils/resolveRedirectUrl'

@@ -93,7 +93,7 @@ Cloudflare ダッシュボード
 | 変数名 | 値 |
 |---|---|
 | `VITE_LIFF_ID` | LINE LIFF アプリの ID（LIFF 登録後に設定） |
-| `VITE_LIFF_SIGNUP_FORM_URL` | 初期登録 LIFF フォームの URL |
+| `VITE_GAS_CIRCLE_SHEET_URL` | GAS Web アプリ（サークル申請時の本名・学籍番号の書き込み）の URL |
 
 ---
 
