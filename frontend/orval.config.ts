@@ -5,7 +5,7 @@ export default defineConfig({
     input: '../document/api/dist/openapi.yaml',
     output: {
       mode: 'split',
-      target: './gen/src',
+      target: './gen/src/eigerWebAppAPI.ts',
       schemas: './gen/src/model',
       client: 'react-query',
       override: {

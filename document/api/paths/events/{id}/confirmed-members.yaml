@@ -21,16 +21,16 @@ get:
           schema:
             type: array
             items:
-              $ref: "../../components/schemas/ConfirmedMember.yaml"
+              $ref: "../../../components/schemas/ConfirmedMember.yaml"
     "401":
       description: 認証エラー
       content:
         application/json:
           schema:
-            $ref: "../../components/schemas/Error.yaml"
+            $ref: "../../../components/schemas/Error.yaml"
     "404":
       description: イベントが存在しない
       content:
         application/json:
           schema:
-            $ref: "../../components/schemas/Error.yaml"
+            $ref: "../../../components/schemas/Error.yaml"
