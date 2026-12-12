@@ -49,7 +49,6 @@ export function useApplyToCircle(circleId: string) {
 
   // 参加確定などの通知は公式 LINE の友だちにしか送れないため、未追加なら申請させない
   const ensureFriend = async () => {
-    await liff.init({ liffId: import.meta.env.VITE_LIFF_ID as string })
     const { friendFlag } = await liff.getFriendship()
     if (!friendFlag) {
       setFriendRequired(true)
@@ -61,6 +60,8 @@ export function useApplyToCircle(circleId: string) {
   const submit = async (input: CircleApplyInput): Promise<boolean> => {
     setIsSubmitting(true)
     try {
+      // LIFF の初期化は ensureFriend / writeToCircleSheet の両方が前提とするため、ここで1回だけ行う
+      await liff.init({ liffId: import.meta.env.VITE_LIFF_ID as string })
       await ensureFriend()
       await writeToCircleSheet(input)
       await mutateAsync({ id: circleId })

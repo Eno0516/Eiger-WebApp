@@ -1,5 +1,5 @@
 import { useNavigate, useParams } from 'react-router-dom'
-import { CircleApplyForm, useApplyToCircle } from '@features/circle-apply'
+import { CircleApplyForm, friendAddUrl, useApplyToCircle } from '@features/circle-apply'
 import { useRequireRegistration } from '@features/signup'
 
 /**
@@ -16,15 +16,22 @@ export function CircleApplyPage() {
       navigate(`/sign_up?redirect_url=${encodeURIComponent(`/circles/${circleId}/apply`)}`, { replace: true }),
   })
 
+  // 友だち追加 URL が未設定のときは、押しても飛べないリンクを出さない
+  const addFriendHref = friendAddUrl(import.meta.env.VITE_LINE_OFFICIAL_ACCOUNT_URL as string | undefined)
+
   return (
     <div data-testid="circle-apply-page">
       <h2>サークルに申請する</h2>
       {friendRequired && (
         <p data-testid="friend-required">
           申請には公式 LINE の友だち追加が必要です。
-          <a href={import.meta.env.VITE_LINE_OFFICIAL_ACCOUNT_URL as string} target="_blank" rel="noreferrer">
-            友だち追加する
-          </a>
+          {addFriendHref ? (
+            <a href={addFriendHref} target="_blank" rel="noreferrer">
+              友だち追加する
+            </a>
+          ) : (
+            <span>公式 LINE を友だち追加してください（案内リンクが未設定です。管理者にお問い合わせください）。</span>
+          )}
         </p>
       )}
       <CircleApplyForm
