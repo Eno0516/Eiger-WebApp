@@ -10,7 +10,7 @@ export interface User {
   id: string;
   /** 表示名（ニックネーム）。初期登録未完了の場合は空文字。 */
   display_name: string;
-  /** 初期登録（LIFFフォーム）完了フラグ */
+  /** 初期登録の完了。登録フラグに加えて、必須項目（あだ名・大学・学部・学年）が揃っているときだけ true。欠けているユーザーは false になり、/sign_up で補う。 */
   is_registered: boolean;
   /** サークル作成権限を持つスーパー管理者フラグ */
   is_system_admin: boolean;

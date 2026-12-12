@@ -20,7 +20,7 @@ func newRouter(t *testing.T, mounts ...httphandler.Mount) (http.Handler, string)
 	if err != nil {
 		t.Fatal(err)
 	}
-	router := httphandler.NewRouter(nil, nil, nil, jwtGen, memrepo.NewTokenBlacklistRepository(), zerolog.Nop(), mounts...)
+	router := httphandler.NewRouter(nil, nil, nil, jwtGen, memrepo.NewTokenBlacklistRepository(), func(next http.Handler) http.Handler { return next }, zerolog.Nop(), mounts...)
 	return router, token
 }
 

@@ -2,13 +2,23 @@ import { renderHook, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { useSignUp } from './useSignUp'
 
-const { mockMutateAsync, mockNotifyError } = vi.hoisted(() => ({
+const { mockMutateAsync, mockNotifyError, mockInvalidateQueries } = vi.hoisted(() => ({
   mockMutateAsync: vi.fn(),
   mockNotifyError: vi.fn(),
+  mockInvalidateQueries: vi.fn(),
 }))
 
 vi.mock('@eiger/gen', () => ({
   useSignup: () => ({ mutateAsync: mockMutateAsync }),
+  getGetUserByIdQueryKey: (id: string) => ['/users', id],
+}))
+
+vi.mock('@tanstack/react-query', () => ({
+  useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries }),
+}))
+
+vi.mock('@eiger/shared/hooks', () => ({
+  useAuth: () => ({ user: { userId: 'user-1', isSystemAdmin: false } }),
 }))
 
 vi.mock('@eiger/shared/errors', async (importOriginal) => {
@@ -22,6 +32,7 @@ describe('useSignUp', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockMutateAsync.mockResolvedValue({})
+    mockInvalidateQueries.mockResolvedValue(undefined)
   })
 
   describe('正常系', () => {
@@ -33,6 +44,14 @@ describe('useSignUp', () => {
       expect(mockMutateAsync).toHaveBeenCalledWith({
         data: { display_name: 'たろう', university: '大阪大学', faculty: '工学部', grade: 'B2' },
       })
+    })
+
+    it('成功したら、登録状況（GET /users/{id}）のキャッシュを無効化する（ガードが登録済みと判定できるように）', async () => {
+      const { result } = renderHook(() => useSignUp())
+
+      await act(() => result.current.submit(input))
+
+      expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['/users', 'user-1'] })
     })
 
     it('成功したら true を返す', async () => {
@@ -59,6 +78,7 @@ describe('useSignUp', () => {
 
       expect(ok).toBe(false)
       expect(mockNotifyError).toHaveBeenCalled()
+      expect(mockInvalidateQueries).not.toHaveBeenCalled()
     })
   })
 })

@@ -28,6 +28,7 @@ func NewRouter(
 	eventRepo domainrepo.EventRepository,
 	jwtGen *jwtpkg.Generator,
 	blacklist domainrepo.TokenBlacklistRepository,
+	requireRegistered func(http.Handler) http.Handler,
 	log zerolog.Logger,
 	mounts ...Mount,
 ) http.Handler {
@@ -48,7 +49,7 @@ func NewRouter(
 		// 認証不要
 		r.Post("/auth/line", apiWrapper.LineAuth)
 
-		// ログイン必須
+		// ログイン必須・登録状況を問わない（登録の入口と、登録状況の確認）
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.JWTAuth(jwtGen, blacklist))
 
@@ -56,6 +57,15 @@ func NewRouter(
 
 			// 初期登録
 			r.Post("/auth/signup", apiWrapper.Signup)
+
+			// 登録状況の確認（is_registered）。ガードが /sign_up へ誘導するために使う
+			r.Get("/users/{id}", apiWrapper.GetUserById)
+		})
+
+		// ログイン必須・初期登録の完了が必要（未完了は 403）
+		r.Group(func(r chi.Router) {
+			r.Use(middleware.JWTAuth(jwtGen, blacklist))
+			r.Use(requireRegistered)
 
 			// サークル一覧・参加申請（一般ユーザー向け）
 			r.Get("/circles", apiWrapper.ListCircles)
@@ -70,13 +80,13 @@ func NewRouter(
 
 			// ユーザー情報
 			r.Get("/users", apiWrapper.ListUsers)
-			r.Get("/users/{id}", apiWrapper.GetUserById)
 			r.Patch("/users/{id}/display-name", apiWrapper.UpdateDisplayName)
 		})
 
 		// ミニアプリ: ログイン必須。認証は本体で済ませ、ミニアプリには本人の情報(claims)を context で渡す
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.JWTAuth(jwtGen, blacklist))
+			r.Use(requireRegistered)
 
 			for _, m := range mounts {
 				prefix := "/api/v1/miniapps/" + m.Name

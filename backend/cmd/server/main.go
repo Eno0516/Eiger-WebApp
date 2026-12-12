@@ -20,6 +20,7 @@ import (
 	"github.com/enoro/eiger-webapp/backend/internal/infrastructure/sheets"
 
 	httphandler "github.com/enoro/eiger-webapp/backend/internal/handler/http"
+	"github.com/enoro/eiger-webapp/backend/internal/handler/http/middleware"
 	"github.com/enoro/eiger-webapp/backend/internal/miniapp"
 	"github.com/enoro/eiger-webapp/backend/internal/repository/postgres"
 	authuc "github.com/enoro/eiger-webapp/backend/internal/usecase/auth"
@@ -142,7 +143,8 @@ func run() error {
 
 	// ── Router ───────────────────────────────────────────────────────────────
 	router := httphandler.NewRouter(
-		userServer, circleMemberRepo, eventRepo, jwtGen, tokenBlacklist, log, mounts...,
+		userServer, circleMemberRepo, eventRepo, jwtGen, tokenBlacklist,
+		middleware.RequireRegistered(userRepo, userProfileRepo), log, mounts...,
 	)
 
 	// ── Server ───────────────────────────────────────────────────────────────

@@ -292,7 +292,7 @@ type User struct {
 	DisplayName string             `json:"display_name"`
 	Id          openapi_types.UUID `json:"id"`
 
-	// IsRegistered 初期登録（LIFFフォーム）完了フラグ
+	// IsRegistered 初期登録の完了。登録フラグに加えて、必須項目（あだ名・大学・学部・学年）が揃っているときだけ true。欠けているユーザーは false になり、/sign_up で補う。
 	IsRegistered bool `json:"is_registered"`
 
 	// IsSystemAdmin サークル作成権限を持つスーパー管理者フラグ

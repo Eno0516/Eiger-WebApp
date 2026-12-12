@@ -104,7 +104,11 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
         )
         userIds.push(row.id)
         if (kind !== 'new_user') {
-          await db.query(`INSERT INTO user_profiles (user_id, display_name) VALUES ($1, $2)`, [row.id, `E2E ${kind}`])
+          // 初期登録が完了した状態（あだ名・大学・学部・学年が揃っている）にする。未完了だと /sign_up へ飛ばされる
+          await db.query(
+            `INSERT INTO user_profiles (user_id, display_name, university, faculty, grade) VALUES ($1, $2, $3, $4, $5)`,
+            [row.id, 'いーつーいー', 'E2E大学', 'E2E学部', 'B1'],
+          )
         }
         return { userId: row.id }
       },

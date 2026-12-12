@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 
 	"github.com/rs/zerolog"
 
@@ -46,30 +47,56 @@ func NewRegisterUseCase(
 }
 
 // Execute は初期登録を完了させる。
-// 1. UserProfile を作成する（display_name・大学・学部・学年）
-// 2. users.is_registered を true に更新する
-// すでに登録済みの場合は apperrors.NewConflict を返す。
+// 1. UserProfile を作成する（無ければ）。あだ名だけのプロフィールが既にあれば更新する
+// 2. users.is_registered を true にする
+// すでに登録が完了している（フラグが true で必須項目も揃っている）場合は apperrors.NewConflict を返す。
+// フラグが true でも必須項目が欠けているユーザーは、ここで補完できる。
 func (uc *RegisterUseCase) Execute(ctx context.Context, input RegisterInput) (*RegisterOutput, error) {
 	u, err := uc.userRepo.FindByID(ctx, input.UserID)
 	if err != nil {
 		return nil, err
 	}
-	if u.IsRegistered {
+	existing, err := uc.userProfileRepo.FindByUserID(ctx, input.UserID)
+	if err != nil && !errors.Is(err, apperrors.ErrNotFound) {
+		return nil, apperrors.NewInternal("find user profile", err)
+	}
+	if errors.Is(err, apperrors.ErrNotFound) {
+		existing = nil
+	}
+	if u.IsRegistrationComplete(existing) {
 		return nil, apperrors.NewConflict("already registered", nil)
 	}
 	profile := buildProfile(input)
 	if err := profile.Validate(); err != nil {
 		return nil, apperrors.NewBadRequest("validation failed", err)
 	}
-	created, err := uc.userProfileRepo.Create(ctx, profile)
+	saved, err := uc.saveProfile(ctx, existing, profile)
+	if err != nil {
+		return nil, err
+	}
+	if !u.IsRegistered {
+		u.IsRegistered = true
+		if _, err := uc.userRepo.Update(ctx, u); err != nil {
+			return nil, apperrors.NewInternal("update user", err)
+		}
+	}
+	return &RegisterOutput{Profile: saved}, nil
+}
+
+// saveProfile は、プロフィールが既にあれば更新し、無ければ作成する。
+func (uc *RegisterUseCase) saveProfile(ctx context.Context, existing, profile *entity.UserProfile) (*entity.UserProfile, error) {
+	if existing != nil {
+		saved, err := uc.userProfileRepo.Update(ctx, profile)
+		if err != nil {
+			return nil, apperrors.NewInternal("update user profile", err)
+		}
+		return saved, nil
+	}
+	saved, err := uc.userProfileRepo.Create(ctx, profile)
 	if err != nil {
 		return nil, apperrors.NewInternal("create user profile", err)
 	}
-	u.IsRegistered = true
-	if _, err := uc.userRepo.Update(ctx, u); err != nil {
-		return nil, apperrors.NewInternal("update user", err)
-	}
-	return &RegisterOutput{Profile: created}, nil
+	return saved, nil
 }
 
 // buildProfile は RegisterInput から UserProfile エンティティを生成する。

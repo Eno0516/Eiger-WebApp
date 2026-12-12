@@ -26,3 +26,10 @@ func (u *User) Validate() error {
 	}
 	return nil
 }
+
+// IsRegistrationComplete は、初期登録が完了しているかを返す。
+// users.is_registered が true で、かつプロフィールの必須項目（あだ名・大学・学部・学年）が
+// 規則どおり揃っているときだけ true。項目の追加・規則の変更で欠落したユーザーは、再び未完了になる。
+func (u *User) IsRegistrationComplete(profile *UserProfile) bool {
+	return u.IsRegistered && profile != nil && profile.Validate() == nil
+}

@@ -2,9 +2,10 @@ package memory
 
 import (
 	"context"
-	"fmt"
 	"sync"
 	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/enoro/eiger-webapp/backend/internal/domain/entity"
 	domainrepo "github.com/enoro/eiger-webapp/backend/internal/domain/repository"
@@ -70,7 +71,7 @@ func (r *UserRepository) Create(ctx context.Context, user *entity.User) (*entity
 		}
 	}
 	r.seq++
-	user.ID = fmt.Sprintf("%d", r.seq)
+	user.ID = uuid.NewString() // 本物の users.id と同じ UUID 形式（API の path パラメータが UUID 必須のため）
 	now := time.Now()
 	user.CreatedAt = now
 	user.UpdatedAt = now
