@@ -34,7 +34,7 @@ func TestApplyCircleUseCase_Execute(t *testing.T) {
 					return nil
 				},
 			}
-			uc := NewApplyCircleUseCase(circleRepo, memberRepo)
+			uc := NewApplyCircleUseCase(circleRepo, memberRepo, newFakeUserRepo(&entity.User{ID: "user-1", IsRegistered: true}), &fakeProfileRepo{}, &fakeNotifier{})
 
 			// Act
 			err := uc.Execute(context.Background(), ApplyCircleInput{CircleID: "circle-1", UserID: "user-1"})
@@ -46,6 +46,29 @@ func TestApplyCircleUseCase_Execute(t *testing.T) {
 	})
 
 	t.Run("異常系", func(t *testing.T) {
+		t.Run("初期登録を終えていない人は申請できず、メンバーも作られない（403）", func(t *testing.T) {
+			// Arrange
+			circleRepo := &mockCircleRepo{
+				findByIDFn: func(_ context.Context, id string) (*entity.Circle, error) {
+					return &entity.Circle{ID: id, Name: "サークルA"}, nil
+				},
+			}
+			upserted := 0
+			memberRepo := &mockCircleMemberRepo{
+				upsertFn: func(_ context.Context, _ *entity.CircleMember) error { upserted++; return nil },
+			}
+			users := newFakeUserRepo(&entity.User{ID: "user-1", IsRegistered: false})
+			uc := NewApplyCircleUseCase(circleRepo, memberRepo, users, &fakeProfileRepo{}, &fakeNotifier{})
+
+			// Act
+			err := uc.Execute(context.Background(), ApplyCircleInput{CircleID: "circle-1", UserID: "user-1"})
+
+			// Assert
+			require.Error(t, err)
+			assert.Equal(t, 403, apperrors.HTTPStatusCode(err))
+			assert.Zero(t, upserted)
+		})
+
 		t.Run("サークルが存在しない場合エラーが返る", func(t *testing.T) {
 			// Arrange
 			circleRepo := &mockCircleRepo{
@@ -53,7 +76,7 @@ func TestApplyCircleUseCase_Execute(t *testing.T) {
 					return nil, apperrors.ErrNotFound
 				},
 			}
-			uc := NewApplyCircleUseCase(circleRepo, &mockCircleMemberRepo{})
+			uc := NewApplyCircleUseCase(circleRepo, &mockCircleMemberRepo{}, newFakeUserRepo(&entity.User{ID: "user-1", IsRegistered: true}), &fakeProfileRepo{}, &fakeNotifier{})
 
 			// Act / Assert
 			err := uc.Execute(context.Background(), ApplyCircleInput{CircleID: "circle-1", UserID: "user-1"})
@@ -73,7 +96,7 @@ func TestApplyCircleUseCase_Execute(t *testing.T) {
 					return &entity.CircleMember{CircleID: circleID, UserID: userID, Role: entity.CircleRoleMember}, nil
 				},
 			}
-			uc := NewApplyCircleUseCase(circleRepo, memberRepo)
+			uc := NewApplyCircleUseCase(circleRepo, memberRepo, newFakeUserRepo(&entity.User{ID: "user-1", IsRegistered: true}), &fakeProfileRepo{}, &fakeNotifier{})
 
 			// Act / Assert
 			err := uc.Execute(context.Background(), ApplyCircleInput{CircleID: "circle-1", UserID: "user-1"})
@@ -94,7 +117,7 @@ func TestApplyCircleUseCase_Execute(t *testing.T) {
 					return upsertErr
 				},
 			}
-			uc := NewApplyCircleUseCase(circleRepo, memberRepo)
+			uc := NewApplyCircleUseCase(circleRepo, memberRepo, newFakeUserRepo(&entity.User{ID: "user-1", IsRegistered: true}), &fakeProfileRepo{}, &fakeNotifier{})
 
 			// Act / Assert
 			err := uc.Execute(context.Background(), ApplyCircleInput{CircleID: "circle-1", UserID: "user-1"})

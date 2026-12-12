@@ -134,8 +134,9 @@ LIFFのSDKは `@line/liff` パッケージで導入。
 ## 環境変数
 
 ```
-LINE_CHANNEL_SECRET=       # Messaging API チャネルシークレット（Webhook署名検証に使用）
-LINE_CHANNEL_ACCESS_TOKEN= # Messaging API チャネルアクセストークン（メッセージ送信に使用）
+LINE_MESSAGING_CHANNEL_SECRET=        # Messaging API チャネルシークレット（Webhook署名検証に使用）
+LINE_MESSAGING_CHANNEL_ACCESS_TOKEN=  # Messaging API 長期チャネルアクセストークン（push / reply に使用）
+# 2つとも設定されたときだけ、通知と Webhook が有効になる（未設定なら何も送らない）
 LIFF_ID=                   # LIFFアプリのID
 ```
 
@@ -145,7 +146,7 @@ LIFF_ID=                   # LIFFアプリのID
 
 | 設定 | 内容 |
 |---|---|
-| Messaging APIチャネル | Webhookを有効化し、バックエンドの `/line/webhook` を設定 |
+| Messaging APIチャネル | Webhookを有効化し、`https://api.agriculture-wo.com/api/v1/line/webhook` を設定し「Webhookの利用」をオン、応答メッセージはオフ。admin が公式アカウントを友だち追加していることが前提 |
 | LINE Loginチャネル | LIFFアプリを追加し、エンドポイントURLをフロントのLIFFページに設定 |
 | LIFF | Endpoint URLにアプリ内のLINE連携ページのURLを設定 |
 

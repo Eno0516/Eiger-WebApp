@@ -1,5 +1,6 @@
 import { useNavigate, useParams } from 'react-router-dom'
 import { CircleApplyForm, useApplyToCircle } from '@features/circle-apply'
+import { useRequireRegistration } from '@features/signup'
 
 /**
  * サークル申請ページ（/circles/:circleId/apply）。
@@ -9,6 +10,11 @@ export function CircleApplyPage() {
   const navigate = useNavigate()
   const { circleId = '' } = useParams()
   const { submit, isSubmitting } = useApplyToCircle(circleId)
+  // 初期登録がまだなら、先に登録してもらい、終わったらこのページへ戻す
+  useRequireRegistration({
+    onUnregistered: () =>
+      navigate(`/sign_up?redirect_url=${encodeURIComponent(`/circles/${circleId}/apply`)}`, { replace: true }),
+  })
 
   return (
     <div data-testid="circle-apply-page">

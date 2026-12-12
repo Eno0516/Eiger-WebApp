@@ -8,7 +8,7 @@ export function HomePage() {
   const navigate = useNavigate()
   const branding = useBranding()
   const { circles, isLoading: isCirclesLoading } = useHomeCircles()
-  const { statusOf, apply, isApplying, isLoading: isMembershipsLoading } = useCircleMemberships()
+  const { statusOf, isApplying, isLoading: isMembershipsLoading } = useCircleMemberships()
 
   return (
     <HomeScreen
@@ -19,7 +19,8 @@ export function HomePage() {
       isLoading={isCirclesLoading || isMembershipsLoading}
       isApplying={isApplying}
       onSelectCircle={(id) => navigate(`/club_page/${id}`)}
-      onApplyCircle={apply}
+      // 申請は専用ページを通す（本名・学籍番号をサークルのシートへ書くため。未登録ならそこで登録へ促す）
+      onApplyCircle={(id) => navigate(`/circles/${id}/apply`)}
     />
   )
 }
