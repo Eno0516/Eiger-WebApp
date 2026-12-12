@@ -49,11 +49,16 @@ func (r *fakeUserRepo) Delete(context.Context, string) error { panic("not called
 var _ domainrepo.UserRepository = (*fakeUserRepo)(nil)
 
 // fakeProfileRepo は、通知の文面に出す表示名の fake。
-type fakeProfileRepo struct{ names map[string]string }
+type fakeProfileRepo struct {
+	names   map[string]string
+	details map[string]entity.UserProfile // 大学・学部・学年（任意）
+}
 
 func (r *fakeProfileRepo) FindByUserID(_ context.Context, userID string) (*entity.UserProfile, error) {
 	if n, ok := r.names[userID]; ok {
-		return &entity.UserProfile{UserID: userID, DisplayName: n}, nil
+		p := r.details[userID]
+		p.UserID, p.DisplayName = userID, n
+		return &p, nil
 	}
 	return nil, apperrors.ErrNotFound
 }

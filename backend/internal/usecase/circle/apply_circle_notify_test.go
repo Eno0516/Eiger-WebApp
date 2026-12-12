@@ -58,6 +58,27 @@ func TestApplyCircleUseCase_NotifyAdmins(t *testing.T) {
 		assert.ElementsMatch(t, []string{"U-admin-1", "U-admin-2"}, n.AdminLineUserIDs)
 	})
 
+	t.Run("申請者の大学・学部・学年も、通知の内容に含める", func(t *testing.T) {
+		// Arrange
+		notifier := &fakeNotifier{}
+		profiles := &fakeProfileRepo{
+			names:   map[string]string{"applicant": "たろう"},
+			details: map[string]entity.UserProfile{"applicant": {University: "東京大学", Faculty: "工学部", Grade: 2}},
+		}
+		uc := NewApplyCircleUseCase(circleRepo, admins("admin-1"), users, profiles, notifier)
+
+		// Act
+		err := uc.Execute(context.Background(), ApplyCircleInput{CircleID: "c1", UserID: "applicant"})
+
+		// Assert
+		require.NoError(t, err)
+		require.Len(t, notifier.applications, 1)
+		n := notifier.applications[0]
+		assert.Equal(t, "東京大学", n.University)
+		assert.Equal(t, "工学部", n.Faculty)
+		assert.Equal(t, 2, n.Grade)
+	})
+
 	t.Run("申請者のプロフィールがまだ無くても、名前を仮の呼び方にして通知する", func(t *testing.T) {
 		// Arrange
 		notifier := &fakeNotifier{}

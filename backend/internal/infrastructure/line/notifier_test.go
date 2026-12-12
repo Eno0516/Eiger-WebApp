@@ -3,6 +3,7 @@ package line_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/rs/zerolog"
@@ -48,6 +49,21 @@ func TestNotifier(t *testing.T) {
 		assert.Equal(t, "U-a", p.calls[0].to)
 		assert.Equal(t, "U-b", p.calls[1].to)
 		assert.Equal(t, "template", p.calls[0].msgs[0]["type"])
+	})
+
+	t.Run("申請者の大学・学部・学年があれば、本文に載せる", func(t *testing.T) {
+		// Arrange
+		p := &fakePusher{}
+		n := line.NewNotifier(p, zerolog.Nop())
+
+		// Act
+		n.NotifyApplication(context.Background(), circleuc.ApplicationNotice{
+			CircleID: "c1", CircleName: "テニス部", ApplicantUserID: "u1", ApplicantName: "たろう",
+			University: "東京大学", Faculty: "工学部", Grade: 2, AdminLineUserIDs: []string{"U-a"},
+		})
+
+		// Assert
+		assert.Contains(t, fmt.Sprint(p.calls[0].msgs[0]), "東京大学 工学部 2年")
 	})
 
 	t.Run("1 人への送信に失敗しても、残りの admin には送る", func(t *testing.T) {

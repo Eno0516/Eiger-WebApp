@@ -80,13 +80,20 @@ func (uc *ApplyCircleUseCase) notifyAdmins(ctx context.Context, circle *entity.C
 	if len(lineIDs) == 0 {
 		return
 	}
-	uc.notifier.NotifyApplication(ctx, ApplicationNotice{
+	notice := ApplicationNotice{
 		CircleID:         circle.ID,
 		CircleName:       circle.Name,
 		ApplicantUserID:  applicantID,
-		ApplicantName:    displayNameOf(ctx, uc.profileRepo, applicantID),
+		ApplicantName:    "新しいメンバー",
 		AdminLineUserIDs: lineIDs,
-	})
+	}
+	if p, err := uc.profileRepo.FindByUserID(ctx, applicantID); err == nil {
+		if p.DisplayName != "" {
+			notice.ApplicantName = p.DisplayName
+		}
+		notice.University, notice.Faculty, notice.Grade = p.University, p.Faculty, p.Grade
+	}
+	uc.notifier.NotifyApplication(ctx, notice)
 }
 
 // displayNameOf は表示名を返す。プロフィールが無ければ仮の呼び方を返す。
