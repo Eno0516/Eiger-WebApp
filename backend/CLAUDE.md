@@ -23,7 +23,7 @@ backend/
 
 ## 技術スタック
 
-- Go 1.23 / chi / PostgreSQL (pgx)
+- Go 1.25 / chi / PostgreSQL (pgx)
 - oapi-codegen（OpenAPI → Go コード自動生成）
 - golang-migrate（マイグレーション）
 - zerolog（ログ）/ viper（設定管理）

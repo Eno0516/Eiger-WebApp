@@ -1,12 +1,13 @@
-FROM golang:1.23-alpine
+# ビルドコンテキストは、リポジトリのルート。ソースは docker-compose.dev.yml で /src にマウントされる。
+FROM golang:1.25-alpine
 
-WORKDIR /app
+WORKDIR /src/backend
 
 RUN go install github.com/air-verse/air@latest
 
-COPY go.mod go.sum ./
+COPY go.work go.work.sum /src/
+COPY backend/go.mod backend/go.sum /src/backend/
+COPY miniapps/car/backend/go.mod miniapps/car/backend/go.sum /src/miniapps/car/backend/
 RUN go mod download
-
-COPY . .
 
 CMD ["air", "-c", ".air.toml"]

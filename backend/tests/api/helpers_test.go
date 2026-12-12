@@ -111,8 +111,8 @@ func newTestServer(t *testing.T, cfg apiTestConfig) *httptest.Server {
 
 	// circle use cases（admin/circle 両ハンドラで共有）
 	var listCirclesUC *circleuc.ListCirclesUseCase
-	if cfg.circleRepo != nil && cfg.circleMemberRepo != nil {
-		listCirclesUC = circleuc.NewListCirclesUseCase(cfg.circleRepo, cfg.circleMemberRepo)
+	if cfg.circleRepo != nil {
+		listCirclesUC = circleuc.NewListCirclesUseCase(cfg.circleRepo)
 	}
 	var getCircleMembersUC *circleuc.GetCircleMembersUseCase
 	if cfg.circleMemberRepo != nil {

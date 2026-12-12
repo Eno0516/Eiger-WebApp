@@ -1,0 +1,31 @@
+export type Car = {
+  id: string
+  circleId: string
+  name: string
+  plateNumber: string
+  available: boolean
+}
+
+export type ReservationStatus = 'reserved' | 'in_use' | 'returned' | 'cancelled'
+
+// 日時は API が返す RFC3339 文字列のまま持つ。
+export type Reservation = {
+  id: string
+  carId: string
+  circleId: string
+  memberId: string
+  start: string
+  end: string
+  status: ReservationStatus
+  distanceKm?: number
+  returnNote?: string
+  returnedAt?: string
+}
+
+// 本体（ホスト）から渡される HTTP クライアント。
+// パスは車の API のルート（/api/v1/miniapps/car 以降）で、認証・ベース URL・エラー変換は本体の責務。
+// 失敗時は { code, message } を持つエラーで reject する。
+export interface CarHttpClient {
+  get(path: string, params?: Record<string, string>): Promise<unknown>
+  post(path: string, body?: unknown): Promise<unknown>
+}

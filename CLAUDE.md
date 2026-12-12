@@ -15,7 +15,7 @@
 ## プロジェクト概要
 
 - **目的**: サークル向けミニアプリ群を束ねる AI プラットフォーム（`platform`）と、その配下のミニアプリ（第1弾: 車の予約）
-- **構成**: モノレポ（`backend/` Go、`frontend/` React・npm workspaces）
+- **構成**: モノレポ（`backend/` Go、`frontend/` React、`miniapps/`）。npm workspaces のルートは **リポジトリのルート**（`package.json`・`package-lock.json`）で、`frontend/apps/*`・`frontend/packages/*`・`frontend/gen`・`miniapps/*/frontend` を束ねる。npm のコマンドはルートで実行する
 - **ミニアプリ方式**: `miniapps/<name>/` に backend / frontend を独立して置き、本体から登録する（iframe は使わない）
 - **UI**: MUI のみ（nucleus-ui は使わない）
 

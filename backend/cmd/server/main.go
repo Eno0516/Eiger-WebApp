@@ -20,6 +20,7 @@ import (
 	"github.com/enoro/eiger-webapp/backend/internal/infrastructure/sheets"
 
 	httphandler "github.com/enoro/eiger-webapp/backend/internal/handler/http"
+	"github.com/enoro/eiger-webapp/backend/internal/miniapp"
 	memrepo "github.com/enoro/eiger-webapp/backend/internal/repository/memory"
 	"github.com/enoro/eiger-webapp/backend/internal/repository/postgres"
 	authuc "github.com/enoro/eiger-webapp/backend/internal/usecase/auth"
@@ -104,7 +105,7 @@ func run() error {
 
 	// Circle use cases
 	createCircleUC := circleuc.NewCreateCircleUseCase(circleRepo)
-	listCirclesUC := circleuc.NewListCirclesUseCase(circleRepo, circleMemberRepo)
+	listCirclesUC := circleuc.NewListCirclesUseCase(circleRepo)
 	deleteCircleUC := circleuc.NewDeleteCircleUseCase(circleRepo)
 	getCircleMembersUC := circleuc.NewGetCircleMembersUseCase(circleMemberRepo)
 	applyCircleUC := circleuc.NewApplyCircleUseCase(circleRepo, circleMemberRepo)
@@ -135,9 +136,15 @@ func run() error {
 		ResponseErrorHandlerFunc: controller.ResponseErrorHandler,
 	})
 
+	// ── Mini apps ────────────────────────────────────────────────────────────
+	mounts, err := miniapp.Mounts(ctx, db, circleMemberRepo)
+	if err != nil {
+		return fmt.Errorf("mount miniapps: %w", err)
+	}
+
 	// ── Router ───────────────────────────────────────────────────────────────
 	router := httphandler.NewRouter(
-		userServer, circleMemberRepo, eventRepo, jwtGen, tokenBlacklist, log,
+		userServer, circleMemberRepo, eventRepo, jwtGen, tokenBlacklist, log, mounts...,
 	)
 
 	// ── Server ───────────────────────────────────────────────────────────────
