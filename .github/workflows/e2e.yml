@@ -1,0 +1,128 @@
+name: E2E
+
+# 実 PostgreSQL・Redis・バックエンド・フロント（ユーザー / 管理画面）を立ち上げ、
+# Playwright でユーザーの導線（tests/e2e の features）を通す。
+# LINE ログインは操作しない（E2E 用の JWT をブラウザに入れる）ため、外部サービスは不要。
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  e2e:
+    name: E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: eiger
+          POSTGRES_PASSWORD: eiger_pass
+          POSTGRES_DB: eiger_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U eiger"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgres://eiger:eiger_pass@localhost:5432/eiger_db?sslmode=disable
+      REDIS_URL: redis://localhost:6379
+      JWT_SECRET_KEY: dev_secret_changeme
+      E2E_JWT_SECRET_KEY: dev_secret_changeme
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: |
+            backend/go.sum
+            miniapps/car/backend/go.sum
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tests/e2e/package-lock.json
+
+      - name: Run DB migrations
+        run: |
+          docker run --rm --network host \
+            -v "${{ github.workspace }}/backend/internal/infrastructure/database/migrations:/migrations:ro" \
+            migrate/migrate:v4.18.1 \
+            -path=/migrations \
+            -database "$DATABASE_URL" \
+            up
+
+      # ミニアプリ（車）のマイグレーションは、バックエンドの起動時に適用される
+      - name: Start backend
+        working-directory: backend
+        env:
+          PORT: '8080'
+          ENV: development
+          LINE_CHANNEL_ID: dummy
+        run: |
+          go build -o ../server ./cmd/server
+          nohup ../server > ../backend.log 2>&1 &
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Start frontends
+        run: |
+          # npm run 経由だと引数が workspace 側に渡らないため、vite を直接起動する
+          (cd frontend/apps/user && nohup npx vite --host 127.0.0.1 --port 5173 --strictPort > ../../../user.log 2>&1 &)
+          (cd frontend/apps/admin && nohup npx vite --host 127.0.0.1 --port 5174 --strictPort > ../../../admin.log 2>&1 &)
+
+      - name: Wait for services
+        run: |
+          for url in http://127.0.0.1:8080/health http://127.0.0.1:5173 http://127.0.0.1:5174; do
+            for i in $(seq 1 60); do
+              curl -fsS -o /dev/null "$url" && break
+              sleep 2
+              [ "$i" = 60 ] && { echo "timeout: $url"; exit 1; }
+            done
+          done
+
+      - name: Install Playwright
+        working-directory: tests/e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Run E2E
+        working-directory: tests/e2e
+        run: npm run test
+
+      - name: Upload report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: |
+            tests/e2e/playwright-report
+            tests/e2e/test-results
+          retention-days: 7
+
+      - name: Show logs
+        if: failure()
+        run: |
+          echo "--- backend ---"; tail -50 backend.log || true
+          echo "--- user ---"; tail -20 user.log || true
+          echo "--- admin ---"; tail -20 admin.log || true
