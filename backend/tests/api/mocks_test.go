@@ -8,6 +8,7 @@ import (
 	"github.com/enoro/eiger-webapp/backend/internal/domain/entity"
 	domainrepo "github.com/enoro/eiger-webapp/backend/internal/domain/repository"
 	authuc "github.com/enoro/eiger-webapp/backend/internal/usecase/auth"
+	"github.com/enoro/eiger-webapp/backend/pkg/apperrors"
 )
 
 // =============================================================================
@@ -112,26 +113,35 @@ func (m *mockFullUserRepo) Delete(_ context.Context, _ string) error {
 
 var _ domainrepo.UserRepository = (*mockFullUserRepo)(nil)
 
-// mockUserProfileRepoAPI は UserProfileRepository の最小モック。
+// mockUserProfileRepoAPI は UserProfileRepository の fake。
+// Create / Update したプロフィールを覚えていて、FindByUserID で返す（無ければ ErrNotFound）。
 type mockUserProfileRepoAPI struct {
 	createProfile *entity.UserProfile
 	createErr     error
+	stored        *entity.UserProfile
 }
 
 func (m *mockUserProfileRepoAPI) FindByUserID(_ context.Context, _ string) (*entity.UserProfile, error) {
-	panic("not called in these tests")
+	if m.stored == nil {
+		return nil, apperrors.ErrNotFound
+	}
+	cp := *m.stored
+	return &cp, nil
 }
 func (m *mockUserProfileRepoAPI) Create(_ context.Context, p *entity.UserProfile) (*entity.UserProfile, error) {
 	if m.createErr != nil {
 		return nil, m.createErr
 	}
 	if m.createProfile != nil {
+		m.stored = m.createProfile
 		return m.createProfile, nil
 	}
+	m.stored = p
 	return p, nil
 }
 func (m *mockUserProfileRepoAPI) Update(_ context.Context, p *entity.UserProfile) (*entity.UserProfile, error) {
-	panic("not called in these tests")
+	m.stored = p
+	return p, nil
 }
 
 var _ domainrepo.UserProfileRepository = (*mockUserProfileRepoAPI)(nil)

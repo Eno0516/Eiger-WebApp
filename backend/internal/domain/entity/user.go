@@ -9,7 +9,7 @@ import (
 type User struct {
 	ID            string
 	LineUserID    string // LINE Login の sub クレーム（必須）
-	DisplayName   string // 表示名（ニックネーム）
+	DisplayName   string // 表示名（ニックネーム）。users には保存されず、取得時に user_profiles から載せる
 	IsSystemAdmin bool   // サークル作成権限を持つスーパー管理者
 	IsRegistered  bool   // 初期登録（LIFFフォーム）完了フラグ
 	CreatedAt     time.Time

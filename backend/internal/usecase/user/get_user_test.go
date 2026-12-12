@@ -59,7 +59,7 @@ func TestGetUserUseCase_ExecuteByID(t *testing.T) {
 					return &entity.User{ID: id, LineUserID: "line-user-1"}, nil
 				},
 			}
-			uc := user.NewGetUserUseCase(repo)
+			uc := user.NewGetUserUseCase(repo, &mockProfileRepo{})
 
 			// Act
 			ctx := context.Background()
@@ -80,7 +80,7 @@ func TestGetUserUseCase_ExecuteByID(t *testing.T) {
 					return nil, apperrors.ErrNotFound
 				},
 			}
-			uc := user.NewGetUserUseCase(repo)
+			uc := user.NewGetUserUseCase(repo, &mockProfileRepo{})
 
 			// Act / Assert
 			out, err := uc.ExecuteByID(context.Background(), "missing-user")
@@ -97,7 +97,7 @@ func TestGetUserUseCase_ExecuteByID(t *testing.T) {
 					return nil, repoErr
 				},
 			}
-			uc := user.NewGetUserUseCase(repo)
+			uc := user.NewGetUserUseCase(repo, &mockProfileRepo{})
 
 			// Act / Assert
 			out, err := uc.ExecuteByID(context.Background(), "user-id")
@@ -120,7 +120,7 @@ func TestGetUserUseCase_ExecuteAll(t *testing.T) {
 					}, nil
 				},
 			}
-			uc := user.NewGetUserUseCase(repo)
+			uc := user.NewGetUserUseCase(repo, &mockProfileRepo{})
 
 			// Act
 			ctx := context.Background()
@@ -142,7 +142,7 @@ func TestGetUserUseCase_ExecuteAll(t *testing.T) {
 					return nil, repoErr
 				},
 			}
-			uc := user.NewGetUserUseCase(repo)
+			uc := user.NewGetUserUseCase(repo, &mockProfileRepo{})
 
 			// Act / Assert
 			out, err := uc.ExecuteAll(context.Background())
@@ -150,5 +150,70 @@ func TestGetUserUseCase_ExecuteAll(t *testing.T) {
 			assert.Nil(t, out)
 			assert.ErrorIs(t, err, repoErr)
 		})
+	})
+}
+
+func TestGetUserUseCase_DisplayName(t *testing.T) {
+	t.Run("ユーザーの表示名は、プロフィール（user_profiles）の値で返る", func(t *testing.T) {
+		// Arrange
+		repo := &mockUserRepo{findByIDFn: func(_ context.Context, id string) (*entity.User, error) {
+			return &entity.User{ID: id, LineUserID: "line-1"}, nil
+		}}
+		profiles := &mockProfileRepo{profiles: map[string]*entity.UserProfile{"u1": {UserID: "u1", DisplayName: "たろう"}}}
+		uc := user.NewGetUserUseCase(repo, profiles)
+
+		// Act
+		out, err := uc.ExecuteByID(context.Background(), "u1")
+
+		// Assert
+		require.NoError(t, err)
+		assert.Equal(t, "たろう", out.User.DisplayName)
+	})
+
+	t.Run("プロフィールがまだ無いユーザーは、表示名が空のまま返る（エラーにしない）", func(t *testing.T) {
+		// Arrange
+		repo := &mockUserRepo{findByIDFn: func(_ context.Context, id string) (*entity.User, error) {
+			return &entity.User{ID: id, LineUserID: "line-1"}, nil
+		}}
+		uc := user.NewGetUserUseCase(repo, &mockProfileRepo{})
+
+		// Act
+		out, err := uc.ExecuteByID(context.Background(), "u1")
+
+		// Assert
+		require.NoError(t, err)
+		assert.Empty(t, out.User.DisplayName)
+	})
+
+	t.Run("一覧でも、各ユーザーの表示名がプロフィールの値で返る", func(t *testing.T) {
+		// Arrange
+		repo := &mockUserRepo{findAllFn: func(_ context.Context) ([]*entity.User, error) {
+			return []*entity.User{{ID: "u1", LineUserID: "l1"}, {ID: "u2", LineUserID: "l2"}}, nil
+		}}
+		profiles := &mockProfileRepo{profiles: map[string]*entity.UserProfile{"u1": {UserID: "u1", DisplayName: "たろう"}}}
+		uc := user.NewGetUserUseCase(repo, profiles)
+
+		// Act
+		out, err := uc.ExecuteAll(context.Background())
+
+		// Assert
+		require.NoError(t, err)
+		require.Len(t, out.Users, 2)
+		assert.Equal(t, "たろう", out.Users[0].DisplayName)
+		assert.Empty(t, out.Users[1].DisplayName)
+	})
+
+	t.Run("プロフィールの取得に失敗したらエラーを返す", func(t *testing.T) {
+		// Arrange
+		repo := &mockUserRepo{findByIDFn: func(_ context.Context, id string) (*entity.User, error) {
+			return &entity.User{ID: id}, nil
+		}}
+		uc := user.NewGetUserUseCase(repo, &mockProfileRepo{findErr: errors.New("db down")})
+
+		// Act
+		_, err := uc.ExecuteByID(context.Background(), "u1")
+
+		// Assert
+		assert.Error(t, err)
 	})
 }
