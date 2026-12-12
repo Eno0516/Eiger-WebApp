@@ -15,6 +15,7 @@ import (
 	"github.com/enoro/eiger-webapp/backend/internal/controller"
 	"github.com/enoro/eiger-webapp/backend/internal/infrastructure/config"
 	"github.com/enoro/eiger-webapp/backend/internal/infrastructure/database"
+	lineinfra "github.com/enoro/eiger-webapp/backend/internal/infrastructure/line"
 	"github.com/enoro/eiger-webapp/backend/internal/infrastructure/logger"
 	redisinfra "github.com/enoro/eiger-webapp/backend/internal/infrastructure/redis"
 	"github.com/enoro/eiger-webapp/backend/internal/infrastructure/sheets"
@@ -28,6 +29,7 @@ import (
 	useruс "github.com/enoro/eiger-webapp/backend/internal/usecase/user"
 	jwtpkg "github.com/enoro/eiger-webapp/backend/pkg/jwt"
 	"github.com/enoro/eiger-webapp/backend/pkg/lineauth"
+	"github.com/enoro/eiger-webapp/backend/pkg/linemsg"
 )
 
 func main() {
@@ -106,8 +108,17 @@ func run() error {
 	listMyCirclesUC := circleuc.NewListMyCirclesUseCase(circleMemberRepo)
 	deleteCircleUC := circleuc.NewDeleteCircleUseCase(circleRepo)
 	getCircleMembersUC := circleuc.NewGetCircleMembersUseCase(circleMemberRepo)
-	applyCircleUC := circleuc.NewApplyCircleUseCase(circleRepo, circleMemberRepo)
-	approveMemberUC := circleuc.NewApproveMemberUseCase(circleMemberRepo)
+	// LINE 通知: トークンとシークレットが揃っているときだけ有効。なければ何も送らない。
+	var notifier circleuc.MemberNotifier = circleuc.NopNotifier{}
+	var lineClient *linemsg.Client
+	if cfg.LineMessagingAccessToken != "" && cfg.LineMessagingChannelSecret != "" {
+		lineClient = linemsg.NewClient(cfg.LineMessagingAccessToken)
+		notifier = lineinfra.NewNotifier(lineClient, log)
+	} else {
+		log.Warn().Msg("LINE_MESSAGING_CHANNEL_ACCESS_TOKEN or LINE_MESSAGING_CHANNEL_SECRET is not set; LINE notifications and webhook are disabled")
+	}
+	applyCircleUC := circleuc.NewApplyCircleUseCase(circleRepo, circleMemberRepo, userRepo, userProfileRepo, notifier)
+	approveMemberUC := circleuc.NewApproveMemberUseCase(circleMemberRepo, circleRepo, userRepo, notifier)
 	updateMemberRoleUC := authuc.NewUpdateCircleMemberRoleUseCase(circleMemberRepo)
 
 	// Event use cases
@@ -138,6 +149,15 @@ func run() error {
 	mounts, err := miniapp.Mounts(ctx, db, circleMemberRepo)
 	if err != nil {
 		return fmt.Errorf("mount miniapps: %w", err)
+	}
+
+	if lineClient != nil {
+		approveFromLineUC := circleuc.NewApproveFromLineUseCase(userRepo, userProfileRepo, circleRepo, circleMemberRepo, approveMemberUC)
+		mounts = append(mounts, httphandler.Mount{
+			Name:    "line",
+			Handler: httphandler.NewLineWebhookHandler(cfg.LineMessagingChannelSecret, approveFromLineUC, lineClient, log),
+			Public:  true,
+		})
 	}
 
 	// ── Router ───────────────────────────────────────────────────────────────

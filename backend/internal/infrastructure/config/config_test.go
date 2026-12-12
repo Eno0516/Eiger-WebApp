@@ -19,6 +19,8 @@ func TestLoad(t *testing.T) {
 			t.Setenv("JWT_SECRET_KEY", "secret")
 			t.Setenv("GOOGLE_SERVICE_ACCOUNT", "credentials")
 			t.Setenv("SIGNUP_SPREADSHEET_ID", "sheet-id")
+			t.Setenv("LINE_MESSAGING_CHANNEL_ACCESS_TOKEN", "msg-token")
+			t.Setenv("LINE_MESSAGING_CHANNEL_SECRET", "msg-secret")
 
 			// Act
 			cfg, err := config.Load()
@@ -31,6 +33,8 @@ func TestLoad(t *testing.T) {
 			assert.Equal(t, "secret", cfg.JWTSecretKey)
 			assert.Equal(t, "credentials", cfg.GoogleServiceAccount)
 			assert.Equal(t, "sheet-id", cfg.SignupSpreadsheetID)
+			assert.Equal(t, "msg-token", cfg.LineMessagingAccessToken)
+			assert.Equal(t, "msg-secret", cfg.LineMessagingChannelSecret)
 		})
 
 		t.Run("ENV と PORT と LOG_LEVEL は未設定ならデフォルト値になる", func(t *testing.T) {

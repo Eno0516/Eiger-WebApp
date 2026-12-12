@@ -74,3 +74,17 @@ func TestNewRouter_載せていないミニアプリは404(t *testing.T) {
 		t.Errorf("未登録のミニアプリは 404 のはず: %d", rec.Code)
 	}
 }
+
+// Webhook など Public の載せ物は、JWT なしで届く（送信元の確認は載せ物自身が行う）。
+func TestNewRouter_Publicな載せ物はJWTなしで届く(t *testing.T) {
+	echo := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("path=" + r.URL.Path))
+	})
+	router, _ := newRouter(t, httphandler.Mount{Name: "line", Handler: echo, Public: true})
+
+	rec := get(router, "/api/v1/line/webhook", "")
+
+	if rec.Code != http.StatusOK || rec.Body.String() != "path=/webhook" {
+		t.Fatalf("code=%d body=%q", rec.Code, rec.Body.String())
+	}
+}
