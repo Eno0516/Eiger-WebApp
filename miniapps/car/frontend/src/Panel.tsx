@@ -3,6 +3,7 @@ import Typography from '@mui/material/Typography'
 
 import type { CarHttpClient } from './features/reservation'
 import { manifest } from './manifest'
+import { LocationsPage } from './pages/locations'
 import { ReservationsPage } from './pages/reservations'
 
 export type PanelProps = {
@@ -13,7 +14,7 @@ export type PanelProps = {
 }
 
 // ミニアプリの入口の画面。本体の MiniAppHost が表示する。
-// TODO(#12, #16): 車の管理・位置共有・返却を、pages/ 配下に作ってここから使う。
+// TODO(#12): 車の管理を、pages/ 配下に作ってここから使う。
 export function Panel({ circleId, client }: PanelProps) {
   return (
     <Stack spacing={2}>
@@ -21,6 +22,7 @@ export function Panel({ circleId, client }: PanelProps) {
         {manifest.name}
       </Typography>
       <ReservationsPage circleId={circleId} client={client} />
+      <LocationsPage circleId={circleId} client={client} />
     </Stack>
   )
 }
