@@ -59,11 +59,11 @@ func TestNotifier(t *testing.T) {
 		// Act
 		n.NotifyApplication(context.Background(), circleuc.ApplicationNotice{
 			CircleID: "c1", CircleName: "テニス部", ApplicantUserID: "u1", ApplicantName: "たろう",
-			University: "東京大学", Faculty: "工学部", Grade: 2, AdminLineUserIDs: []string{"U-a"},
+			University: "東京大学", Faculty: "工学部", Grade: "B2", AdminLineUserIDs: []string{"U-a"},
 		})
 
 		// Assert
-		assert.Contains(t, fmt.Sprint(p.calls[0].msgs[0]), "東京大学 工学部 2年")
+		assert.Contains(t, fmt.Sprint(p.calls[0].msgs[0]), "東京大学 工学部 B2")
 	})
 
 	t.Run("1 人への送信に失敗しても、残りの admin には送る", func(t *testing.T) {

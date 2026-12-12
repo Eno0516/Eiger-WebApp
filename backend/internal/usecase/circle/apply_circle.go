@@ -99,7 +99,7 @@ func (uc *ApplyCircleUseCase) notifyAdmins(ctx context.Context, circle *entity.C
 		if p.DisplayName != "" {
 			notice.ApplicantName = p.DisplayName
 		}
-		notice.University, notice.Faculty, notice.Grade = p.University, p.Faculty, p.Grade
+		notice.University, notice.Faculty, notice.Grade = p.University, p.Faculty, string(p.Grade)
 	}
 	uc.notifier.NotifyApplication(ctx, notice)
 }

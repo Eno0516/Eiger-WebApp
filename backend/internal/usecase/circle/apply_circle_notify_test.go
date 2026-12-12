@@ -63,7 +63,7 @@ func TestApplyCircleUseCase_NotifyAdmins(t *testing.T) {
 		notifier := &fakeNotifier{}
 		profiles := &fakeProfileRepo{
 			names:   map[string]string{"applicant": "たろう"},
-			details: map[string]entity.UserProfile{"applicant": {University: "東京大学", Faculty: "工学部", Grade: 2}},
+			details: map[string]entity.UserProfile{"applicant": {University: "東京大学", Faculty: "工学部", Grade: entity.GradeB2}},
 		}
 		uc := NewApplyCircleUseCase(circleRepo, admins("admin-1"), users, profiles, notifier)
 
@@ -76,7 +76,7 @@ func TestApplyCircleUseCase_NotifyAdmins(t *testing.T) {
 		n := notifier.applications[0]
 		assert.Equal(t, "東京大学", n.University)
 		assert.Equal(t, "工学部", n.Faculty)
-		assert.Equal(t, 2, n.Grade)
+		assert.Equal(t, "B2", n.Grade)
 	})
 
 	t.Run("申請者のプロフィールがまだ無くても、名前を仮の呼び方にして通知する", func(t *testing.T) {

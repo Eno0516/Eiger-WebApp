@@ -59,8 +59,8 @@ func profileLine(n circleuc.ApplicationNotice) string {
 	if n.Faculty != "" {
 		parts = append(parts, n.Faculty)
 	}
-	if n.Grade > 0 {
-		parts = append(parts, fmt.Sprintf("%d年", n.Grade))
+	if n.Grade != "" {
+		parts = append(parts, n.Grade)
 	}
 	return strings.Join(parts, " ")
 }

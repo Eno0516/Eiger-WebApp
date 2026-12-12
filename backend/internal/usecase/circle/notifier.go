@@ -10,7 +10,7 @@ type ApplicationNotice struct {
 	ApplicantName    string
 	University       string // 申請者のプロフィール（未登録なら空）
 	Faculty          string
-	Grade            int      // 0 なら未登録
+	Grade            string   // B1〜B4 / M1 / M2 / D / OB / OG（未登録なら空）
 	AdminLineUserIDs []string // 通知の宛先（LINE のユーザー ID）
 }
 
