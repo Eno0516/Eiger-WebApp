@@ -4,6 +4,7 @@ import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 
 import {
+  MyReservations,
   ReservationForm,
   WeekCalendar,
   useWeekReservations,
@@ -14,8 +15,10 @@ type Props = { circleId: string; client: CarHttpClient }
 
 // 予約ページ: 週間カレンダーと予約フォーム。hooks / API の呼び出しはここだけで行う。
 export function ReservationsPage({ circleId, client }: Props) {
-  const { days, cars, reservations, loadError, createError, isSubmitting, create, prevWeek, nextWeek } =
-    useWeekReservations(circleId, client)
+  const {
+    days, cars, reservations, mine, loadError, createError, actionError, isSubmitting,
+    create, cancel, start, returnCar, prevWeek, nextWeek,
+  } = useWeekReservations(circleId, client)
 
   return (
     <Stack spacing={3}>
@@ -36,6 +39,14 @@ export function ReservationsPage({ circleId, client }: Props) {
           onSubmit={({ carId, start, end }) => void create(carId, start, end)}
         />
       )}
+      <MyReservations
+        cars={cars}
+        reservations={mine}
+        error={actionError}
+        onCancel={(id) => void cancel(id)}
+        onStart={(id) => void start(id)}
+        onReturn={(id, input) => void returnCar(id, input)}
+      />
     </Stack>
   )
 }

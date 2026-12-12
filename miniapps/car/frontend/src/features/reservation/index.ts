@@ -1,5 +1,6 @@
 export { ReservationForm } from './components/ReservationForm'
 export type { ReservationInput } from './components/ReservationForm'
+export { MyReservations } from './components/MyReservations'
 export { WeekCalendar } from './components/WeekCalendar'
 export { useWeekReservations } from './hooks/useWeekReservations'
-export type { Car, CarHttpClient, Reservation, ReservationStatus } from './types'
+export type { Car, CarHttpClient, Reservation, ReservationStatus, ReturnInput } from './types'
