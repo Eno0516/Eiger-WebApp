@@ -40,6 +40,14 @@ func NewApplyCircleUseCase(
 
 // Execute は指定サークルに visitor としてメンバーを追加し、admin に通知する。
 func (uc *ApplyCircleUseCase) Execute(ctx context.Context, input ApplyCircleInput) error {
+	// 初期登録（プロフィール入力）を終えた人だけが申請できる。
+	applicant, err := uc.userRepo.FindByID(ctx, input.UserID)
+	if err != nil && !errors.Is(err, apperrors.ErrNotFound) {
+		return err
+	}
+	if applicant == nil || !applicant.IsRegistered {
+		return apperrors.NewForbidden("registration is required to apply", nil)
+	}
 	circle, err := uc.circleRepo.FindByID(ctx, input.CircleID)
 	if err != nil {
 		return err

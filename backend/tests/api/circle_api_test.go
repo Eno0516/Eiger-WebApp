@@ -373,7 +373,11 @@ func TestApplyCircleAPI(t *testing.T) {
 				},
 			}
 			memberRepo := &mockCircleMemberRepoAPI{}
-			srv := newTestServer(t, apiTestConfig{circleRepo: circleRepo, circleMemberRepo: memberRepo})
+			srv := newTestServer(t, apiTestConfig{
+				circleRepo: circleRepo, circleMemberRepo: memberRepo,
+				userRepo:        &mockUserGetRepo{findByIDUser: &entity.User{ID: "user-1", IsRegistered: true}},
+				userProfileRepo: &mockUserProfileRepoAPI{},
+			})
 			defer srv.Close()
 			token := makeToken(t, "user-1", false)
 
@@ -386,6 +390,28 @@ func TestApplyCircleAPI(t *testing.T) {
 	})
 
 	t.Run("異常系", func(t *testing.T) {
+		t.Run("初期登録を終えていない場合 403 が返る", func(t *testing.T) {
+			// Arrange
+			srv := newTestServer(t, apiTestConfig{
+				circleRepo: &mockCircleRepoAPI{
+					findByIDFn: func(_ context.Context, id string) (*entity.Circle, error) {
+						return &entity.Circle{ID: id, Name: "サークルA"}, nil
+					},
+				},
+				circleMemberRepo: &mockCircleMemberRepoAPI{},
+				userRepo:         &mockUserGetRepo{findByIDUser: &entity.User{ID: "user-1", IsRegistered: false}},
+				userProfileRepo:  &mockUserProfileRepoAPI{},
+			})
+			defer srv.Close()
+			token := makeToken(t, "user-1", false)
+
+			// Act
+			resp := doRequest(t, http.MethodPost, srv.URL+"/api/v1/circles/"+testCircleID1+"/apply", token, nil)
+
+			// Assert
+			assert.Equal(t, http.StatusForbidden, resp.StatusCode)
+		})
+
 		t.Run("JWT がない場合 401 が返る", func(t *testing.T) {
 			// Arrange
 			srv := newTestServer(t, apiTestConfig{

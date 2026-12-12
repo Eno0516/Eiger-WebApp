@@ -35,7 +35,7 @@ func TestApplyCircleUseCase_NotifyAdmins(t *testing.T) {
 	users := newFakeUserRepo(
 		&entity.User{ID: "admin-1", LineUserID: "U-admin-1"},
 		&entity.User{ID: "admin-2", LineUserID: "U-admin-2"},
-		&entity.User{ID: "applicant", LineUserID: "U-applicant"},
+		&entity.User{ID: "applicant", LineUserID: "U-applicant", IsRegistered: true},
 	)
 	profiles := &fakeProfileRepo{names: map[string]string{"applicant": "たろう"}}
 
