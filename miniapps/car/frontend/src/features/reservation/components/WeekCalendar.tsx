@@ -62,6 +62,7 @@ export function WeekCalendar({ days, cars, reservations }: Props) {
                       }}
                     >
                       {timeLabelOnDay(r, d)}
+                      {r.memberName && <span> {r.memberName}</span>}
                     </Typography>
                   ))}
                 </TableCell>

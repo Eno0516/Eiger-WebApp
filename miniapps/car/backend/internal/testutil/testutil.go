@@ -65,6 +65,7 @@ type Env struct {
 	Locations    *memory.LocationReportRepository
 	Returns      *memory.ReturnRecorder
 	Members      *FakeDirectory
+	Names        FakeNames
 	Clock        FixedClock
 	IDs          *SeqID
 	Car          entity.Car
@@ -80,6 +81,7 @@ func NewEnv(t *testing.T) *Env {
 		Locations:    locations,
 		Returns:      memory.NewReturnRecorder(reservations, locations),
 		Members:      NewDirectory(),
+		Names:        FakeNames{Member1: "たろう", Member2: "はなこ"},
 		Clock:        FixedClock{T: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)},
 		IDs:          &SeqID{},
 		Car:          entity.Car{ID: CarID, CircleID: CircleID, Name: "サークルカー", PlateNumber: "品川 300 あ 12-34", Available: true},
@@ -128,4 +130,17 @@ func (e *Env) SeedInUse(t *testing.T, memberID string, startH, endH int) entity.
 		t.Fatal(err)
 	}
 	return r
+}
+
+// FakeNames は、本体が実装する「メンバーの表示名」の fake。
+type FakeNames map[string]string
+
+func (n FakeNames) DisplayNames(_ context.Context, ids []string) (map[string]string, error) {
+	out := map[string]string{}
+	for _, id := range ids {
+		if name, ok := n[id]; ok {
+			out[id] = name
+		}
+	}
+	return out, nil
 }

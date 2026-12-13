@@ -34,7 +34,7 @@ func newFixture(t *testing.T) fixture {
 			t.Fatal(err)
 		}
 	}
-	mounts, err := miniapp.Mounts(context.Background(), nil, members)
+	mounts, err := miniapp.Mounts(context.Background(), nil, members, memrepo.NewUserProfileRepository())
 	if err != nil {
 		t.Fatalf("ミニアプリを組み立てられるはず: %v", err)
 	}

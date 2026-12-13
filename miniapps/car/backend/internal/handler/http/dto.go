@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/domain/entity"
+	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/usecase/reservation"
 )
 
 type carJSON struct {
@@ -25,6 +26,12 @@ type reservationJSON struct {
 	DistanceKm int        `json:"distanceKm"`
 	ReturnNote string     `json:"returnNote,omitempty"`
 	ReturnedAt *time.Time `json:"returnedAt,omitempty"`
+}
+
+// calendarEntryJSON は、カレンダー用。予約に、予約した人の表示名を足す。
+type calendarEntryJSON struct {
+	reservationJSON
+	MemberName string `json:"memberName,omitempty"`
 }
 
 type locationJSON struct {
@@ -58,6 +65,14 @@ func toLocationJSON(l entity.LocationReport) locationJSON {
 		CarID: l.CarID, ReservationID: l.ReservationID, MemberID: l.MemberID,
 		Link: l.Link.String(), Note: l.Note, ReportedAt: l.ReportedAt,
 	}
+}
+
+func toCalendarJSON(list []reservation.CalendarEntry) []calendarEntryJSON {
+	out := make([]calendarEntryJSON, 0, len(list))
+	for _, e := range list {
+		out = append(out, calendarEntryJSON{reservationJSON: toReservationJSON(e.Reservation), MemberName: e.MemberName})
+	}
+	return out
 }
 
 func toCarsJSON(cars []entity.Car) []carJSON {
