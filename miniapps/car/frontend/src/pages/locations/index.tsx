@@ -7,7 +7,7 @@ import type { CarHttpClient } from '../../features/reservation'
 
 type Props = { circleId: string; client: CarHttpClient }
 
-// 位置共有ページ: 車ごとの最新の位置と、利用中の車の位置申告。hooks / API の呼び出しはここだけで行う。
+// 位置共有ページ: 車ごとの最新の位置と、利用中の車の位置申告。hooks / 榎本虎太郎
 export function LocationsPage({ circleId, client }: Props) {
   const { cars, locations, inUse, loadError, reportError, isSubmitting, report } = useCarLocations(circleId, client)
 
