@@ -35,7 +35,7 @@ func (failingDirectory) IsMember(context.Context, string, string) (bool, error) 
 func newHandler(e *testutil.Env, dir membership.Directory) http.Handler {
 	return httphandler.New(httphandler.UseCases{
 		ListCars:          car.NewList(e.Cars, dir),
-		CreateReservation: reservation.NewCreate(e.Cars, e.Reservations, dir, e.Clock, e.IDs),
+		CreateReservation: reservation.NewCreate(e.Cars, e.Reservations, dir, e.Clock, e.IDs, e.Notifier),
 		CancelReservation: reservation.NewCancel(e.Reservations, dir),
 		StartReservation:  reservation.NewStart(e.Reservations, dir),
 		ReturnReservation: reservation.NewReturn(e.Reservations, e.Returns, dir, e.Clock),

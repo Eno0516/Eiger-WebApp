@@ -19,6 +19,7 @@ import (
 	carusecase "github.com/enoro/eiger-webapp/miniapps/car/backend/internal/usecase/car"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/usecase/membership"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/usecase/location"
+	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/usecase/port"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/usecase/reservation"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/migrations"
 )
@@ -40,12 +41,21 @@ type Identity interface {
 	MemberID(r *http.Request) (memberID string, ok bool)
 }
 
+// AdjacentNotice / AdjacentNotifier は、同じ車の前後 3 時間以内に別の予約があるとき、双方への通知を本体に頼むための型。
+// 宛先(LINE など)の解決と文面は本体が持つ。
+type (
+	AdjacentNotice   = port.AdjacentNotice
+	AdjacentNotifier = port.AdjacentNotifier
+)
+
 // Deps は、本体がミニアプリに渡すもの。
 type Deps struct {
 	Members  MemberDirectory
 	Identity Identity
 	// Names が nil の場合、カレンダーに予約した人の名前は出ない。
 	Names MemberNames
+	// Notifier が nil の場合、前後に予約があっても通知は送らない。
+	Notifier AdjacentNotifier
 	// DB が nil の場合は、memory(再起動で消える)で動く。開発・デモ用。
 	// 本番は、先に Migrate を実行した DB を渡すこと。
 	DB *pgxpool.Pool
@@ -82,12 +92,16 @@ func NewHandler(deps Deps) http.Handler {
 	if deps.Names != nil {
 		names = deps.Names
 	}
+	var notifier port.AdjacentNotifier = port.NopNotifier{}
+	if deps.Notifier != nil {
+		notifier = deps.Notifier
+	}
 	clock := system.Clock{}
 	ids := system.RandomID{}
 
 	return httphandler.New(httphandler.UseCases{
 		ListCars:          carusecase.NewList(cars, deps.Members),
-		CreateReservation: reservation.NewCreate(cars, reservations, deps.Members, clock, ids),
+		CreateReservation: reservation.NewCreate(cars, reservations, deps.Members, clock, ids, notifier),
 		CancelReservation: reservation.NewCancel(reservations, deps.Members),
 		StartReservation:  reservation.NewStart(reservations, deps.Members),
 		ReturnReservation: reservation.NewReturn(reservations, returns, deps.Members, clock),

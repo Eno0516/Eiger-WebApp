@@ -147,7 +147,11 @@ func run() error {
 	})
 
 	// ── Mini apps ────────────────────────────────────────────────────────────
-	mounts, err := miniapp.Mounts(ctx, db, circleMemberRepo, userProfileRepo)
+	var miniappOpts []miniapp.Option
+	if lineClient != nil {
+		miniappOpts = append(miniappOpts, miniapp.WithLineNotifier(userRepo, lineClient, log))
+	}
+	mounts, err := miniapp.Mounts(ctx, db, circleMemberRepo, userProfileRepo, miniappOpts...)
 	if err != nil {
 		return fmt.Errorf("mount miniapps: %w", err)
 	}

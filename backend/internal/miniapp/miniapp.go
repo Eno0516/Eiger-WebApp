@@ -9,6 +9,7 @@ import (
 	"net/http"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/rs/zerolog"
 
 	car "github.com/enoro/eiger-webapp/miniapps/car/backend"
 
@@ -24,16 +25,42 @@ import (
 //
 // 載せ先のルーターは、ミニアプリを JWTAuth の内側に置く(NewRouter)。
 // ミニアプリは、そこで本体が検証した本人の情報を、host 経由で受け取る。
-func Mounts(ctx context.Context, db *pgxpool.Pool, members domainrepo.CircleMemberRepository, profiles domainrepo.UserProfileRepository) ([]httphandler.Mount, error) {
+func Mounts(ctx context.Context, db *pgxpool.Pool, members domainrepo.CircleMemberRepository, profiles domainrepo.UserProfileRepository, opts ...Option) ([]httphandler.Mount, error) {
+	var o options
+	for _, opt := range opts {
+		opt(&o)
+	}
 	if db != nil {
 		if err := car.Migrate(ctx, db); err != nil {
 			return nil, fmt.Errorf("migrate car: %w", err)
 		}
 	}
 	h := host{members: members, profiles: profiles}
+	var notifier car.AdjacentNotifier
+	if o.line != nil {
+		notifier = adjacentNotifier{users: o.line.users, profiles: profiles, pusher: o.line.pusher, log: o.line.log}
+	}
 	return []httphandler.Mount{
-		{Name: "car", Handler: car.NewHandler(car.Deps{Members: h, Identity: h, Names: h, DB: db})},
+		{Name: "car", Handler: car.NewHandler(car.Deps{Members: h, Identity: h, Names: h, Notifier: notifier, DB: db})},
 	}, nil
+}
+
+type options struct{ line *lineNotify }
+
+type lineNotify struct {
+	users  domainrepo.UserRepository
+	pusher Pusher
+	log    zerolog.Logger
+}
+
+// Option は、Mounts の任意の設定。
+type Option func(*options)
+
+// WithLineNotifier は、車の予約の前後通知を、LINE の push で送るようにする。指定しなければ通知は送らない。
+func WithLineNotifier(users domainrepo.UserRepository, pusher Pusher, log zerolog.Logger) Option {
+	return func(o *options) {
+		o.line = &lineNotify{users: users, pusher: pusher, log: log}
+	}
 }
 
 // host は、ミニアプリが求める3つの interface(Identity / MemberDirectory / MemberNames)を、本体の認証とサークル管理で実装する。

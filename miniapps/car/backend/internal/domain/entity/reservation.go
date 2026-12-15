@@ -117,3 +117,25 @@ func (r *Reservation) requireOwner(by string) error {
 	}
 	return nil
 }
+
+// AdjacentReservations は、予約 target の直前・直後で、window 以内に始まる/終わる別の予約を返す(無ければ nil)。
+// 直前 = target の開始以前に終わる予約のうち最も近いもの。直後 = target の終了以後に始まる予約のうち最も近いもの。
+// target と同じ車の、時間帯を押さえている予約だけが対象。
+func AdjacentReservations(target Reservation, others []Reservation, window time.Duration) (prev, next *Reservation) {
+	for i := range others {
+		o := others[i]
+		if o.ID == target.ID || o.CarID != target.CarID || !o.Status.OccupiesCar() {
+			continue
+		}
+		if !o.Period.End().After(target.Period.Start()) {
+			if target.Period.Start().Sub(o.Period.End()) <= window && (prev == nil || o.Period.End().After(prev.Period.End())) {
+				prev = &o
+			}
+		} else if !o.Period.Start().Before(target.Period.End()) {
+			if o.Period.Start().Sub(target.Period.End()) <= window && (next == nil || o.Period.Start().Before(next.Period.Start())) {
+				next = &o
+			}
+		}
+	}
+	return prev, next
+}

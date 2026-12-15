@@ -11,6 +11,7 @@ import (
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/domain/entity"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/domain/valueobject"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/repository/memory"
+	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/usecase/port"
 )
 
 const (
@@ -66,6 +67,7 @@ type Env struct {
 	Returns      *memory.ReturnRecorder
 	Members      *FakeDirectory
 	Names        FakeNames
+	Notifier     *FakeNotifier
 	Clock        FixedClock
 	IDs          *SeqID
 	Car          entity.Car
@@ -82,6 +84,7 @@ func NewEnv(t *testing.T) *Env {
 		Returns:      memory.NewReturnRecorder(reservations, locations),
 		Members:      NewDirectory(),
 		Names:        FakeNames{Member1: "たろう", Member2: "はなこ"},
+		Notifier:     &FakeNotifier{},
 		Clock:        FixedClock{T: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)},
 		IDs:          &SeqID{},
 		Car:          entity.Car{ID: CarID, CircleID: CircleID, Name: "サークルカー", PlateNumber: "品川 300 あ 12-34", Available: true},
@@ -143,4 +146,22 @@ func (n FakeNames) DisplayNames(_ context.Context, ids []string) (map[string]str
 		}
 	}
 	return out, nil
+}
+
+// FakeNotifier は、「前後に予約がある」通知を、送らずに記録する fake。
+type FakeNotifier struct{ Sent []port.AdjacentNotice }
+
+func (n *FakeNotifier) NotifyAdjacent(_ context.Context, notice port.AdjacentNotice) {
+	n.Sent = append(n.Sent, notice)
+}
+
+// To は、memberID 宛に記録された通知を返す。
+func (n *FakeNotifier) To(memberID string) []port.AdjacentNotice {
+	var out []port.AdjacentNotice
+	for _, s := range n.Sent {
+		if s.RecipientID == memberID {
+			out = append(out, s)
+		}
+	}
+	return out
 }

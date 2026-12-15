@@ -233,3 +233,79 @@ func TestReservation_Return(t *testing.T) {
 		}
 	})
 }
+
+func TestAdjacentReservations(t *testing.T) {
+	const window = 3 * time.Hour
+	// target は 10〜12 時間後。他の予約を hours 指定で作る。
+	target, err := entity.NewReservation("target", availableCar(), "member-1", period(t, 10, 12), nil, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := func(id string, startH, endH int, status entity.ReservationStatus) entity.Reservation {
+		r, err := entity.NewReservation(id, availableCar(), "member-2", period(t, startH, endH), nil, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Status = status
+		return r
+	}
+
+	t.Run("直前の予約の終了から開始まで 3 時間以内なら、直前として見つかる", func(t *testing.T) {
+		prev, next := entity.AdjacentReservations(target, []entity.Reservation{other("p", 5, 7, entity.StatusReserved)}, window)
+		if prev == nil || prev.ID != "p" || next != nil {
+			t.Errorf("直前だけ見つかるはず: prev=%v next=%v", prev, next)
+		}
+	})
+
+	t.Run("直後の予約の開始が終了から 3 時間以内なら、直後として見つかる", func(t *testing.T) {
+		prev, next := entity.AdjacentReservations(target, []entity.Reservation{other("n", 15, 17, entity.StatusReserved)}, window)
+		if next == nil || next.ID != "n" || prev != nil {
+			t.Errorf("直後だけ見つかるはず: prev=%v next=%v", prev, next)
+		}
+	})
+
+	t.Run("ちょうど 3 時間なら含み、3 時間を超えると含まない", func(t *testing.T) {
+		prev, next := entity.AdjacentReservations(target, []entity.Reservation{
+			other("p", 4, 7, entity.StatusReserved),   // 終了 7 → 開始 10 まで 3 時間
+			other("n", 15, 17, entity.StatusReserved), // 終了 12 → 開始 15 まで 3 時間
+		}, window)
+		if prev == nil || next == nil {
+			t.Errorf("ちょうど 3 時間は含むはず: prev=%v next=%v", prev, next)
+		}
+		prev, next = entity.AdjacentReservations(target, []entity.Reservation{
+			other("p", 4, 6, entity.StatusReserved),   // 4 時間空く
+			other("n", 16, 18, entity.StatusReserved), // 4 時間空く
+		}, window)
+		if prev != nil || next != nil {
+			t.Errorf("3 時間を超えたら見つからないはず: prev=%v next=%v", prev, next)
+		}
+	})
+
+	t.Run("隣り合う予約が複数あれば、いちばん近いものを選ぶ", func(t *testing.T) {
+		prev, next := entity.AdjacentReservations(target, []entity.Reservation{
+			other("p-far", 5, 6, entity.StatusReserved), other("p-near", 7, 9, entity.StatusReserved),
+			other("n-far", 16, 17, entity.StatusReserved), other("n-near", 13, 14, entity.StatusReserved),
+		}, window)
+		if prev == nil || prev.ID != "p-near" || next == nil || next.ID != "n-near" {
+			t.Errorf("近い方を選ぶはず: prev=%v next=%v", prev, next)
+		}
+	})
+
+	t.Run("キャンセル済み・返却済みの予約は対象にしない", func(t *testing.T) {
+		prev, next := entity.AdjacentReservations(target, []entity.Reservation{
+			other("p", 5, 7, entity.StatusCancelled), other("n", 13, 14, entity.StatusReturned),
+		}, window)
+		if prev != nil || next != nil {
+			t.Errorf("見つからないはず: prev=%v next=%v", prev, next)
+		}
+	})
+
+	t.Run("別の車の予約は対象にしない", func(t *testing.T) {
+		o := other("p", 5, 7, entity.StatusReserved)
+		o.CarID = "car-2"
+		prev, _ := entity.AdjacentReservations(target, []entity.Reservation{o}, window)
+		if prev != nil {
+			t.Errorf("見つからないはず: %v", prev)
+		}
+	})
+}

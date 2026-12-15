@@ -12,7 +12,7 @@ import (
 )
 
 func newCreate(e *testutil.Env) *reservation.CreateUseCase {
-	return reservation.NewCreate(e.Cars, e.Reservations, e.Members, e.Clock, e.IDs)
+	return reservation.NewCreate(e.Cars, e.Reservations, e.Members, e.Clock, e.IDs, e.Notifier)
 }
 
 func TestCreate(t *testing.T) {
@@ -87,6 +87,92 @@ func TestCreate(t *testing.T) {
 		list, _ := e.Reservations.ListByCarInRange(ctx, testutil.CarID, e.Period(t, 0, 10))
 		if len(list) != 1 {
 			t.Errorf("予約は最初の 1 件だけのはず: %d 件", len(list))
+		}
+	})
+}
+
+func TestCreate_前後の予約への通知(t *testing.T) {
+	ctx := context.Background()
+	create := func(e *testutil.Env, member string, startH, endH int) {
+		t.Helper()
+		if _, err := newCreate(e).Execute(ctx, reservation.CreateInput{
+			CarID: testutil.CarID, MemberID: member, Start: e.After(startH), End: e.After(endH),
+		}); err != nil {
+			t.Fatalf("予約できるはず: %v", err)
+		}
+	}
+
+	t.Run("直後 3 時間以内に別の人の予約があると、先に借りる人には「次の人」、後の人には「直前の人」が通知される", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		e.SeedReservation(t, testutil.Member2, 14, 16)
+		create(e, testutil.Member1, 10, 12)
+
+		first := e.Notifier.To(testutil.Member1)
+		if len(first) != 1 || first[0].OtherID != testutil.Member2 || !first[0].OtherIsNext ||
+			!first[0].OtherStart.Equal(e.After(14)) || !first[0].OtherEnd.Equal(e.After(16)) || first[0].CarName != e.Car.Name {
+			t.Errorf("先の人には、次の人(member-2 の 14〜16 時)が通知されるはず: %+v", first)
+		}
+		second := e.Notifier.To(testutil.Member2)
+		if len(second) != 1 || second[0].OtherID != testutil.Member1 || second[0].OtherIsNext ||
+			!second[0].OtherStart.Equal(e.After(10)) || !second[0].OtherEnd.Equal(e.After(12)) {
+			t.Errorf("後の人には、直前の人(member-1 の 10〜12 時)が通知されるはず: %+v", second)
+		}
+	})
+
+	t.Run("直前 3 時間以内に別の人の予約があると、新しく予約した人が「後の人」として双方に通知される", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		e.SeedReservation(t, testutil.Member2, 2, 4)
+		create(e, testutil.Member1, 6, 8)
+
+		if got := e.Notifier.To(testutil.Member2); len(got) != 1 || got[0].OtherID != testutil.Member1 || !got[0].OtherIsNext {
+			t.Errorf("先の人(member-2)に、次の人が通知されるはず: %+v", got)
+		}
+		if got := e.Notifier.To(testutil.Member1); len(got) != 1 || got[0].OtherID != testutil.Member2 || got[0].OtherIsNext {
+			t.Errorf("後の人(member-1)に、直前の人が通知されるはず: %+v", got)
+		}
+	})
+
+	t.Run("前後 3 時間以内に予約がなければ、誰にも通知しない", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		e.SeedReservation(t, testutil.Member2, 20, 22)
+		create(e, testutil.Member1, 10, 12)
+		if len(e.Notifier.Sent) != 0 {
+			t.Errorf("通知されないはず: %+v", e.Notifier.Sent)
+		}
+	})
+
+	t.Run("前後の予約が同じ人のものなら、通知しない", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		e.SeedReservation(t, testutil.Member1, 14, 16)
+		create(e, testutil.Member1, 10, 12)
+		if len(e.Notifier.Sent) != 0 {
+			t.Errorf("通知されないはず: %+v", e.Notifier.Sent)
+		}
+	})
+
+	t.Run("キャンセル済みの予約は、前後にあっても通知の対象にならない", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		r := e.SeedReservation(t, testutil.Member2, 14, 16)
+		if err := r.Cancel(testutil.Member2); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.Reservations.Save(ctx, r); err != nil {
+			t.Fatal(err)
+		}
+		create(e, testutil.Member1, 10, 12)
+		if len(e.Notifier.Sent) != 0 {
+			t.Errorf("通知されないはず: %+v", e.Notifier.Sent)
+		}
+	})
+
+	t.Run("予約に失敗したときは、通知しない", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		e.SeedReservation(t, testutil.Member2, 10, 12)
+		_, err := newCreate(e).Execute(ctx, reservation.CreateInput{
+			CarID: testutil.CarID, MemberID: testutil.Member1, Start: e.After(11), End: e.After(13),
+		})
+		if !errors.Is(err, domain.ErrReservationConflict) || len(e.Notifier.Sent) != 0 {
+			t.Errorf("重複で失敗し、通知もされないはず: err=%v sent=%+v", err, e.Notifier.Sent)
 		}
 	})
 }
