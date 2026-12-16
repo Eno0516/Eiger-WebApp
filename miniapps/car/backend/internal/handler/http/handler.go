@@ -22,15 +22,16 @@ type Identity interface {
 }
 
 type UseCases struct {
-	ListCars          *car.ListUseCase
-	CreateReservation *reservation.CreateUseCase
-	CancelReservation *reservation.CancelUseCase
-	StartReservation  *reservation.StartUseCase
-	ReturnReservation *reservation.ReturnUseCase
-	ListByRange       *reservation.ListByRangeUseCase
-	ListMine          *reservation.ListMineUseCase
-	ReportLocation    *location.ReportUseCase
-	GetLocation       *location.GetUseCase
+	ListCars              *car.ListUseCase
+	CreateReservation     *reservation.CreateUseCase
+	CancelReservation     *reservation.CancelUseCase
+	RescheduleReservation *reservation.RescheduleUseCase
+	StartReservation      *reservation.StartUseCase
+	ReturnReservation     *reservation.ReturnUseCase
+	ListByRange           *reservation.ListByRangeUseCase
+	ListMine              *reservation.ListMineUseCase
+	ReportLocation        *location.ReportUseCase
+	GetLocation           *location.GetUseCase
 }
 
 type handler struct {
@@ -48,6 +49,7 @@ func New(uc UseCases, id Identity) http.Handler {
 	mux.HandleFunc("POST /cars/{carID}/reservations", h.authed(h.createReservation))
 	mux.HandleFunc("GET /cars/{carID}/location", h.authed(h.getLocation))
 	mux.HandleFunc("POST /reservations/{id}/cancel", h.authed(h.cancelReservation))
+	mux.HandleFunc("POST /reservations/{id}/reschedule", h.authed(h.rescheduleReservation))
 	mux.HandleFunc("POST /reservations/{id}/start", h.authed(h.startReservation))
 	mux.HandleFunc("POST /reservations/{id}/return", h.authed(h.returnReservation))
 	mux.HandleFunc("POST /reservations/{id}/location", h.authed(h.reportLocation))
@@ -129,6 +131,24 @@ func (h *handler) createReservation(w http.ResponseWriter, r *http.Request, memb
 
 func (h *handler) cancelReservation(w http.ResponseWriter, r *http.Request, memberID string) {
 	res, err := h.uc.CancelReservation.Execute(r.Context(), reservation.CancelInput{ReservationID: r.PathValue("id"), MemberID: memberID})
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toReservationJSON(res))
+}
+
+func (h *handler) rescheduleReservation(w http.ResponseWriter, r *http.Request, memberID string) {
+	var req struct {
+		Start time.Time `json:"start"`
+		End   time.Time `json:"end"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	res, err := h.uc.RescheduleReservation.Execute(r.Context(), reservation.RescheduleInput{
+		ReservationID: r.PathValue("id"), MemberID: memberID, Start: req.Start, End: req.End,
+	})
 	if err != nil {
 		writeError(w, r, err)
 		return

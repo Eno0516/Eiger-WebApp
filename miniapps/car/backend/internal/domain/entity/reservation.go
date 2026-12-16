@@ -139,3 +139,25 @@ func AdjacentReservations(target Reservation, others []Reservation, window time.
 	}
 	return prev, next
 }
+
+// Reschedule は、予約済みの予約の日時を直す。予約した本人のみ、予約済みの状態でのみ可能。
+// existing には、同じ車の既存の予約を渡す(この予約自身が含まれていてもよい。自分自身とは重複とみなさない)。
+// now は現在時刻(ドメインは時計を持たない)。
+func (r *Reservation) Reschedule(by string, period valueobject.TimeRange, existing []Reservation, now time.Time) error {
+	if err := r.requireOwner(by); err != nil {
+		return err
+	}
+	if r.Status != StatusReserved {
+		return domain.ErrInvalidStatus
+	}
+	if period.Start().Before(now) {
+		return domain.ErrPastPeriod
+	}
+	for _, e := range existing {
+		if e.ID != r.ID && e.CarID == r.CarID && e.Status.OccupiesCar() && e.Period.Overlaps(period) {
+			return domain.ErrReservationConflict
+		}
+	}
+	r.Period = period
+	return nil
+}

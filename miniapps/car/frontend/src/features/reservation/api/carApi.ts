@@ -21,6 +21,12 @@ export function createCarApi(client: CarHttpClient) {
     async cancel(reservationId: string): Promise<Reservation> {
       return (await client.post(`/reservations/${reservationId}/cancel`)) as Reservation
     },
+    async reschedule(reservationId: string, start: Date, end: Date): Promise<Reservation> {
+      return (await client.post(`/reservations/${reservationId}/reschedule`, {
+        start: start.toISOString(),
+        end: end.toISOString(),
+      })) as Reservation
+    },
     async start(reservationId: string): Promise<Reservation> {
       return (await client.post(`/reservations/${reservationId}/start`)) as Reservation
     },

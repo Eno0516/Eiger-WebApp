@@ -68,40 +68,40 @@ func (uc *CreateUseCase) Execute(ctx context.Context, in CreateInput) (entity.Re
 	if err := uc.reservations.Save(ctx, res); err != nil {
 		return entity.Reservation{}, err
 	}
-	uc.notifyAdjacent(ctx, car, res)
+	notifyAdjacent(ctx, uc.reservations, uc.notifier, car, res)
 	return res, nil
 }
 
-// notifyAdjacent は、新しい予約の直前・直後(AdjacentWindow 以内)に別の人の予約があれば、双方に知らせる。
+// notifyAdjacent は、新しい(または日時を直した)予約の直前・直後(AdjacentWindow 以内)に別の人の予約があれば、双方に知らせる。
 // 探すのは付随的な処理なので、失敗しても予約は成功のままにする。
-func (uc *CreateUseCase) notifyAdjacent(ctx context.Context, car entity.Car, res entity.Reservation) {
+func notifyAdjacent(ctx context.Context, reservations repository.ReservationRepository, notifier port.AdjacentNotifier, car entity.Car, res entity.Reservation) {
 	around, err := valueobject.NewTimeRange(res.Period.Start().Add(-AdjacentWindow), res.Period.End().Add(AdjacentWindow))
 	if err != nil {
 		return
 	}
-	others, err := uc.reservations.ListByCarInRange(ctx, car.ID, around)
+	others, err := reservations.ListByCarInRange(ctx, car.ID, around)
 	if err != nil {
 		return
 	}
 	prev, next := entity.AdjacentReservations(res, others, AdjacentWindow)
 	if prev != nil {
-		uc.notifyPair(ctx, car, *prev, res)
+		notifyPair(ctx, notifier, car, *prev, res)
 	}
 	if next != nil {
-		uc.notifyPair(ctx, car, res, *next)
+		notifyPair(ctx, notifier, car, res, *next)
 	}
 }
 
 // notifyPair は、先に借りる人(first)と次に借りる人(second)の双方に、相手の情報を知らせる。同じ人どうしなら何もしない。
-func (uc *CreateUseCase) notifyPair(ctx context.Context, car entity.Car, first, second entity.Reservation) {
+func notifyPair(ctx context.Context, notifier port.AdjacentNotifier, car entity.Car, first, second entity.Reservation) {
 	if first.MemberID == second.MemberID {
 		return
 	}
-	uc.notifier.NotifyAdjacent(ctx, port.AdjacentNotice{
+	notifier.NotifyAdjacent(ctx, port.AdjacentNotice{
 		CarName: car.Name, RecipientID: first.MemberID, OtherID: second.MemberID, OtherIsNext: true,
 		OtherStart: second.Period.Start(), OtherEnd: second.Period.End(),
 	})
-	uc.notifier.NotifyAdjacent(ctx, port.AdjacentNotice{
+	notifier.NotifyAdjacent(ctx, port.AdjacentNotice{
 		CarName: car.Name, RecipientID: second.MemberID, OtherID: first.MemberID, OtherIsNext: false,
 		OtherStart: first.Period.Start(), OtherEnd: first.Period.End(),
 	})

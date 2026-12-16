@@ -17,7 +17,7 @@ type Props = { circleId: string; client: CarHttpClient }
 export function ReservationsPage({ circleId, client }: Props) {
   const {
     days, cars, reservations, mine, loadError, createError, actionError, isSubmitting,
-    create, cancel, start, returnCar, prevWeek, nextWeek,
+    create, cancel, reschedule, start, returnCar, prevWeek, nextWeek,
   } = useWeekReservations(circleId, client)
 
   return (
@@ -44,6 +44,7 @@ export function ReservationsPage({ circleId, client }: Props) {
         reservations={mine}
         error={actionError}
         onCancel={(id) => void cancel(id)}
+        onReschedule={(id, start, end) => void reschedule(id, start, end)}
         onStart={(id) => void start(id)}
         onReturn={(id, input) => void returnCar(id, input)}
       />

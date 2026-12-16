@@ -309,3 +309,61 @@ func TestAdjacentReservations(t *testing.T) {
 		}
 	})
 }
+
+func TestReschedule(t *testing.T) {
+	t.Run("本人は、予約済みの予約の日時を直せる", func(t *testing.T) {
+		r := newReserved(t)
+		if err := r.Reschedule("member-1", period(t, 5, 7), nil, now); err != nil {
+			t.Fatalf("直せるはず: %v", err)
+		}
+		if !r.Period.Start().Equal(after(5)) || !r.Period.End().Equal(after(7)) || r.Status != entity.StatusReserved {
+			t.Errorf("日時だけが変わるはず: %+v", r)
+		}
+	})
+
+	t.Run("自分の元の時間帯と重なる日時には直せる", func(t *testing.T) {
+		r := newReserved(t) // 1〜3 時間後
+		if err := r.Reschedule("member-1", period(t, 2, 5), []entity.Reservation{r}, now); err != nil {
+			t.Errorf("自分自身とは重複しないはず: %v", err)
+		}
+	})
+
+	t.Run("別の予約と重なる日時には直せず、元の日時のまま", func(t *testing.T) {
+		r := newReserved(t)
+		other, err := entity.NewReservation("res-2", availableCar(), "member-2", period(t, 5, 8), nil, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = r.Reschedule("member-1", period(t, 6, 9), []entity.Reservation{other}, now)
+		if !errors.Is(err, domain.ErrReservationConflict) {
+			t.Fatalf("ErrReservationConflict を期待: %v", err)
+		}
+		if !r.Period.Start().Equal(after(1)) {
+			t.Errorf("元の日時のままのはず: %+v", r.Period)
+		}
+	})
+
+	t.Run("本人以外は直せない", func(t *testing.T) {
+		r := newReserved(t)
+		if err := r.Reschedule("member-2", period(t, 5, 7), nil, now); !errors.Is(err, domain.ErrNotOwner) {
+			t.Errorf("ErrNotOwner を期待: %v", err)
+		}
+	})
+
+	t.Run("利用中・返却済み・キャンセル済みの予約は直せない", func(t *testing.T) {
+		for _, st := range []entity.ReservationStatus{entity.StatusInUse, entity.StatusReturned, entity.StatusCancelled} {
+			r := newReserved(t)
+			r.Status = st
+			if err := r.Reschedule("member-1", period(t, 5, 7), nil, now); !errors.Is(err, domain.ErrInvalidStatus) {
+				t.Errorf("%s は ErrInvalidStatus を期待: %v", st, err)
+			}
+		}
+	})
+
+	t.Run("過去から始まる日時には直せない", func(t *testing.T) {
+		r := newReserved(t)
+		if err := r.Reschedule("member-1", period(t, -1, 2), nil, now); !errors.Is(err, domain.ErrPastPeriod) {
+			t.Errorf("ErrPastPeriod を期待: %v", err)
+		}
+	})
+}
