@@ -134,6 +134,20 @@ func RunReservationRepositoryContract(t *testing.T, newRepo func(t *testing.T) r
 		}
 	})
 
+	t.Run("既存の予約を別の予約と重なる日時に更新すると保存できず、元の日時のまま", func(t *testing.T) {
+		repo := newRepo(t)
+		mustSave(t, repo, spec{"r1", "car-1", "circle-1", "m1", 10, 12, entity.StatusReserved})
+		mustSave(t, repo, spec{"r2", "car-1", "circle-1", "m2", 14, 16, entity.StatusReserved})
+		err := save(t, repo, spec{"r2", "car-1", "circle-1", "m2", 11, 15, entity.StatusReserved})
+		if !errors.Is(err, domain.ErrReservationConflict) {
+			t.Fatalf("ErrReservationConflict を期待: %v", err)
+		}
+		got, _ := repo.FindByID(ctx, "r2")
+		if !got.Period.Start().Equal(base.Add(14 * time.Hour)) {
+			t.Errorf("元の日時のままのはず: %+v", got.Period)
+		}
+	})
+
 	t.Run("車の予約を、期間と重なるものだけで取得できる(接しているだけは含まない)", func(t *testing.T) {
 		repo := newRepo(t)
 		mustSave(t, repo, spec{"in", "car-1", "circle-1", "m1", 10, 12, entity.StatusReserved})
