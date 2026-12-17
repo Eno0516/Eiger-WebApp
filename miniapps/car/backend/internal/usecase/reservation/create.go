@@ -79,7 +79,10 @@ func (uc *CreateUseCase) Execute(ctx context.Context, in CreateInput) (entity.Re
 // notifyAdjacent は、新しい予約の直前・直後(AdjacentWindow 以内)に別の人の予約があれば、双方に知らせる。
 // 探すのは付随的な処理なので、失敗しても予約は成功のままにする。
 func (uc *CreateUseCase) notifyAdjacent(ctx context.Context, car entity.Car, res entity.Reservation) {
-	around, err := valueobject.NewTimeRange(res.Period.Start().Add(-AdjacentWindow), res.Period.End().Add(AdjacentWindow))
+	// 期間の重なりは半開区間なので、ちょうど AdjacentWindow だけ離れた予約を拾えるよう、少し広げて取る。
+	// 3 時間以内かどうかの判定は、AdjacentReservations が行う。
+	margin := AdjacentWindow + time.Minute
+	around, err := valueobject.NewTimeRange(res.Period.Start().Add(-margin), res.Period.End().Add(margin))
 	if err != nil {
 		return
 	}
