@@ -17,6 +17,8 @@ export type Reservation = {
   start: string
   end: string
   status: ReservationStatus
+  // 予約した人の表示名。カレンダー用の一覧でだけ付く（分からなければ無い）。
+  memberName?: string
   distanceKm?: number
   returnNote?: string
   returnedAt?: string

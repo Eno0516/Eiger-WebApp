@@ -35,11 +35,11 @@ func (failingDirectory) IsMember(context.Context, string, string) (bool, error) 
 func newHandler(e *testutil.Env, dir membership.Directory) http.Handler {
 	return httphandler.New(httphandler.UseCases{
 		ListCars:          car.NewList(e.Cars, dir),
-		CreateReservation: reservation.NewCreate(e.Cars, e.Reservations, dir, e.Clock, e.IDs),
+		CreateReservation: reservation.NewCreate(e.Cars, e.Reservations, dir, e.Names, e.Grades, e.Clock, e.IDs, e.Messenger),
 		CancelReservation: reservation.NewCancel(e.Reservations, dir),
 		StartReservation:  reservation.NewStart(e.Reservations, dir),
 		ReturnReservation: reservation.NewReturn(e.Reservations, e.Returns, dir, e.Clock),
-		ListByRange:       reservation.NewListByRange(e.Reservations, dir),
+		ListByRange:       reservation.NewListByRange(e.Reservations, dir, e.Names),
 		ListMine:          reservation.NewListMine(e.Reservations, dir),
 		ReportLocation:    location.NewReport(e.Reservations, e.Locations, dir, e.Clock),
 		GetLocation:       location.NewGet(e.Cars, e.Locations, dir),
@@ -175,6 +175,9 @@ func TestCalendar(t *testing.T) {
 		list, _ := body["reservations"].([]any)
 		if len(list) != 1 {
 			t.Errorf("期間内の 1 件のはず: %v", body)
+		}
+		if first, _ := list[0].(map[string]any); first["memberName"] != "はなこ" {
+			t.Errorf("予約した人の表示名が付くはず: %v", first)
 		}
 	})
 

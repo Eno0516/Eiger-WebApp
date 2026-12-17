@@ -40,6 +40,20 @@ describe('WeekCalendar', () => {
     expect(within(other).queryByText('10:00–12:30')).not.toBeInTheDocument()
   })
 
+  it('予約には、予約した人の表示名を添える', () => {
+    render(<WeekCalendar days={days} cars={cars} reservations={[reservation({ memberName: 'たろう' })]} />)
+
+    const row = screen.getByRole('row', { name: /プリウス/ })
+    expect(within(row).getByText('たろう')).toBeInTheDocument()
+    expect(within(row).getByText('10:00–12:30')).toBeInTheDocument()
+  })
+
+  it('表示名が分からない予約は、時間帯だけを表示する', () => {
+    render(<WeekCalendar days={days} cars={cars} reservations={[reservation({})]} />)
+
+    expect(screen.getByText('10:00–12:30')).toBeInTheDocument()
+  })
+
   it('日をまたぐ予約は、日ごとに切り取った時間帯で表示する', () => {
     const overnight = reservation({
       start: new Date(2026, 11, 14, 22, 0).toISOString(),

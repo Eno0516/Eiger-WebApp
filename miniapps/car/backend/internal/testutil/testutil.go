@@ -65,6 +65,9 @@ type Env struct {
 	Locations    *memory.LocationReportRepository
 	Returns      *memory.ReturnRecorder
 	Members      *FakeDirectory
+	Names        FakeNames
+	Grades       FakeGrades
+	Messenger    *FakeMessenger
 	Clock        FixedClock
 	IDs          *SeqID
 	Car          entity.Car
@@ -80,6 +83,9 @@ func NewEnv(t *testing.T) *Env {
 		Locations:    locations,
 		Returns:      memory.NewReturnRecorder(reservations, locations),
 		Members:      NewDirectory(),
+		Names:        FakeNames{Member1: "たろう", Member2: "はなこ"},
+		Grades:       FakeGrades{Member2: "B2"},
+		Messenger:    &FakeMessenger{},
 		Clock:        FixedClock{T: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)},
 		IDs:          &SeqID{},
 		Car:          entity.Car{ID: CarID, CircleID: CircleID, Name: "サークルカー", PlateNumber: "品川 300 あ 12-34", Available: true},
@@ -128,4 +134,51 @@ func (e *Env) SeedInUse(t *testing.T, memberID string, startH, endH int) entity.
 		t.Fatal(err)
 	}
 	return r
+}
+
+// FakeNames は、本体が実装する「メンバーの表示名」の fake。
+type FakeNames map[string]string
+
+func (n FakeNames) DisplayNames(_ context.Context, ids []string) (map[string]string, error) {
+	out := map[string]string{}
+	for _, id := range ids {
+		if name, ok := n[id]; ok {
+			out[id] = name
+		}
+	}
+	return out, nil
+}
+
+// FakeGrades は、本体が実装する「メンバーの学年」の fake。
+type FakeGrades map[string]string
+
+func (g FakeGrades) Grades(_ context.Context, ids []string) (map[string]string, error) {
+	out := map[string]string{}
+	for _, id := range ids {
+		if grade, ok := g[id]; ok {
+			out[id] = grade
+		}
+	}
+	return out, nil
+}
+
+// SentMessage は、FakeMessenger が記録した、1 件の送信。
+type SentMessage struct{ To, Text string }
+
+// FakeMessenger は、メッセージを送らずに記録する fake。
+type FakeMessenger struct{ Sent []SentMessage }
+
+func (m *FakeMessenger) Send(_ context.Context, memberID, text string) {
+	m.Sent = append(m.Sent, SentMessage{To: memberID, Text: text})
+}
+
+// To は、memberID 宛に記録された送信を返す。
+func (m *FakeMessenger) To(memberID string) []SentMessage {
+	var out []SentMessage
+	for _, s := range m.Sent {
+		if s.To == memberID {
+			out = append(out, s)
+		}
+	}
+	return out
 }
