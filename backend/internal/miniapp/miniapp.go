@@ -12,6 +12,7 @@ import (
 	"github.com/rs/zerolog"
 
 	car "github.com/enoro/eiger-webapp/miniapps/car/backend"
+	event "github.com/enoro/eiger-webapp/miniapps/event/backend"
 
 	"github.com/enoro/eiger-webapp/backend/internal/domain/entity"
 	domainrepo "github.com/enoro/eiger-webapp/backend/internal/domain/repository"
@@ -34,6 +35,9 @@ func Mounts(ctx context.Context, db *pgxpool.Pool, members domainrepo.CircleMemb
 		if err := car.Migrate(ctx, db); err != nil {
 			return nil, fmt.Errorf("migrate car: %w", err)
 		}
+		if err := event.Migrate(ctx, db); err != nil {
+			return nil, fmt.Errorf("migrate event: %w", err)
+		}
 	}
 	h := host{members: members, profiles: profiles}
 	var messenger car.Messenger
@@ -42,6 +46,7 @@ func Mounts(ctx context.Context, db *pgxpool.Pool, members domainrepo.CircleMemb
 	}
 	return []httphandler.Mount{
 		{Name: "car", Handler: car.NewHandler(car.Deps{Members: h, Identity: h, Names: h, Grades: h, Messenger: messenger, DB: db})},
+		{Name: "event", Handler: event.NewHandler(event.Deps{Members: h, Identity: h, DB: db})},
 	}, nil
 }
 
@@ -89,6 +94,18 @@ func (h host) IsMember(ctx context.Context, circleID, memberID string) (bool, er
 		return false, err
 	}
 	return m.Role == entity.CircleRoleAdmin || m.Role == entity.CircleRoleMember, nil
+}
+
+// IsAdmin は、そのサークルの管理者(admin)かを返す。
+func (h host) IsAdmin(ctx context.Context, circleID, memberID string) (bool, error) {
+	m, err := h.members.FindByCircleAndUser(ctx, circleID, memberID)
+	if errors.Is(err, apperrors.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return m.Role == entity.CircleRoleAdmin, nil
 }
 
 // DisplayNames は、ユーザーのプロフィールの表示名を、ユーザー ID ごとに返す。

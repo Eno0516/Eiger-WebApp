@@ -10,6 +10,7 @@ WORKDIR /src
 COPY go.work go.work.sum ./
 COPY backend/go.mod backend/go.sum backend/
 COPY miniapps/car/backend/go.mod miniapps/car/backend/go.sum miniapps/car/backend/
+COPY miniapps/event/backend/go.mod miniapps/event/backend/go.sum miniapps/event/backend/
 RUN go mod download
 
 COPY backend/ backend/
