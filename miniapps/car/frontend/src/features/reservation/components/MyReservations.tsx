@@ -32,9 +32,47 @@ const fmt = (iso: string) => {
   return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
+const isPast = (r: Reservation) => r.status === 'returned' || r.status === 'cancelled'
+const byStart = (a: Reservation, b: Reservation) => new Date(a.start).getTime() - new Date(b.start).getTime()
+
+// これからの予約は、利用中を先に、次に開始の早い順。過去の予約は、新しいものから順。
+const splitReservations = (all: Reservation[]) => {
+  const current = all.filter((r) => !isPast(r))
+  const inUse = current.filter((r) => r.status === 'in_use').sort(byStart)
+  const reserved = current.filter((r) => r.status !== 'in_use').sort(byStart)
+  const past = all.filter(isPast).sort((a, b) => byStart(b, a))
+  return { current: [...inUse, ...reserved], past }
+}
+
 // 自分の予約の一覧と、状態に応じた操作（利用開始・日時の変更・キャンセル・返却）。表示専用で、操作は props で受け取る。
+// 過去の予約（返却済み・キャンセル済み）はまとめて閉じておき、開くと見える。
 export function MyReservations({ cars, reservations, onCancel, onReschedule, onStart, onReturn, error }: Props) {
+  const [showPast, setShowPast] = useState(false)
   const carName = (id: string) => cars.find((c) => c.id === id)?.name ?? '（不明な車）'
+  const { current, past } = splitReservations(reservations)
+
+  const renderItem = (r: Reservation) => (
+    <ListItem key={r.id} disableGutters divider sx={{ display: 'block' }}>
+      <Typography>
+        {carName(r.carId)}　{fmt(r.start)} – {fmt(r.end)}
+      </Typography>
+      <Typography variant="caption" color="text.secondary" display="block">
+        {STATUS_LABEL[r.status]}
+      </Typography>
+      {r.status === 'reserved' && (
+        <Stack direction="row" spacing={1} useFlexGap sx={{ mt: 1, flexWrap: 'wrap' }}>
+          <Button size="small" variant="contained" onClick={() => onStart(r.id)}>
+            利用開始
+          </Button>
+          <RescheduleForm reservation={r} onSubmit={(start, end) => onReschedule(r.id, start, end)} />
+          <Button size="small" color="inherit" onClick={() => onCancel(r.id)}>
+            キャンセル
+          </Button>
+        </Stack>
+      )}
+      {r.status === 'in_use' && <ReturnForm onSubmit={(input) => onReturn(r.id, input)} />}
+    </ListItem>
+  )
 
   return (
     <Stack spacing={1}>
@@ -42,33 +80,15 @@ export function MyReservations({ cars, reservations, onCancel, onReschedule, onS
         自分の予約
       </Typography>
       {error && <Alert severity="error">{error}</Alert>}
-      {reservations.length === 0 ? (
-        <Typography color="text.secondary">予約はありません</Typography>
-      ) : (
-        <List disablePadding>
-          {reservations.map((r) => (
-            <ListItem key={r.id} disableGutters divider sx={{ display: 'block' }}>
-              <Typography>
-                {carName(r.carId)}　{fmt(r.start)} – {fmt(r.end)}
-              </Typography>
-              <Typography variant="caption" color="text.secondary" display="block">
-                {STATUS_LABEL[r.status]}
-              </Typography>
-              {r.status === 'reserved' && (
-                <Stack direction="row" spacing={1} useFlexGap sx={{ mt: 1, flexWrap: 'wrap' }}>
-                  <Button size="small" variant="contained" onClick={() => onStart(r.id)}>
-                    利用開始
-                  </Button>
-                  <RescheduleForm reservation={r} onSubmit={(start, end) => onReschedule(r.id, start, end)} />
-                  <Button size="small" color="inherit" onClick={() => onCancel(r.id)}>
-                    キャンセル
-                  </Button>
-                </Stack>
-              )}
-              {r.status === 'in_use' && <ReturnForm onSubmit={(input) => onReturn(r.id, input)} />}
-            </ListItem>
-          ))}
-        </List>
+      {reservations.length === 0 && <Typography color="text.secondary">予約はありません</Typography>}
+      {current.length > 0 && <List disablePadding>{current.map(renderItem)}</List>}
+      {past.length > 0 && (
+        <>
+          <Button size="small" color="inherit" sx={{ alignSelf: 'flex-start' }} onClick={() => setShowPast((v) => !v)}>
+            {showPast ? '過去の予約を閉じる' : `過去の予約（${past.length}件）を表示`}
+          </Button>
+          {showPast && <List disablePadding>{past.map(renderItem)}</List>}
+        </>
       )}
     </Stack>
   )

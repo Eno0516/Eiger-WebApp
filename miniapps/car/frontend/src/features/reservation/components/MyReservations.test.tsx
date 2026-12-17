@@ -115,7 +115,7 @@ describe('MyReservations', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('走行距離')
   })
 
-  it('返却済み・キャンセル済みの予約には、操作ボタンを出さない', () => {
+  it('過去の予約（返却済み・キャンセル済み）は、初めは閉じていて見えない', () => {
     render(
       <MyReservations
         cars={cars}
@@ -124,9 +124,77 @@ describe('MyReservations', () => {
       />,
     )
 
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
+    expect(screen.queryByText('返却済み')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '過去の予約（2件）を表示' })).toBeInTheDocument()
+  })
+
+  it('過去の予約は、開くと見えて、操作ボタンは出さない。閉じるとまた隠れる', async () => {
+    render(
+      <MyReservations
+        cars={cars}
+        reservations={[make({ id: 'a', status: 'returned' }), make({ id: 'b', status: 'cancelled' })]}
+        {...handlers()}
+      />,
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: '過去の予約（2件）を表示' }))
     expect(screen.getByText('返却済み')).toBeInTheDocument()
     expect(screen.getByText('キャンセル済み')).toBeInTheDocument()
+    expect(screen.getAllByRole('button')).toHaveLength(1) // 閉じるボタンだけ
+
+    await userEvent.click(screen.getByRole('button', { name: '過去の予約を閉じる' }))
+    expect(screen.queryByText('返却済み')).not.toBeInTheDocument()
+  })
+
+  it('過去の予約がないときは、開閉の操作を出さない', () => {
+    render(<MyReservations cars={cars} reservations={[make({})]} {...handlers()} />)
+    expect(screen.queryByRole('button', { name: /過去の予約/ })).not.toBeInTheDocument()
+  })
+
+  it('利用中を一番上に、次に予約済みを開始の早い順に並べる', () => {
+    const at = (day: number) => ({
+      start: new Date(2026, 11, day, 10).toISOString(),
+      end: new Date(2026, 11, day, 12).toISOString(),
+    })
+    render(
+      <MyReservations
+        cars={cars}
+        reservations={[
+          make({ id: 'late', ...at(25) }),
+          make({ id: 'using', status: 'in_use', ...at(28) }),
+          make({ id: 'soon', ...at(18) }),
+        ]}
+        {...handlers()}
+      />,
+    )
+
+    const items = screen.getAllByRole('listitem')
+    expect(items[0]).toHaveTextContent('利用中')
+    expect(items[1]).toHaveTextContent('12/18')
+    expect(items[2]).toHaveTextContent('12/25')
+  })
+
+  it('過去の予約は、新しいものから順に並べる', async () => {
+    const at = (day: number) => ({
+      start: new Date(2026, 11, day, 10).toISOString(),
+      end: new Date(2026, 11, day, 12).toISOString(),
+    })
+    render(
+      <MyReservations
+        cars={cars}
+        reservations={[
+          make({ id: 'old', status: 'returned', ...at(1) }),
+          make({ id: 'new', status: 'cancelled', ...at(10) }),
+        ]}
+        {...handlers()}
+      />,
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: /過去の予約/ }))
+    const items = screen.getAllByRole('listitem')
+    expect(items[0]).toHaveTextContent('12/10')
+    expect(items[1]).toHaveTextContent('12/1 ')
   })
 
   it('操作の失敗は、メッセージを表示する', () => {
