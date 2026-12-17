@@ -113,6 +113,23 @@ func TestReschedule(t *testing.T) {
 		}
 	})
 
+	t.Run("直した日時の直前 3 時間以内に別の人の予約があると、直した人が「後の人」として双方に通知される", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		r := e.SeedReservation(t, testutil.Member1, 1, 3)
+		e.SeedReservation(t, testutil.Member2, 4, 7)
+		if _, err := newReschedule(e).Execute(ctx, reservation.RescheduleInput{
+			ReservationID: r.ID, MemberID: testutil.Member1, Start: e.After(10), End: e.After(12),
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if got := e.Messenger.To(testutil.Member2); len(got) != 1 || !strings.Contains(got[0].Text, "次に借りる人") {
+			t.Errorf("先の人(member-2)に、次の人が通知されるはず: %+v", got)
+		}
+		if got := e.Messenger.To(testutil.Member1); len(got) != 1 || !strings.Contains(got[0].Text, "直前に借りる人") {
+			t.Errorf("後の人(member-1)に、直前の人が通知されるはず: %+v", got)
+		}
+	})
+
 	t.Run("直したあとに前後に予約がなければ、通知しない(元の日時の近くの予約には通知しない)", func(t *testing.T) {
 		e := testutil.NewEnv(t)
 		r := e.SeedReservation(t, testutil.Member1, 1, 3)
