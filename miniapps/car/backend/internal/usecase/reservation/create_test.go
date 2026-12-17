@@ -3,6 +3,7 @@ package reservation_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/domain"
@@ -12,7 +13,7 @@ import (
 )
 
 func newCreate(e *testutil.Env) *reservation.CreateUseCase {
-	return reservation.NewCreate(e.Cars, e.Reservations, e.Members, e.Clock, e.IDs, e.Notifier)
+	return reservation.NewCreate(e.Cars, e.Reservations, e.Members, e.Clock, e.IDs, reservation.NewAdjacentNotifier(e.Reservations, e.Names, e.Grades, e.Messenger))
 }
 
 func TestCreate(t *testing.T) {
@@ -102,20 +103,36 @@ func TestCreate_前後の予約への通知(t *testing.T) {
 		}
 	}
 
-	t.Run("直後 3 時間以内に別の人の予約があると、先に借りる人には「次の人」、後の人には「直前の人」が通知される", func(t *testing.T) {
+	// 現在時刻は 2026-12-01 09:00 UTC(JST 18:00)なので、After(14)〜After(16) は JST 12/2 08:00〜10:00。
+	t.Run("直後 3 時間以内に別の人の予約があると、先に借りる人には「次の予約者」の名前・学年・時間が通知される", func(t *testing.T) {
 		e := testutil.NewEnv(t)
 		e.SeedReservation(t, testutil.Member2, 14, 16)
 		create(e, testutil.Member1, 10, 12)
 
-		first := e.Notifier.To(testutil.Member1)
-		if len(first) != 1 || first[0].OtherID != testutil.Member2 || !first[0].OtherIsNext ||
-			!first[0].OtherStart.Equal(e.After(14)) || !first[0].OtherEnd.Equal(e.After(16)) || first[0].CarName != e.Car.Name {
-			t.Errorf("先の人には、次の人(member-2 の 14〜16 時)が通知されるはず: %+v", first)
+		got := e.Messenger.To(testutil.Member1)
+		if len(got) != 1 {
+			t.Fatalf("先に借りる人に 1 通届くはず: %+v", got)
 		}
-		second := e.Notifier.To(testutil.Member2)
-		if len(second) != 1 || second[0].OtherID != testutil.Member1 || second[0].OtherIsNext ||
-			!second[0].OtherStart.Equal(e.After(10)) || !second[0].OtherEnd.Equal(e.After(12)) {
-			t.Errorf("後の人には、直前の人(member-1 の 10〜12 時)が通知されるはず: %+v", second)
+		for _, want := range []string{"サークルカー", "次に借りる人が3時間以内に存在します", "次回予約者 : はなこ B2", "12/2 08:00 〜 12/2 10:00"} {
+			if !strings.Contains(got[0].Text, want) {
+				t.Errorf("本文に %q が必要: %s", want, got[0].Text)
+			}
+		}
+	})
+
+	t.Run("直後 3 時間以内に別の人の予約があると、後に借りる人には「直前の予約者」の名前・時間が通知される", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		e.SeedReservation(t, testutil.Member2, 14, 16)
+		create(e, testutil.Member1, 10, 12)
+
+		got := e.Messenger.To(testutil.Member2)
+		if len(got) != 1 {
+			t.Fatalf("後に借りる人に 1 通届くはず: %+v", got)
+		}
+		for _, want := range []string{"直前に借りる人が3時間以内に存在します", "直前の予約者 : たろう\n", "12/2 04:00 〜 12/2 06:00"} {
+			if !strings.Contains(got[0].Text, want) {
+				t.Errorf("本文に %q が必要(学年が無い人は名前だけ): %s", want, got[0].Text)
+			}
 		}
 	})
 
@@ -124,10 +141,10 @@ func TestCreate_前後の予約への通知(t *testing.T) {
 		e.SeedReservation(t, testutil.Member2, 2, 4)
 		create(e, testutil.Member1, 6, 8)
 
-		if got := e.Notifier.To(testutil.Member2); len(got) != 1 || got[0].OtherID != testutil.Member1 || !got[0].OtherIsNext {
+		if got := e.Messenger.To(testutil.Member2); len(got) != 1 || !strings.Contains(got[0].Text, "次に借りる人") {
 			t.Errorf("先の人(member-2)に、次の人が通知されるはず: %+v", got)
 		}
-		if got := e.Notifier.To(testutil.Member1); len(got) != 1 || got[0].OtherID != testutil.Member2 || got[0].OtherIsNext {
+		if got := e.Messenger.To(testutil.Member1); len(got) != 1 || !strings.Contains(got[0].Text, "直前に借りる人") {
 			t.Errorf("後の人(member-1)に、直前の人が通知されるはず: %+v", got)
 		}
 	})
@@ -136,8 +153,8 @@ func TestCreate_前後の予約への通知(t *testing.T) {
 		e := testutil.NewEnv(t)
 		e.SeedReservation(t, testutil.Member2, 20, 22)
 		create(e, testutil.Member1, 10, 12)
-		if len(e.Notifier.Sent) != 0 {
-			t.Errorf("通知されないはず: %+v", e.Notifier.Sent)
+		if len(e.Messenger.Sent) != 0 {
+			t.Errorf("通知されないはず: %+v", e.Messenger.Sent)
 		}
 	})
 
@@ -145,8 +162,8 @@ func TestCreate_前後の予約への通知(t *testing.T) {
 		e := testutil.NewEnv(t)
 		e.SeedReservation(t, testutil.Member1, 14, 16)
 		create(e, testutil.Member1, 10, 12)
-		if len(e.Notifier.Sent) != 0 {
-			t.Errorf("通知されないはず: %+v", e.Notifier.Sent)
+		if len(e.Messenger.Sent) != 0 {
+			t.Errorf("通知されないはず: %+v", e.Messenger.Sent)
 		}
 	})
 
@@ -160,8 +177,8 @@ func TestCreate_前後の予約への通知(t *testing.T) {
 			t.Fatal(err)
 		}
 		create(e, testutil.Member1, 10, 12)
-		if len(e.Notifier.Sent) != 0 {
-			t.Errorf("通知されないはず: %+v", e.Notifier.Sent)
+		if len(e.Messenger.Sent) != 0 {
+			t.Errorf("通知されないはず: %+v", e.Messenger.Sent)
 		}
 	})
 
@@ -171,8 +188,8 @@ func TestCreate_前後の予約への通知(t *testing.T) {
 		_, err := newCreate(e).Execute(ctx, reservation.CreateInput{
 			CarID: testutil.CarID, MemberID: testutil.Member1, Start: e.After(11), End: e.After(13),
 		})
-		if !errors.Is(err, domain.ErrReservationConflict) || len(e.Notifier.Sent) != 0 {
-			t.Errorf("重複で失敗し、通知もされないはず: err=%v sent=%+v", err, e.Notifier.Sent)
+		if !errors.Is(err, domain.ErrReservationConflict) || len(e.Messenger.Sent) != 0 {
+			t.Errorf("重複で失敗し、通知もされないはず: err=%v sent=%+v", err, e.Messenger.Sent)
 		}
 	})
 }

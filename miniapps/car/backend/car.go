@@ -41,12 +41,15 @@ type Identity interface {
 	MemberID(r *http.Request) (memberID string, ok bool)
 }
 
-// AdjacentNotice / AdjacentNotifier は、同じ車の前後 3 時間以内に別の予約があるとき、双方への通知を本体に頼むための型。
-// 宛先(LINE など)の解決と文面は本体が持つ。
-type (
-	AdjacentNotice   = port.AdjacentNotice
-	AdjacentNotifier = port.AdjacentNotifier
-)
+// MemberGrades は、メンバーの学年を引く。本体(プロフィール)が実装して渡す。
+// 学年が分からないメンバーは、結果に含めなくてよい。
+type MemberGrades interface {
+	Grades(ctx context.Context, memberIDs []string) (map[string]string, error)
+}
+
+// Messenger は、メンバー本人にメッセージを送る。同じ車の前後 3 時間以内に別の予約があるとき、双方への通知に使う。
+// 文面はミニアプリが作り、宛先(LINE など)の解決と送信は本体が持つ。
+type Messenger = port.Messenger
 
 // Deps は、本体がミニアプリに渡すもの。
 type Deps struct {
@@ -54,8 +57,10 @@ type Deps struct {
 	Identity Identity
 	// Names が nil の場合、カレンダーに予約した人の名前は出ない。
 	Names MemberNames
-	// Notifier が nil の場合、前後に予約があっても通知は送らない。
-	Notifier AdjacentNotifier
+	// Grades が nil の場合、通知の文面に学年は出ない。
+	Grades MemberGrades
+	// Messenger が nil の場合、前後に予約があっても通知は送らない。
+	Messenger Messenger
 	// DB が nil の場合は、memory(再起動で消える)で動く。開発・デモ用。
 	// 本番は、先に Migrate を実行した DB を渡すこと。
 	DB *pgxpool.Pool
@@ -92,18 +97,23 @@ func NewHandler(deps Deps) http.Handler {
 	if deps.Names != nil {
 		names = deps.Names
 	}
-	var notifier port.AdjacentNotifier = port.NopNotifier{}
-	if deps.Notifier != nil {
-		notifier = deps.Notifier
+	var grades membership.GradeResolver = noGrades{}
+	if deps.Grades != nil {
+		grades = deps.Grades
 	}
+	var messenger port.Messenger = port.NopMessenger{}
+	if deps.Messenger != nil {
+		messenger = deps.Messenger
+	}
+	adjacent := reservation.NewAdjacentNotifier(reservations, names, grades, messenger)
 	clock := system.Clock{}
 	ids := system.RandomID{}
 
 	return httphandler.New(httphandler.UseCases{
 		ListCars:              carusecase.NewList(cars, deps.Members),
-		CreateReservation:     reservation.NewCreate(cars, reservations, deps.Members, clock, ids, notifier),
+		CreateReservation:     reservation.NewCreate(cars, reservations, deps.Members, clock, ids, adjacent),
 		CancelReservation:     reservation.NewCancel(reservations, deps.Members),
-		RescheduleReservation: reservation.NewReschedule(cars, reservations, deps.Members, clock, notifier),
+		RescheduleReservation: reservation.NewReschedule(cars, reservations, deps.Members, clock, adjacent),
 		StartReservation:      reservation.NewStart(reservations, deps.Members),
 		ReturnReservation:     reservation.NewReturn(reservations, returns, deps.Members, clock),
 		ListByRange:           reservation.NewListByRange(reservations, deps.Members, names),
@@ -117,3 +127,8 @@ func NewHandler(deps Deps) http.Handler {
 type noNames struct{}
 
 func (noNames) DisplayNames(context.Context, []string) (map[string]string, error) { return nil, nil }
+
+// noGrades は、学年を引く手段が渡されなかったときの代わり。誰の学年も返さない。
+type noGrades struct{}
+
+func (noGrades) Grades(context.Context, []string) (map[string]string, error) { return nil, nil }

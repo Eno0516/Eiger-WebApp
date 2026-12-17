@@ -3,6 +3,7 @@ package reservation_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/domain"
@@ -11,7 +12,7 @@ import (
 )
 
 func newReschedule(e *testutil.Env) *reservation.RescheduleUseCase {
-	return reservation.NewReschedule(e.Cars, e.Reservations, e.Members, e.Clock, e.Notifier)
+	return reservation.NewReschedule(e.Cars, e.Reservations, e.Members, e.Clock, reservation.NewAdjacentNotifier(e.Reservations, e.Names, e.Grades, e.Messenger))
 }
 
 func TestReschedule(t *testing.T) {
@@ -104,10 +105,10 @@ func TestReschedule(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if got := e.Notifier.To(testutil.Member1); len(got) != 1 || got[0].OtherID != testutil.Member2 || !got[0].OtherIsNext {
+		if got := e.Messenger.To(testutil.Member1); len(got) != 1 || !strings.Contains(got[0].Text, "次に借りる人") {
 			t.Errorf("先の人に、次の人が通知されるはず: %+v", got)
 		}
-		if got := e.Notifier.To(testutil.Member2); len(got) != 1 || got[0].OtherID != testutil.Member1 || got[0].OtherIsNext {
+		if got := e.Messenger.To(testutil.Member2); len(got) != 1 || !strings.Contains(got[0].Text, "直前に借りる人") {
 			t.Errorf("後の人に、直前の人が通知されるはず: %+v", got)
 		}
 	})
@@ -121,8 +122,8 @@ func TestReschedule(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if len(e.Notifier.Sent) != 0 {
-			t.Errorf("通知されないはず: %+v", e.Notifier.Sent)
+		if len(e.Messenger.Sent) != 0 {
+			t.Errorf("通知されないはず: %+v", e.Messenger.Sent)
 		}
 	})
 }

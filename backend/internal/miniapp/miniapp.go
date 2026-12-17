@@ -36,12 +36,12 @@ func Mounts(ctx context.Context, db *pgxpool.Pool, members domainrepo.CircleMemb
 		}
 	}
 	h := host{members: members, profiles: profiles}
-	var notifier car.AdjacentNotifier
+	var messenger car.Messenger
 	if o.line != nil {
-		notifier = adjacentNotifier{users: o.line.users, profiles: profiles, pusher: o.line.pusher, log: o.line.log}
+		messenger = lineMessenger{users: o.line.users, pusher: o.line.pusher, log: o.line.log}
 	}
 	return []httphandler.Mount{
-		{Name: "car", Handler: car.NewHandler(car.Deps{Members: h, Identity: h, Names: h, Notifier: notifier, DB: db})},
+		{Name: "car", Handler: car.NewHandler(car.Deps{Members: h, Identity: h, Names: h, Grades: h, Messenger: messenger, DB: db})},
 	}, nil
 }
 
@@ -56,14 +56,14 @@ type lineNotify struct {
 // Option は、Mounts の任意の設定。
 type Option func(*options)
 
-// WithLineNotifier は、車の予約の前後通知を、LINE の push で送るようにする。指定しなければ通知は送らない。
+// WithLineNotifier は、ミニアプリからの通知(車の予約の前後通知など)を、LINE の push で送るようにする。指定しなければ通知は送らない。
 func WithLineNotifier(users domainrepo.UserRepository, pusher Pusher, log zerolog.Logger) Option {
 	return func(o *options) {
 		o.line = &lineNotify{users: users, pusher: pusher, log: log}
 	}
 }
 
-// host は、ミニアプリが求める3つの interface(Identity / MemberDirectory / MemberNames)を、本体の認証とサークル管理で実装する。
+// host は、ミニアプリが求める4つの interface(Identity / MemberDirectory / MemberNames / MemberGrades)を、本体の認証とサークル管理で実装する。
 type host struct {
 	members  domainrepo.CircleMemberRepository
 	profiles domainrepo.UserProfileRepository
@@ -107,6 +107,28 @@ func (h host) DisplayNames(ctx context.Context, memberIDs []string) (map[string]
 			return nil, err
 		}
 		out[id] = p.DisplayName
+	}
+	return out, nil
+}
+
+// Grades は、ユーザーのプロフィールの学年を、ユーザー ID ごとに返す。
+// プロフィールが無い人、学年が未設定の人は、結果に含めない。
+func (h host) Grades(ctx context.Context, memberIDs []string) (map[string]string, error) {
+	out := make(map[string]string, len(memberIDs))
+	for _, id := range memberIDs {
+		if _, done := out[id]; done {
+			continue
+		}
+		p, err := h.profiles.FindByUserID(ctx, id)
+		if errors.Is(err, apperrors.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if p.Grade != "" {
+			out[id] = string(p.Grade)
+		}
 	}
 	return out, nil
 }

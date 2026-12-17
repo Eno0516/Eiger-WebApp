@@ -23,7 +23,7 @@ type RescheduleUseCase struct {
 	reservations repository.ReservationRepository
 	members      membership.Directory
 	clock        port.Clock
-	notifier     port.AdjacentNotifier
+	adjacent     *AdjacentNotifier
 }
 
 func NewReschedule(
@@ -31,9 +31,9 @@ func NewReschedule(
 	reservations repository.ReservationRepository,
 	members membership.Directory,
 	clock port.Clock,
-	notifier port.AdjacentNotifier,
+	adjacent *AdjacentNotifier,
 ) *RescheduleUseCase {
-	return &RescheduleUseCase{cars: cars, reservations: reservations, members: members, clock: clock, notifier: notifier}
+	return &RescheduleUseCase{cars: cars, reservations: reservations, members: members, clock: clock, adjacent: adjacent}
 }
 
 // Execute は、予約済みの予約の日時を直す。直したあとの日時の前後に別の予約があれば、双方に知らせる。
@@ -61,7 +61,7 @@ func (uc *RescheduleUseCase) Execute(ctx context.Context, in RescheduleInput) (e
 		return entity.Reservation{}, err
 	}
 	if car, err := uc.cars.FindByID(ctx, res.CarID); err == nil {
-		notifyAdjacent(ctx, uc.reservations, uc.notifier, car, res)
+		uc.adjacent.Notify(ctx, car, res)
 	}
 	return res, nil
 }

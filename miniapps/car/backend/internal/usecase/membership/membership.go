@@ -30,3 +30,9 @@ func Require(ctx context.Context, dir Directory, circleID, memberID string) erro
 type NameResolver interface {
 	DisplayNames(ctx context.Context, memberIDs []string) (map[string]string, error)
 }
+
+// GradeResolver は、メンバーの学年を引く。学年の管理は本体が持つため、interface だけを定義し、本体が実装を渡す。
+// 学年が分からないメンバーは、結果に含めなくてよい。
+type GradeResolver interface {
+	Grades(ctx context.Context, memberIDs []string) (map[string]string, error)
+}

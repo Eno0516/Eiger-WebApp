@@ -45,3 +45,29 @@ func TestHost_DisplayNames(t *testing.T) {
 		}
 	})
 }
+
+func TestHost_Grades(t *testing.T) {
+	ctx := context.Background()
+	profiles := memrepo.NewUserProfileRepository()
+	if _, err := profiles.Create(ctx, &entity.UserProfile{UserID: "u1", DisplayName: "はなこ", Grade: entity.GradeB2}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := profiles.Create(ctx, &entity.UserProfile{UserID: "u2", DisplayName: "たろう"}); err != nil {
+		t.Fatal(err)
+	}
+	h := host{profiles: profiles}
+
+	t.Run("プロフィールの学年を、ユーザー ID ごとに返す", func(t *testing.T) {
+		got, err := h.Grades(ctx, []string{"u1"})
+		if err != nil || got["u1"] != "B2" {
+			t.Errorf("u1 は B2 のはず: %v %v", got, err)
+		}
+	})
+
+	t.Run("プロフィールが無い人や学年が未設定の人は、エラーにせず結果に含めない", func(t *testing.T) {
+		got, err := h.Grades(ctx, []string{"u2", "nobody"})
+		if err != nil || len(got) != 0 {
+			t.Errorf("空のはず: %v %v", got, err)
+		}
+	})
+}
