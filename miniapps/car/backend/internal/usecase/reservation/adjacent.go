@@ -35,7 +35,10 @@ func NewAdjacentNotifier(
 // Notify は、新しい(または日時を直した)予約 res の直前・直後(AdjacentWindow 以内)に別の人の予約があれば、双方に知らせる。
 // 探すのは付随的な処理なので、失敗しても呼び出し元は成功のままにする。
 func (n *AdjacentNotifier) Notify(ctx context.Context, car entity.Car, res entity.Reservation) {
-	around, err := valueobject.NewTimeRange(res.Period.Start().Add(-AdjacentWindow), res.Period.End().Add(AdjacentWindow))
+	// 期間の重なりは半開区間なので、ちょうど AdjacentWindow だけ離れた予約を拾えるよう、少し広げて取る。
+	// 3 時間以内かどうかの判定は、AdjacentReservations が行う。
+	margin := AdjacentWindow + time.Minute
+	around, err := valueobject.NewTimeRange(res.Period.Start().Add(-margin), res.Period.End().Add(margin))
 	if err != nil {
 		return
 	}

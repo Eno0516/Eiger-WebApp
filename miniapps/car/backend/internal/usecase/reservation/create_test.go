@@ -149,6 +149,16 @@ func TestCreate_前後の予約への通知(t *testing.T) {
 		}
 	})
 
+	t.Run("ちょうど 3 時間空いている予約も、通知の対象になる(直前も直後も)", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		e.SeedReservation(t, testutil.Member2, 4, 7)   // 直前: 7 時 → 10 時で 3 時間
+		e.SeedReservation(t, testutil.Member2, 15, 17) // 直後: 12 時 → 15 時で 3 時間
+		create(e, testutil.Member1, 10, 12)
+		if got := e.Messenger.To(testutil.Member1); len(got) != 2 {
+			t.Errorf("直前と直後の 2 件が通知されるはず: %+v", got)
+		}
+	})
+
 	t.Run("前後 3 時間以内に予約がなければ、誰にも通知しない", func(t *testing.T) {
 		e := testutil.NewEnv(t)
 		e.SeedReservation(t, testutil.Member2, 20, 22)
