@@ -8,7 +8,12 @@ import (
 	memrepo "github.com/enoro/eiger-webapp/backend/internal/repository/memory"
 )
 
-func TestHost_DisplayNames(t *testing.T) {
+// host は、ミニアプリ(車の予約)が求める「メンバーの表示名・学年」を、本体のプロフィールから引いて渡す橋渡し。
+// usecase ではなく、本体がミニアプリに実装して渡す部品(MemberNames など)なので、プロフィールの
+// リポジトリ(memory 実装)を直接差し込んでテストする。
+//
+// TestHost_ミニアプリに渡す表示名: カレンダーに出す、予約した人の表示名(host.DisplayNames)。
+func TestHost_ミニアプリに渡す表示名(t *testing.T) {
 	ctx := context.Background()
 	profiles := memrepo.NewUserProfileRepository()
 	for id, name := range map[string]string{"u1": "たろう", "u2": "はなこ"} {
@@ -18,7 +23,7 @@ func TestHost_DisplayNames(t *testing.T) {
 	}
 	h := host{profiles: profiles}
 
-	t.Run("プロフィールの表示名を、ユーザー ID ごとに返す", func(t *testing.T) {
+	t.Run("プロフィールがある人は、表示名をユーザー ID ごとに返す", func(t *testing.T) {
 		got, err := h.DisplayNames(ctx, []string{"u1", "u2"})
 		if err != nil {
 			t.Fatal(err)
@@ -46,7 +51,8 @@ func TestHost_DisplayNames(t *testing.T) {
 	})
 }
 
-func TestHost_Grades(t *testing.T) {
+// TestHost_ミニアプリに渡す学年: 前後の予約の通知に載せる、予約した人の学年(host.Grades)。
+func TestHost_ミニアプリに渡す学年(t *testing.T) {
 	ctx := context.Background()
 	profiles := memrepo.NewUserProfileRepository()
 	if _, err := profiles.Create(ctx, &entity.UserProfile{UserID: "u1", DisplayName: "はなこ", Grade: entity.GradeB2}); err != nil {
