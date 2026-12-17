@@ -5,6 +5,7 @@ import Typography from '@mui/material/Typography'
 
 import {
   MyReservations,
+  MyWaitlist,
   ReservationForm,
   WeekCalendar,
   useWeekReservations,
@@ -13,11 +14,11 @@ import {
 
 type Props = { circleId: string; client: CarHttpClient }
 
-// 予約ページ: 週間カレンダーと予約フォーム。hooks / API の呼び出しはここだけで行う。
+// 予約ページ: 週間カレンダーと予約フォーム（予約が重なったらキャンセル待ちを申請できる）。hooks / API の呼び出しはここだけで行う。
 export function ReservationsPage({ circleId, client }: Props) {
   const {
-    days, cars, reservations, mine, loadError, createError, actionError, isSubmitting,
-    create, cancel, reschedule, start, returnCar, prevWeek, nextWeek,
+    days, cars, reservations, mine, myWaitlist, loadError, createError, createNotice, canWaitlist, actionError, isSubmitting,
+    create, waitlist, withdrawWaitlist, cancel, reschedule, start, returnCar, prevWeek, nextWeek,
   } = useWeekReservations(circleId, client)
 
   return (
@@ -36,7 +37,10 @@ export function ReservationsPage({ circleId, client }: Props) {
           cars={cars}
           isSubmitting={isSubmitting}
           error={createError}
+          notice={createNotice}
+          canWaitlist={canWaitlist}
           onSubmit={({ carId, start, end }) => void create(carId, start, end)}
+          onWaitlist={({ carId, start, end }) => void waitlist(carId, start, end)}
         />
       )}
       <MyReservations
@@ -48,6 +52,7 @@ export function ReservationsPage({ circleId, client }: Props) {
         onStart={(id) => void start(id)}
         onReturn={(id, input) => void returnCar(id, input)}
       />
+      <MyWaitlist cars={cars} entries={myWaitlist} onWithdraw={(id) => void withdrawWaitlist(id)} />
     </Stack>
   )
 }

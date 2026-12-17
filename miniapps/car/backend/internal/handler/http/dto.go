@@ -34,6 +34,17 @@ type calendarEntryJSON struct {
 	MemberName string `json:"memberName,omitempty"`
 }
 
+type waitlistJSON struct {
+	ID        string    `json:"id"`
+	CarID     string    `json:"carId"`
+	CircleID  string    `json:"circleId"`
+	MemberID  string    `json:"memberId"`
+	Start     time.Time `json:"start"`
+	End       time.Time `json:"end"`
+	Status    string    `json:"status"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
 type locationJSON struct {
 	CarID         string    `json:"carId"`
 	ReservationID string    `json:"reservationId"`
@@ -56,6 +67,21 @@ func toReservationJSON(r entity.Reservation) reservationJSON {
 	if !r.ReturnedAt.IsZero() {
 		returnedAt := r.ReturnedAt
 		out.ReturnedAt = &returnedAt
+	}
+	return out
+}
+
+func toWaitlistJSON(w entity.WaitlistEntry) waitlistJSON {
+	return waitlistJSON{
+		ID: w.ID, CarID: w.CarID, CircleID: w.CircleID, MemberID: w.MemberID,
+		Start: w.Period.Start(), End: w.Period.End(), Status: string(w.Status), CreatedAt: w.CreatedAt,
+	}
+}
+
+func toWaitlistsJSON(ws []entity.WaitlistEntry) []waitlistJSON {
+	out := make([]waitlistJSON, 0, len(ws))
+	for _, w := range ws {
+		out = append(out, toWaitlistJSON(w))
 	}
 	return out
 }

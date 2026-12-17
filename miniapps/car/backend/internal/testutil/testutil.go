@@ -11,6 +11,7 @@ import (
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/domain/entity"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/domain/valueobject"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/repository/memory"
+	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/usecase/port"
 )
 
 const (
@@ -42,6 +43,20 @@ func (d *FakeDirectory) IsMember(_ context.Context, circleID, memberID string) (
 	return d.members[circleID][memberID], nil
 }
 
+// FakeNotifier は、送られたキャンセル待ちの通知を記録する。
+type FakeNotifier struct {
+	Sent  []port.WaitlistNotice // 予約者への「キャンセル待ちがいる」通知
+	Freed []port.FreedNotice    // キャンセル待ちの人への「空きが出た」通知
+}
+
+func (n *FakeNotifier) NotifyWaitlisted(_ context.Context, notice port.WaitlistNotice) {
+	n.Sent = append(n.Sent, notice)
+}
+
+func (n *FakeNotifier) NotifyFreed(_ context.Context, notice port.FreedNotice) {
+	n.Freed = append(n.Freed, notice)
+}
+
 // FixedClock は、常に同じ時刻を返す時計。
 type FixedClock struct{ T time.Time }
 
@@ -64,6 +79,8 @@ type Env struct {
 	Reservations *memory.ReservationRepository
 	Locations    *memory.LocationReportRepository
 	Returns      *memory.ReturnRecorder
+	Waitlist     *memory.WaitlistRepository
+	Notifier     *FakeNotifier
 	Members      *FakeDirectory
 	Names        FakeNames
 	Grades       FakeGrades
@@ -82,6 +99,8 @@ func NewEnv(t *testing.T) *Env {
 		Reservations: reservations,
 		Locations:    locations,
 		Returns:      memory.NewReturnRecorder(reservations, locations),
+		Waitlist:     memory.NewWaitlistRepository(),
+		Notifier:     &FakeNotifier{},
 		Members:      NewDirectory(),
 		Names:        FakeNames{Member1: "たろう", Member2: "はなこ"},
 		Grades:       FakeGrades{Member2: "B2"},
@@ -121,6 +140,20 @@ func (e *Env) SeedReservation(t *testing.T, memberID string, startH, endH int) e
 		t.Fatal(err)
 	}
 	return r
+}
+
+// SeedWaitlist は、memberID が car-1 の startH〜endH 時間後にキャンセル待ちしている状態(waiting)を保存して返す。
+// 申請のルール(先に予約があること)は経由せず、状態だけを作る。
+func (e *Env) SeedWaitlist(t *testing.T, memberID string, startH, endH int) entity.WaitlistEntry {
+	t.Helper()
+	w := entity.WaitlistEntry{
+		ID: e.IDs.NewID(), CarID: e.Car.ID, CircleID: e.Car.CircleID, MemberID: memberID,
+		Period: e.Period(t, startH, endH), Status: entity.WaitlistWaiting, CreatedAt: e.Clock.T,
+	}
+	if err := e.Waitlist.Save(context.Background(), w); err != nil {
+		t.Fatal(err)
+	}
+	return w
 }
 
 // SeedInUse は、SeedReservation した予約を、利用中(in_use)にして保存して返す。
