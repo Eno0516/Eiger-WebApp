@@ -11,7 +11,6 @@ import (
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/domain/entity"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/domain/valueobject"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/repository/memory"
-	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/usecase/port"
 )
 
 const (
@@ -67,7 +66,8 @@ type Env struct {
 	Returns      *memory.ReturnRecorder
 	Members      *FakeDirectory
 	Names        FakeNames
-	Notifier     *FakeNotifier
+	Grades       FakeGrades
+	Messenger    *FakeMessenger
 	Clock        FixedClock
 	IDs          *SeqID
 	Car          entity.Car
@@ -84,7 +84,8 @@ func NewEnv(t *testing.T) *Env {
 		Returns:      memory.NewReturnRecorder(reservations, locations),
 		Members:      NewDirectory(),
 		Names:        FakeNames{Member1: "たろう", Member2: "はなこ"},
-		Notifier:     &FakeNotifier{},
+		Grades:       FakeGrades{Member2: "B2"},
+		Messenger:    &FakeMessenger{},
 		Clock:        FixedClock{T: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)},
 		IDs:          &SeqID{},
 		Car:          entity.Car{ID: CarID, CircleID: CircleID, Name: "サークルカー", PlateNumber: "品川 300 あ 12-34", Available: true},
@@ -148,18 +149,34 @@ func (n FakeNames) DisplayNames(_ context.Context, ids []string) (map[string]str
 	return out, nil
 }
 
-// FakeNotifier は、「前後に予約がある」通知を、送らずに記録する fake。
-type FakeNotifier struct{ Sent []port.AdjacentNotice }
+// FakeGrades は、本体が実装する「メンバーの学年」の fake。
+type FakeGrades map[string]string
 
-func (n *FakeNotifier) NotifyAdjacent(_ context.Context, notice port.AdjacentNotice) {
-	n.Sent = append(n.Sent, notice)
+func (g FakeGrades) Grades(_ context.Context, ids []string) (map[string]string, error) {
+	out := map[string]string{}
+	for _, id := range ids {
+		if grade, ok := g[id]; ok {
+			out[id] = grade
+		}
+	}
+	return out, nil
 }
 
-// To は、memberID 宛に記録された通知を返す。
-func (n *FakeNotifier) To(memberID string) []port.AdjacentNotice {
-	var out []port.AdjacentNotice
-	for _, s := range n.Sent {
-		if s.RecipientID == memberID {
+// SentMessage は、FakeMessenger が記録した、1 件の送信。
+type SentMessage struct{ To, Text string }
+
+// FakeMessenger は、メッセージを送らずに記録する fake。
+type FakeMessenger struct{ Sent []SentMessage }
+
+func (m *FakeMessenger) Send(_ context.Context, memberID, text string) {
+	m.Sent = append(m.Sent, SentMessage{To: memberID, Text: text})
+}
+
+// To は、memberID 宛に記録された送信を返す。
+func (m *FakeMessenger) To(memberID string) []SentMessage {
+	var out []SentMessage
+	for _, s := range m.Sent {
+		if s.To == memberID {
 			out = append(out, s)
 		}
 	}

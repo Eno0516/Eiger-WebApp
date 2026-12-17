@@ -27,7 +27,9 @@ type CreateUseCase struct {
 	members      membership.Directory
 	clock        port.Clock
 	ids          port.IDGenerator
-	notifier     port.AdjacentNotifier
+	names        membership.NameResolver
+	grades       membership.GradeResolver
+	messenger    port.Messenger
 }
 
 // AdjacentWindow は、「前後に予約がある」とみなして通知する間隔(先の返却〜後の開始)。
@@ -37,11 +39,13 @@ func NewCreate(
 	cars repository.CarRepository,
 	reservations repository.ReservationRepository,
 	members membership.Directory,
+	names membership.NameResolver,
+	grades membership.GradeResolver,
 	clock port.Clock,
 	ids port.IDGenerator,
-	notifier port.AdjacentNotifier,
+	messenger port.Messenger,
 ) *CreateUseCase {
-	return &CreateUseCase{cars: cars, reservations: reservations, members: members, clock: clock, ids: ids, notifier: notifier}
+	return &CreateUseCase{cars: cars, reservations: reservations, members: members, names: names, grades: grades, clock: clock, ids: ids, messenger: messenger}
 }
 
 // Execute は車を予約する。事前チェックをすり抜けた同時予約は、Save が ErrReservationConflict で弾く。
@@ -92,17 +96,19 @@ func (uc *CreateUseCase) notifyAdjacent(ctx context.Context, car entity.Car, res
 	}
 }
 
-// notifyPair は、先に借りる人(first)と次に借りる人(second)の双方に、相手の情報を知らせる。同じ人どうしなら何もしない。
+// notifyPair は、先に借りる人(first)と次に借りる人(second)の双方に、相手の名前・学年・時間を知らせる。同じ人どうしなら何もしない。
 func (uc *CreateUseCase) notifyPair(ctx context.Context, car entity.Car, first, second entity.Reservation) {
 	if first.MemberID == second.MemberID {
 		return
 	}
-	uc.notifier.NotifyAdjacent(ctx, port.AdjacentNotice{
-		CarName: car.Name, RecipientID: first.MemberID, OtherID: second.MemberID, OtherIsNext: true,
-		OtherStart: second.Period.Start(), OtherEnd: second.Period.End(),
-	})
-	uc.notifier.NotifyAdjacent(ctx, port.AdjacentNotice{
-		CarName: car.Name, RecipientID: second.MemberID, OtherID: first.MemberID, OtherIsNext: false,
-		OtherStart: first.Period.Start(), OtherEnd: first.Period.End(),
-	})
+	uc.messenger.Send(ctx, first.MemberID, uc.adjacentMessage(ctx, car, second, true))
+	uc.messenger.Send(ctx, second.MemberID, uc.adjacentMessage(ctx, car, first, false))
+}
+
+// adjacentMessage は、other(相手の予約)を知らせる文面。名前・学年が引けなければ、その部分は空にする。
+func (uc *CreateUseCase) adjacentMessage(ctx context.Context, car entity.Car, other entity.Reservation, otherIsNext bool) string {
+	ids := []string{other.MemberID}
+	names, _ := uc.names.DisplayNames(ctx, ids)
+	grades, _ := uc.grades.Grades(ctx, ids)
+	return adjacentText(car.Name, names[other.MemberID], grades[other.MemberID], otherIsNext, other.Period.Start(), other.Period.End())
 }
