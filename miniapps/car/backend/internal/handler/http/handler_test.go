@@ -33,16 +33,18 @@ func (failingDirectory) IsMember(context.Context, string, string) (bool, error) 
 }
 
 func newHandler(e *testutil.Env, dir membership.Directory) http.Handler {
+	adjacent := reservation.NewAdjacentNotifier(e.Reservations, e.Names, e.Grades, e.Messenger)
 	return httphandler.New(httphandler.UseCases{
-		ListCars:          car.NewList(e.Cars, dir),
-		CreateReservation: reservation.NewCreate(e.Cars, e.Reservations, dir, e.Names, e.Grades, e.Clock, e.IDs, e.Messenger),
-		CancelReservation: reservation.NewCancel(e.Reservations, dir),
-		StartReservation:  reservation.NewStart(e.Reservations, dir),
-		ReturnReservation: reservation.NewReturn(e.Reservations, e.Returns, dir, e.Clock),
-		ListByRange:       reservation.NewListByRange(e.Reservations, dir, e.Names),
-		ListMine:          reservation.NewListMine(e.Reservations, dir),
-		ReportLocation:    location.NewReport(e.Reservations, e.Locations, dir, e.Clock),
-		GetLocation:       location.NewGet(e.Cars, e.Locations, dir),
+		ListCars:              car.NewList(e.Cars, dir),
+		CreateReservation:     reservation.NewCreate(e.Cars, e.Reservations, dir, e.Clock, e.IDs, adjacent),
+		CancelReservation:     reservation.NewCancel(e.Reservations, dir),
+		RescheduleReservation: reservation.NewReschedule(e.Cars, e.Reservations, dir, e.Clock, adjacent),
+		StartReservation:      reservation.NewStart(e.Reservations, dir),
+		ReturnReservation:     reservation.NewReturn(e.Reservations, e.Returns, dir, e.Clock),
+		ListByRange:           reservation.NewListByRange(e.Reservations, dir, e.Names),
+		ListMine:              reservation.NewListMine(e.Reservations, dir),
+		ReportLocation:        location.NewReport(e.Reservations, e.Locations, dir, e.Clock),
+		GetLocation:           location.NewGet(e.Cars, e.Locations, dir),
 	}, headerIdentity{})
 }
 
@@ -326,4 +328,51 @@ func TestInternalError(t *testing.T) {
 	if raw, _ := json.Marshal(body); strings.Contains(string(raw), "secret-detail") {
 		t.Errorf("内部エラーの詳細をレスポンスに出してはいけない: %s", raw)
 	}
+}
+
+func TestReschedule(t *testing.T) {
+	t.Run("本人は日時を直せて、200 で直した日時を返す", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		r := e.SeedReservation(t, testutil.Member1, 1, 3)
+		status, body := call(t, newHandler(e, e.Members), "POST", "/reservations/"+r.ID+"/reschedule", testutil.Member1, createBody(e, 5, 7))
+		if status != 200 || body["start"] != rfc3339(e.After(5)) || body["end"] != rfc3339(e.After(7)) {
+			t.Errorf("200 で直した日時のはず: %d %v", status, body)
+		}
+	})
+
+	t.Run("本人以外は 403", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		r := e.SeedReservation(t, testutil.Member1, 1, 3)
+		status, body := call(t, newHandler(e, e.Members), "POST", "/reservations/"+r.ID+"/reschedule", testutil.Member2, createBody(e, 5, 7))
+		if status != 403 || errorCode(body) != "NOT_OWNER" {
+			t.Errorf("403 NOT_OWNER のはず: %d %v", status, body)
+		}
+	})
+
+	t.Run("別の予約と重なると 409", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		r := e.SeedReservation(t, testutil.Member1, 1, 3)
+		e.SeedReservation(t, testutil.Member2, 5, 8)
+		status, body := call(t, newHandler(e, e.Members), "POST", "/reservations/"+r.ID+"/reschedule", testutil.Member1, createBody(e, 6, 9))
+		if status != 409 || errorCode(body) != "RESERVATION_CONFLICT" {
+			t.Errorf("409 RESERVATION_CONFLICT のはず: %d %v", status, body)
+		}
+	})
+
+	t.Run("本文が不正だと 400", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		r := e.SeedReservation(t, testutil.Member1, 1, 3)
+		status, _ := call(t, newHandler(e, e.Members), "POST", "/reservations/"+r.ID+"/reschedule", testutil.Member1, "{")
+		if status != 400 {
+			t.Errorf("400 のはず: %d", status)
+		}
+	})
+
+	t.Run("未認証は 401", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		status, _ := call(t, newHandler(e, e.Members), "POST", "/reservations/x/reschedule", "", createBody(e, 5, 7))
+		if status != 401 {
+			t.Errorf("401 のはず: %d", status)
+		}
+	})
 }

@@ -94,6 +94,18 @@ describe('ReservationsPage', () => {
     await waitFor(() => expect(vi.mocked(client.get).mock.calls.length).toBeGreaterThan(before))
   })
 
+  it('自分の予約の日時を変更すると、新しい日時を送ってカレンダーも取り直す', async () => {
+    const client = fakeClient([existing], [existing])
+    render(<ReservationsPage circleId="k1" client={client} />)
+    await userEvent.click(await screen.findByRole('button', { name: '日時を変更' }))
+    const before = vi.mocked(client.get).mock.calls.length
+
+    await userEvent.click(screen.getByRole('button', { name: '変更を確定する' }))
+
+    await waitFor(() => expect(client.post).toHaveBeenCalledWith('/reservations/r1/reschedule', expect.any(Object)))
+    await waitFor(() => expect(vi.mocked(client.get).mock.calls.length).toBeGreaterThan(before))
+  })
+
   it('自分の予約をキャンセルできなかったときは、その理由を表示する', async () => {
     const client = fakeClient([existing], [existing])
     vi.mocked(client.post).mockRejectedValue({ code: 'INVALID_STATUS', message: 'x' })

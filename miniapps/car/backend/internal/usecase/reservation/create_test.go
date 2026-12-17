@@ -13,7 +13,7 @@ import (
 )
 
 func newCreate(e *testutil.Env) *reservation.CreateUseCase {
-	return reservation.NewCreate(e.Cars, e.Reservations, e.Members, e.Names, e.Grades, e.Clock, e.IDs, e.Messenger)
+	return reservation.NewCreate(e.Cars, e.Reservations, e.Members, e.Clock, e.IDs, reservation.NewAdjacentNotifier(e.Reservations, e.Names, e.Grades, e.Messenger))
 }
 
 func TestCreate(t *testing.T) {

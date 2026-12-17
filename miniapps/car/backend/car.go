@@ -17,8 +17,8 @@ import (
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/repository/memory"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/repository/postgres"
 	carusecase "github.com/enoro/eiger-webapp/miniapps/car/backend/internal/usecase/car"
-	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/usecase/membership"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/usecase/location"
+	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/usecase/membership"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/usecase/port"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/usecase/reservation"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/migrations"
@@ -105,19 +105,21 @@ func NewHandler(deps Deps) http.Handler {
 	if deps.Messenger != nil {
 		messenger = deps.Messenger
 	}
+	adjacent := reservation.NewAdjacentNotifier(reservations, names, grades, messenger)
 	clock := system.Clock{}
 	ids := system.RandomID{}
 
 	return httphandler.New(httphandler.UseCases{
-		ListCars:          carusecase.NewList(cars, deps.Members),
-		CreateReservation: reservation.NewCreate(cars, reservations, deps.Members, names, grades, clock, ids, messenger),
-		CancelReservation: reservation.NewCancel(reservations, deps.Members),
-		StartReservation:  reservation.NewStart(reservations, deps.Members),
-		ReturnReservation: reservation.NewReturn(reservations, returns, deps.Members, clock),
-		ListByRange:       reservation.NewListByRange(reservations, deps.Members, names),
-		ListMine:          reservation.NewListMine(reservations, deps.Members),
-		ReportLocation:    location.NewReport(reservations, locations, deps.Members, clock),
-		GetLocation:       location.NewGet(cars, locations, deps.Members),
+		ListCars:              carusecase.NewList(cars, deps.Members),
+		CreateReservation:     reservation.NewCreate(cars, reservations, deps.Members, clock, ids, adjacent),
+		CancelReservation:     reservation.NewCancel(reservations, deps.Members),
+		RescheduleReservation: reservation.NewReschedule(cars, reservations, deps.Members, clock, adjacent),
+		StartReservation:      reservation.NewStart(reservations, deps.Members),
+		ReturnReservation:     reservation.NewReturn(reservations, returns, deps.Members, clock),
+		ListByRange:           reservation.NewListByRange(reservations, deps.Members, names),
+		ListMine:              reservation.NewListMine(reservations, deps.Members),
+		ReportLocation:        location.NewReport(reservations, locations, deps.Members, clock),
+		GetLocation:           location.NewGet(cars, locations, deps.Members),
 	}, deps.Identity)
 }
 

@@ -13,6 +13,7 @@ type Props = {
   cars: Car[]
   reservations: Reservation[]
   onCancel: (reservationId: string) => void
+  onReschedule: (reservationId: string, start: Date, end: Date) => void
   onStart: (reservationId: string) => void
   onReturn: (reservationId: string, input: ReturnInput) => void
   error?: string | null
@@ -31,8 +32,8 @@ const fmt = (iso: string) => {
   return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-// 自分の予約の一覧と、状態に応じた操作（利用開始・キャンセル・返却）。表示専用で、操作は props で受け取る。
-export function MyReservations({ cars, reservations, onCancel, onStart, onReturn, error }: Props) {
+// 自分の予約の一覧と、状態に応じた操作（利用開始・日時の変更・キャンセル・返却）。表示専用で、操作は props で受け取る。
+export function MyReservations({ cars, reservations, onCancel, onReschedule, onStart, onReturn, error }: Props) {
   const carName = (id: string) => cars.find((c) => c.id === id)?.name ?? '（不明な車）'
 
   return (
@@ -54,10 +55,11 @@ export function MyReservations({ cars, reservations, onCancel, onStart, onReturn
                 {STATUS_LABEL[r.status]}
               </Typography>
               {r.status === 'reserved' && (
-                <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
+                <Stack direction="row" spacing={1} useFlexGap sx={{ mt: 1, flexWrap: 'wrap' }}>
                   <Button size="small" variant="contained" onClick={() => onStart(r.id)}>
                     利用開始
                   </Button>
+                  <RescheduleForm reservation={r} onSubmit={(start, end) => onReschedule(r.id, start, end)} />
                   <Button size="small" color="inherit" onClick={() => onCancel(r.id)}>
                     キャンセル
                   </Button>
@@ -68,6 +70,53 @@ export function MyReservations({ cars, reservations, onCancel, onStart, onReturn
           ))}
         </List>
       )}
+    </Stack>
+  )
+}
+
+const pad2 = (n: number) => String(n).padStart(2, '0')
+// datetime-local の入力に入れる値（端末のローカル時刻、YYYY-MM-DDTHH:mm）。
+const toLocalInput = (iso: string) => {
+  const d = new Date(iso)
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`
+}
+
+// 予約済みの予約の日時の変更。今の日時を初期値にして、開始・終了を直す。
+function RescheduleForm({ reservation, onSubmit }: { reservation: Reservation; onSubmit: (start: Date, end: Date) => void }) {
+  const [open, setOpen] = useState(false)
+  const [start, setStart] = useState(() => toLocalInput(reservation.start))
+  const [end, setEnd] = useState(() => toLocalInput(reservation.end))
+  const [validation, setValidation] = useState<string | null>(null)
+
+  if (!open) {
+    return (
+      <Button size="small" onClick={() => setOpen(true)}>
+        日時を変更
+      </Button>
+    )
+  }
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    if (!start || !end) return
+    const startAt = new Date(start)
+    const endAt = new Date(end)
+    if (endAt <= startAt) {
+      setValidation('終了は開始より後の時刻にしてください')
+      return
+    }
+    setValidation(null)
+    onSubmit(startAt, endAt)
+  }
+
+  return (
+    <Stack component="form" spacing={1.5} onSubmit={handleSubmit} noValidate sx={{ width: '100%' }}>
+      {validation && <Alert severity="error">{validation}</Alert>}
+      <TextField label="変更後の開始" type="datetime-local" size="small" value={start} onChange={(e) => setStart(e.target.value)} InputLabelProps={{ shrink: true }} />
+      <TextField label="変更後の終了" type="datetime-local" size="small" value={end} onChange={(e) => setEnd(e.target.value)} InputLabelProps={{ shrink: true }} />
+      <Button type="submit" variant="contained" size="small">
+        変更を確定する
+      </Button>
     </Stack>
   )
 }

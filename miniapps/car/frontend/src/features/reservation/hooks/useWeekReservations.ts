@@ -71,6 +71,7 @@ export function useWeekReservations(circleId: string, client: CarHttpClient) {
     mine,
     actionError,
     cancel: (id: string) => act(() => api.cancel(id)),
+    reschedule: (id: string, start: Date, end: Date) => act(() => api.reschedule(id, start, end)),
     start: (id: string) => act(() => api.start(id)),
     returnCar: (id: string, input: ReturnInput) => act(() => api.returnCar(id, input)),
     days,

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -12,7 +12,7 @@ const make = (over: Partial<Reservation>): Reservation => ({
   end: new Date(2026, 11, 17, 12).toISOString(),
   ...over,
 })
-const handlers = () => ({ onCancel: vi.fn(), onStart: vi.fn(), onReturn: vi.fn() })
+const handlers = () => ({ onCancel: vi.fn(), onReschedule: vi.fn(), onStart: vi.fn(), onReturn: vi.fn() })
 
 describe('MyReservations', () => {
   it('予約がないときは、その旨を表示する', () => {
@@ -20,14 +20,44 @@ describe('MyReservations', () => {
     expect(screen.getByText('予約はありません')).toBeInTheDocument()
   })
 
-  it('予約済みの予約には、車名・日時・状態と「利用開始」「キャンセル」を出す', () => {
+  it('予約済みの予約には、車名・日時・状態と「利用開始」「日時を変更」「キャンセル」を出す', () => {
     render(<MyReservations cars={cars} reservations={[make({})]} {...handlers()} />)
 
     const item = screen.getByRole('listitem')
     expect(within(item).getByText(/プリウス/)).toBeInTheDocument()
     expect(within(item).getByText('予約済み')).toBeInTheDocument()
     expect(within(item).getByRole('button', { name: '利用開始' })).toBeInTheDocument()
+    expect(within(item).getByRole('button', { name: '日時を変更' })).toBeInTheDocument()
     expect(within(item).getByRole('button', { name: 'キャンセル' })).toBeInTheDocument()
+  })
+
+  it('「日時を変更」を押すと、今の日時が入った入力が出て、直した日時で onReschedule が呼ばれる', async () => {
+    const h = handlers()
+    render(<MyReservations cars={cars} reservations={[make({ id: 'r9' })]} {...h} />)
+
+    await userEvent.click(screen.getByRole('button', { name: '日時を変更' }))
+    const start = screen.getByLabelText('変更後の開始')
+    const end = screen.getByLabelText('変更後の終了')
+    expect(start).toHaveValue('2026-12-17T10:00')
+    expect(end).toHaveValue('2026-12-17T12:00')
+
+    fireEvent.change(start, { target: { value: '2026-12-18T09:30' } })
+    fireEvent.change(end, { target: { value: '2026-12-18T11:00' } })
+    await userEvent.click(screen.getByRole('button', { name: '変更を確定する' }))
+
+    expect(h.onReschedule).toHaveBeenCalledWith('r9', new Date(2026, 11, 18, 9, 30), new Date(2026, 11, 18, 11, 0))
+  })
+
+  it('終了が開始以前の日時には変更できず、onReschedule は呼ばれない', async () => {
+    const h = handlers()
+    render(<MyReservations cars={cars} reservations={[make({})]} {...h} />)
+
+    await userEvent.click(screen.getByRole('button', { name: '日時を変更' }))
+    fireEvent.change(screen.getByLabelText('変更後の終了'), { target: { value: '2026-12-17T09:00' } })
+    await userEvent.click(screen.getByRole('button', { name: '変更を確定する' }))
+
+    expect(h.onReschedule).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent('終了は開始より後')
   })
 
   it('「利用開始」を押すと、その予約の ID で onStart が呼ばれる', async () => {
@@ -48,11 +78,12 @@ describe('MyReservations', () => {
     expect(h.onCancel).toHaveBeenCalledWith('r9')
   })
 
-  it('利用中の予約には「返却」だけを出し、開始・キャンセルは出さない', () => {
+  it('利用中の予約には「返却」だけを出し、開始・日時の変更・キャンセルは出さない', () => {
     render(<MyReservations cars={cars} reservations={[make({ status: 'in_use' })]} {...handlers()} />)
 
     expect(screen.getByRole('button', { name: '返却する' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '利用開始' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '日時を変更' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'キャンセル' })).not.toBeInTheDocument()
   })
 

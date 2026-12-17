@@ -68,6 +68,17 @@ describe('createCarApi', () => {
     expect(client.post).toHaveBeenCalledWith('/reservations/r2/start')
   })
 
+  it('日時の変更は、予約を指定して新しい開始と終了を送る', async () => {
+    const client = fakeClient()
+
+    await createCarApi(client).reschedule('r1', new Date('2026-12-14T01:00:00Z'), new Date('2026-12-14T03:00:00Z'))
+
+    expect(client.post).toHaveBeenCalledWith('/reservations/r1/reschedule', {
+      start: '2026-12-14T01:00:00.000Z',
+      end: '2026-12-14T03:00:00.000Z',
+    })
+  })
+
   it('返却は、走行距離・メモ・駐車位置を送る', async () => {
     const client = fakeClient()
 
