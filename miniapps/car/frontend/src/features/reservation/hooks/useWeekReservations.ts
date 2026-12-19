@@ -57,13 +57,16 @@ export function useWeekReservations(circleId: string, client: CarHttpClient) {
   }
 
   // 自分の予約への操作（キャンセル・利用開始・返却）。成功したら取り直し、失敗したら理由を出す。
-  const act = async (run: () => Promise<unknown>) => {
+  // 成功したかどうかを返す（呼び出し側が入力を閉じるかの判断に使う）。
+  const act = async (run: () => Promise<unknown>): Promise<boolean> => {
     setActionError(null)
     try {
       await run()
       await load()
+      return true
     } catch (e) {
       setActionError(errorMessage(e))
+      return false
     }
   }
 
