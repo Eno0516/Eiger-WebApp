@@ -13,7 +13,8 @@ type Props = {
   cars: Car[]
   reservations: Reservation[]
   onCancel: (reservationId: string) => void
-  onReschedule: (reservationId: string, start: Date, end: Date) => void
+  // 変更に成功したら true を返す（入力を閉じる合図）。失敗時は false を返し、入力は開いたままにする。
+  onReschedule: (reservationId: string, start: Date, end: Date) => Promise<boolean> | void
   onStart: (reservationId: string) => void
   onReturn: (reservationId: string, input: ReturnInput) => void
   error?: string | null
@@ -82,7 +83,13 @@ const toLocalInput = (iso: string) => {
 }
 
 // 予約済みの予約の日時の変更。今の日時を初期値にして、開始・終了を直す。
-function RescheduleForm({ reservation, onSubmit }: { reservation: Reservation; onSubmit: (start: Date, end: Date) => void }) {
+function RescheduleForm({
+  reservation,
+  onSubmit,
+}: {
+  reservation: Reservation
+  onSubmit: (start: Date, end: Date) => Promise<boolean> | void
+}) {
   const [open, setOpen] = useState(false)
   const [start, setStart] = useState(() => toLocalInput(reservation.start))
   const [end, setEnd] = useState(() => toLocalInput(reservation.end))
@@ -90,13 +97,21 @@ function RescheduleForm({ reservation, onSubmit }: { reservation: Reservation; o
 
   if (!open) {
     return (
-      <Button size="small" onClick={() => setOpen(true)}>
+      <Button
+        size="small"
+        onClick={() => {
+          // 開くたびに最新の予約の日時から入れ直す（前回の入力が残らないように）
+          setStart(toLocalInput(reservation.start))
+          setEnd(toLocalInput(reservation.end))
+          setOpen(true)
+        }}
+      >
         日時を変更
       </Button>
     )
   }
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     if (!start || !end) return
     const startAt = new Date(start)
@@ -106,7 +121,7 @@ function RescheduleForm({ reservation, onSubmit }: { reservation: Reservation; o
       return
     }
     setValidation(null)
-    onSubmit(startAt, endAt)
+    if ((await onSubmit(startAt, endAt)) === true) setOpen(false)
   }
 
   return (

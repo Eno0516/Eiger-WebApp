@@ -44,7 +44,7 @@ export function ReservationsPage({ circleId, client }: Props) {
         reservations={mine}
         error={actionError}
         onCancel={(id) => void cancel(id)}
-        onReschedule={(id, start, end) => void reschedule(id, start, end)}
+        onReschedule={(id, start, end) => reschedule(id, start, end)}
         onStart={(id) => void start(id)}
         onReturn={(id, input) => void returnCar(id, input)}
       />
