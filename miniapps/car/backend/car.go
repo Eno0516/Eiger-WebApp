@@ -47,7 +47,8 @@ type MemberGrades interface {
 	Grades(ctx context.Context, memberIDs []string) (map[string]string, error)
 }
 
-// Messenger は、メンバー本人にメッセージを送る。同じ車の前後 3 時間以内に別の予約があるとき、双方への通知に使う。
+// Messenger は、メンバー本人にメッセージを送る。同じ車の前後 3 時間以内に別の予約があるときの双方への通知と、
+// キャンセル待ちの通知(予約者への「キャンセル待ちがいる」・キャンセル待ちの人への「空きが出た」)に使う。
 // 文面はミニアプリが作り、宛先(LINE など)の解決と送信は本体が持つ。
 type Messenger = port.Messenger
 
@@ -59,7 +60,7 @@ type Deps struct {
 	Names MemberNames
 	// Grades が nil の場合、通知の文面に学年は出ない。
 	Grades MemberGrades
-	// Messenger が nil の場合、前後に予約があっても通知は送らない。
+	// Messenger が nil の場合、前後の予約やキャンセル待ちの通知は送らない。
 	Messenger Messenger
 	// DB が nil の場合は、memory(再起動で消える)で動く。開発・デモ用。
 	// 本番は、先に Migrate を実行した DB を渡すこと。
@@ -79,12 +80,14 @@ func NewHandler(deps Deps) http.Handler {
 		reservations repository.ReservationRepository
 		locations    repository.LocationReportRepository
 		returns      repository.ReturnRecorder
+		waitlist     repository.WaitlistRepository
 	)
 	if deps.DB != nil {
 		cars = postgres.NewCarRepository(deps.DB)
 		reservations = postgres.NewReservationRepository(deps.DB)
 		locations = postgres.NewLocationReportRepository(deps.DB)
 		returns = postgres.NewReturnRecorder(deps.DB)
+		waitlist = postgres.NewWaitlistRepository(deps.DB)
 	} else {
 		memReservations := memory.NewReservationRepository()
 		memLocations := memory.NewLocationReportRepository()
@@ -92,6 +95,7 @@ func NewHandler(deps Deps) http.Handler {
 		reservations = memReservations
 		locations = memLocations
 		returns = memory.NewReturnRecorder(memReservations, memLocations)
+		waitlist = memory.NewWaitlistRepository()
 	}
 	var names membership.NameResolver = noNames{}
 	if deps.Names != nil {
@@ -106,13 +110,17 @@ func NewHandler(deps Deps) http.Handler {
 		messenger = deps.Messenger
 	}
 	adjacent := reservation.NewAdjacentNotifier(reservations, names, grades, messenger)
+	waitlistNotifier := reservation.NewWaitlistMessenger(messenger)
 	clock := system.Clock{}
 	ids := system.RandomID{}
 
 	return httphandler.New(httphandler.UseCases{
 		ListCars:              carusecase.NewList(cars, deps.Members),
 		CreateReservation:     reservation.NewCreate(cars, reservations, deps.Members, clock, ids, adjacent),
-		CancelReservation:     reservation.NewCancel(reservations, deps.Members),
+		CancelReservation:     reservation.NewCancel(cars, reservations, waitlist, deps.Members, waitlistNotifier),
+		JoinWaitlist:          reservation.NewWaitlist(cars, reservations, waitlist, deps.Members, waitlistNotifier, clock, ids),
+		WithdrawWaitlist:      reservation.NewWithdrawWaitlist(waitlist, deps.Members),
+		ListMyWaitlist:        reservation.NewListMyWaitlist(waitlist, deps.Members, clock),
 		RescheduleReservation: reservation.NewReschedule(cars, reservations, deps.Members, clock, adjacent),
 		StartReservation:      reservation.NewStart(reservations, deps.Members),
 		ReturnReservation:     reservation.NewReturn(reservations, returns, deps.Members, clock),

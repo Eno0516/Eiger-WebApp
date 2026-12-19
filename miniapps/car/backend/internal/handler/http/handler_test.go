@@ -37,7 +37,10 @@ func newHandler(e *testutil.Env, dir membership.Directory) http.Handler {
 	return httphandler.New(httphandler.UseCases{
 		ListCars:              car.NewList(e.Cars, dir),
 		CreateReservation:     reservation.NewCreate(e.Cars, e.Reservations, dir, e.Clock, e.IDs, adjacent),
-		CancelReservation:     reservation.NewCancel(e.Reservations, dir),
+		JoinWaitlist:          reservation.NewWaitlist(e.Cars, e.Reservations, e.Waitlist, dir, e.Notifier, e.Clock, e.IDs),
+		WithdrawWaitlist:      reservation.NewWithdrawWaitlist(e.Waitlist, dir),
+		ListMyWaitlist:        reservation.NewListMyWaitlist(e.Waitlist, dir, e.Clock),
+		CancelReservation:     reservation.NewCancel(e.Cars, e.Reservations, e.Waitlist, dir, e.Notifier),
 		RescheduleReservation: reservation.NewReschedule(e.Cars, e.Reservations, dir, e.Clock, adjacent),
 		StartReservation:      reservation.NewStart(e.Reservations, dir),
 		ReturnReservation:     reservation.NewReturn(e.Reservations, e.Returns, dir, e.Clock),
@@ -164,6 +167,102 @@ func TestCreateReservation(t *testing.T) {
 	})
 }
 
+func TestJoinWaitlist(t *testing.T) {
+	t.Run("予約が入っている時間帯にキャンセル待ちを申請でき、201 と申請の内容が返り、予約者に通知される", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		e.SeedReservation(t, testutil.Member2, 2, 4)
+		status, body := call(t, newHandler(e, e.Members), "POST", "/cars/car-1/waitlist", testutil.Member1, createBody(e, 3, 5))
+		if status != 201 {
+			t.Fatalf("201 のはず: %d %v", status, body)
+		}
+		if body["id"] == "" || body["carId"] != "car-1" || body["memberId"] != testutil.Member1 ||
+			body["start"] != rfc3339(e.After(3)) || body["end"] != rfc3339(e.After(5)) {
+			t.Errorf("申請の内容が想定と違う: %v", body)
+		}
+		if len(e.Notifier.Sent) != 1 || e.Notifier.Sent[0].HolderMemberID != testutil.Member2 {
+			t.Errorf("予約者に通知されるはず: %+v", e.Notifier.Sent)
+		}
+	})
+
+	t.Run("空いている時間帯への申請は 409 NO_CONFLICT", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		status, body := call(t, newHandler(e, e.Members), "POST", "/cars/car-1/waitlist", testutil.Member1, createBody(e, 3, 5))
+		if status != 409 || errorCode(body) != "NO_CONFLICT" {
+			t.Errorf("409 NO_CONFLICT のはず: %d %v", status, body)
+		}
+	})
+
+	t.Run("自分の予約と重なる時間帯への申請は 409 OWN_RESERVATION", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		e.SeedReservation(t, testutil.Member1, 2, 4)
+		status, body := call(t, newHandler(e, e.Members), "POST", "/cars/car-1/waitlist", testutil.Member1, createBody(e, 3, 5))
+		if status != 409 || errorCode(body) != "OWN_RESERVATION" {
+			t.Errorf("409 OWN_RESERVATION のはず: %d %v", status, body)
+		}
+	})
+
+	t.Run("二重の申請は 409 ALREADY_WAITLISTED", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		e.SeedReservation(t, testutil.Member2, 2, 4)
+		h := newHandler(e, e.Members)
+		call(t, h, "POST", "/cars/car-1/waitlist", testutil.Member1, createBody(e, 3, 5))
+		status, body := call(t, h, "POST", "/cars/car-1/waitlist", testutil.Member1, createBody(e, 3, 5))
+		if status != 409 || errorCode(body) != "ALREADY_WAITLISTED" {
+			t.Errorf("409 ALREADY_WAITLISTED のはず: %d %v", status, body)
+		}
+	})
+
+	t.Run("JSON が不正なら 400", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		status, body := call(t, newHandler(e, e.Members), "POST", "/cars/car-1/waitlist", testutil.Member1, `{"start":`)
+		if status != 400 || errorCode(body) != "INVALID_REQUEST" {
+			t.Errorf("400 INVALID_REQUEST のはず: %d %v", status, body)
+		}
+	})
+}
+
+func TestMyWaitlist(t *testing.T) {
+	t.Run("自分のキャンセル待ちを一覧できる", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		e.SeedWaitlist(t, testutil.Member1, 3, 5)
+		e.SeedWaitlist(t, testutil.Member2, 3, 5)
+		status, body := call(t, newHandler(e, e.Members), "GET", "/circles/circle-1/waitlist/mine", testutil.Member1, "")
+		list, _ := body["waitlist"].([]any)
+		if status != 200 || len(list) != 1 {
+			t.Fatalf("自分の 1 件のはず: %d %v", status, body)
+		}
+		if item, _ := list[0].(map[string]any); item["status"] != "waiting" {
+			t.Errorf("状態は waiting のはず: %v", item)
+		}
+	})
+
+	t.Run("本人は取り下げられ、200 と withdrawn が返る", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		w := e.SeedWaitlist(t, testutil.Member1, 3, 5)
+		status, body := call(t, newHandler(e, e.Members), "POST", "/waitlist/"+w.ID+"/withdraw", testutil.Member1, "")
+		if status != 200 || body["status"] != "withdrawn" {
+			t.Errorf("200 で withdrawn のはず: %d %v", status, body)
+		}
+	})
+
+	t.Run("本人以外の取り下げは 403", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		w := e.SeedWaitlist(t, testutil.Member1, 3, 5)
+		status, body := call(t, newHandler(e, e.Members), "POST", "/waitlist/"+w.ID+"/withdraw", testutil.Member2, "")
+		if status != 403 || errorCode(body) != "NOT_OWNER" {
+			t.Errorf("403 NOT_OWNER のはず: %d %v", status, body)
+		}
+	})
+
+	t.Run("存在しないキャンセル待ちの取り下げは 404", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		status, _ := call(t, newHandler(e, e.Members), "POST", "/waitlist/none/withdraw", testutil.Member1, "")
+		if status != 404 {
+			t.Errorf("404 のはず: %d", status)
+		}
+	})
+}
+
 func TestCalendar(t *testing.T) {
 	t.Run("期間と重なる予約を取得できる", func(t *testing.T) {
 		e := testutil.NewEnv(t)
@@ -215,6 +314,18 @@ func TestCancelAndStart(t *testing.T) {
 		status, body := call(t, newHandler(e, e.Members), "POST", "/reservations/"+r.ID+"/cancel", testutil.Member1, "")
 		if status != 200 || body["status"] != "cancelled" {
 			t.Errorf("200 で cancelled のはず: %d %v", status, body)
+		}
+	})
+
+	t.Run("キャンセルすると、空きが出たキャンセル待ちの人に通知される", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		r := e.SeedReservation(t, testutil.Member1, 1, 3)
+		e.SeedWaitlist(t, testutil.Member2, 1, 3)
+		if status, _ := call(t, newHandler(e, e.Members), "POST", "/reservations/"+r.ID+"/cancel", testutil.Member1, ""); status != 200 {
+			t.Fatalf("200 のはず: %d", status)
+		}
+		if len(e.Notifier.Freed) != 1 || e.Notifier.Freed[0].WaiterMemberID != testutil.Member2 {
+			t.Errorf("キャンセル待ちの人に通知されるはず: %+v", e.Notifier.Freed)
 		}
 	})
 

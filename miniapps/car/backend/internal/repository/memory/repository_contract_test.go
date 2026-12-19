@@ -19,3 +19,9 @@ func TestLocationReportRepository_契約(t *testing.T) {
 		return memory.NewLocationReportRepository()
 	})
 }
+
+func TestWaitlistRepository_契約(t *testing.T) {
+	repotest.RunWaitlistRepositoryContract(t, func(*testing.T) repository.WaitlistRepository {
+		return memory.NewWaitlistRepository()
+	})
+}

@@ -27,6 +27,17 @@ type ReservationRepository interface {
 	ListByMember(ctx context.Context, circleID, memberID string) ([]entity.Reservation, error)
 }
 
+type WaitlistRepository interface {
+	// Save はキャンセル待ちを保存する(同じ ID なら更新)。
+	Save(ctx context.Context, w entity.WaitlistEntry) error
+	FindByID(ctx context.Context, id string) (entity.WaitlistEntry, error)
+	// ListByCarInRange は、車のキャンセル待ちのうち、期間と重なるものを、申請の早い順に返す
+	// (二重申請のチェック・キャンセル時の通知用)。取り下げ済みも含む。
+	ListByCarInRange(ctx context.Context, carID string, period valueobject.TimeRange) ([]entity.WaitlistEntry, error)
+	// ListByMember は、メンバーのキャンセル待ちを、希望の開始の早い順に返す。取り下げ済みも含む。
+	ListByMember(ctx context.Context, circleID, memberID string) ([]entity.WaitlistEntry, error)
+}
+
 type LocationReportRepository interface {
 	Save(ctx context.Context, r entity.LocationReport) error
 	// LatestByCar は、車の最新の申告を返す。
