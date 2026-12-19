@@ -141,4 +141,8 @@ func TestRealMigrations(t *testing.T) {
 	if n := count(t, pool, `SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name NOT LIKE 'event\_%'`); n != 0 {
 		t.Errorf("event_ で始まらない表が %d 個ある", n)
 	}
+	// LINE グループの URL は、設定しないイベントもあるため、NULL を許す。
+	if n := count(t, pool, `SELECT count(*) FROM information_schema.columns WHERE table_name = 'event_events' AND column_name = 'line_group_url' AND is_nullable = 'YES'`); n != 1 {
+		t.Error("event_events.line_group_url が、NULL 許容で作られていない")
+	}
 }
