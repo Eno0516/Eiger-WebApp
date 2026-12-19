@@ -6,6 +6,7 @@ import (
 
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/domain/entity"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/domain/repository"
+	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/domain/service"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/domain/valueobject"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/usecase/membership"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/usecase/port"
@@ -65,10 +66,12 @@ func (uc *WaitlistUseCase) Execute(ctx context.Context, in WaitlistInput) (entit
 	if err != nil {
 		return entity.WaitlistEntry{}, err
 	}
-	entry, blocking, err := entity.NewWaitlistEntry(uc.ids.NewID(), car, in.MemberID, period, reservations, waitlist, uc.clock.Now())
-	if err != nil {
+	now := uc.clock.Now()
+	blocking := service.BlockingReservations(car.ID, period, reservations)
+	if err := service.CheckWaitlistApplication(car, in.MemberID, period, blocking, waitlist, now); err != nil {
 		return entity.WaitlistEntry{}, err
 	}
+	entry := entity.NewWaitlistEntry(uc.ids.NewID(), car, in.MemberID, period, now)
 	if err := uc.waitlist.Save(ctx, entry); err != nil {
 		return entity.WaitlistEntry{}, err
 	}

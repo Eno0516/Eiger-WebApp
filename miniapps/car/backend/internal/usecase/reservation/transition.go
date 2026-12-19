@@ -7,6 +7,7 @@ import (
 
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/domain/entity"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/domain/repository"
+	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/domain/service"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/domain/valueobject"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/usecase/membership"
 	"github.com/enoro/eiger-webapp/miniapps/car/backend/internal/usecase/port"
@@ -87,7 +88,7 @@ func (uc *CancelUseCase) notifyWaiters(ctx context.Context, cancelled entity.Res
 	if err != nil {
 		return err
 	}
-	targets := entity.WaitersToNotifyOnCancel(cancelled, waitlist, reservations)
+	targets := service.WaitersToNotifyOnCancel(cancelled, waitlist, reservations)
 	if len(targets) == 0 {
 		return nil
 	}

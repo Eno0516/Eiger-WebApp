@@ -28,6 +28,7 @@ var errorTable = []struct {
 	{domain.ErrCarUnavailable, http.StatusConflict, "CAR_UNAVAILABLE"},
 	{domain.ErrNoConflict, http.StatusConflict, "NO_CONFLICT"},
 	{domain.ErrOwnReservation, http.StatusConflict, "OWN_RESERVATION"},
+	{domain.ErrReservationInUse, http.StatusConflict, "RESERVATION_IN_USE"},
 	{domain.ErrAlreadyWaitlisted, http.StatusConflict, "ALREADY_WAITLISTED"},
 }
 

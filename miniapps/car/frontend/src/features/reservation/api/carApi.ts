@@ -72,6 +72,7 @@ const MESSAGES: Record<string, string> = {
   NOTE_TOO_LONG: 'メモが長すぎます',
   NO_CONFLICT: 'その時間帯は空いています。そのまま予約してください',
   OWN_RESERVATION: '自分の予約と重なる時間帯には、キャンセル待ちできません',
+  RESERVATION_IN_USE: '利用中の予約には、キャンセル待ちできません',
   ALREADY_WAITLISTED: 'その時間帯には、すでにキャンセル待ちを申請しています',
 }
 
