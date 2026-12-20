@@ -9,7 +9,9 @@ CREATE TABLE event_events (
     title        text        NOT NULL,
     date         date        NOT NULL,
     description  text        NOT NULL DEFAULT '',
-    -- 確定後に案内する LINE グループの URL。無いイベントもあるので NULL を許す。
+    -- 参加可になった人にだけ見せる案内(集合場所・持ち物など)。イベント全体で共通の自由記述。
+    participant_notes text NOT NULL DEFAULT '',
+    -- 参加可になった人にだけ見せる LINE グループの URL。無いイベントもあるので NULL を許す。
     line_group_url text,
     confirmed_at timestamptz,
     created_at   timestamptz NOT NULL DEFAULT now(),

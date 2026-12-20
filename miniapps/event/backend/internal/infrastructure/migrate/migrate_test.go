@@ -145,4 +145,8 @@ func TestRealMigrations(t *testing.T) {
 	if n := count(t, pool, `SELECT count(*) FROM information_schema.columns WHERE table_name = 'event_events' AND column_name = 'line_group_url' AND is_nullable = 'YES'`); n != 1 {
 		t.Error("event_events.line_group_url が、NULL 許容で作られていない")
 	}
+	// 参加者向けの案内は、イベント全体で共通の自由記述(空でもよい)として持つ。
+	if n := count(t, pool, `SELECT count(*) FROM information_schema.columns WHERE table_name = 'event_events' AND column_name = 'participant_notes' AND is_nullable = 'NO'`); n != 1 {
+		t.Error("event_events.participant_notes が作られていない")
+	}
 }
