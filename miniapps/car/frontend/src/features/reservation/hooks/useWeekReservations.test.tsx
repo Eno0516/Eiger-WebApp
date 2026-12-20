@@ -94,6 +94,18 @@ describe('useWeekReservations', () => {
     })
   })
 
+  describe('取り直し', () => {
+    it('reload は、今の週の車・予約・自分の予約を取り直す', async () => {
+      const client = fakeClient()
+      const { result } = await renderLoadedHook(client)
+      const before = getCount(client)
+
+      await act(() => result.current.reload())
+
+      expect(getCount(client)).toBe(before + 3)
+    })
+  })
+
   describe('予約の作成', () => {
     it('create は、車と日時を送って予約を作り、取り直す', async () => {
       const client = fakeClient()
@@ -138,82 +150,6 @@ describe('useWeekReservations', () => {
       await act(() => result.current.create('c1', start, end))
 
       expect(result.current.createError).toBeNull()
-    })
-  })
-
-  describe('自分の予約への操作', () => {
-    it('cancel は、キャンセルを送って取り直す', async () => {
-      const client = fakeClient()
-      const { result } = await renderLoadedHook(client)
-      const before = getCount(client)
-
-      await act(() => result.current.cancel('r1'))
-
-      expect(client.post).toHaveBeenCalledWith('/reservations/r1/cancel')
-      expect(getCount(client)).toBeGreaterThan(before)
-    })
-
-    it('start は、利用開始を送って取り直す', async () => {
-      const client = fakeClient()
-      const { result } = await renderLoadedHook(client)
-      const before = getCount(client)
-
-      await act(() => result.current.start('r1'))
-
-      expect(client.post).toHaveBeenCalledWith('/reservations/r1/start')
-      expect(getCount(client)).toBeGreaterThan(before)
-    })
-
-    it('reschedule は、新しい日時を送って取り直す', async () => {
-      const client = fakeClient()
-      const { result } = await renderLoadedHook(client)
-      const before = getCount(client)
-      const start = new Date(2026, 11, 18, 10)
-      const end = new Date(2026, 11, 18, 12)
-
-      await act(() => result.current.reschedule('r1', start, end))
-
-      expect(client.post).toHaveBeenCalledWith('/reservations/r1/reschedule', {
-        start: start.toISOString(),
-        end: end.toISOString(),
-      })
-      expect(getCount(client)).toBeGreaterThan(before)
-    })
-
-    it('returnCar は、走行距離などを送って返却し、取り直す', async () => {
-      const client = fakeClient()
-      const { result } = await renderLoadedHook(client)
-      const before = getCount(client)
-      const input = { distanceKm: 12, note: '問題なし', parkingLink: 'https://maps.example/x' }
-
-      await act(() => result.current.returnCar('r1', input))
-
-      expect(client.post).toHaveBeenCalledWith('/reservations/r1/return', input)
-      expect(getCount(client)).toBeGreaterThan(before)
-    })
-
-    it('cancel は、失敗したとき理由を actionError に入れ、取り直さない', async () => {
-      const client = fakeClient()
-      vi.mocked(client.post).mockRejectedValue({ code: 'INVALID_STATUS', message: 'x' })
-      const { result } = await renderLoadedHook(client)
-      const before = getCount(client)
-
-      await act(() => result.current.cancel('r1'))
-
-      expect(result.current.actionError).toContain('今の状態では')
-      expect(getCount(client)).toBe(before)
-    })
-
-    it('cancel は、始めるときに前の actionError を消す', async () => {
-      const client = fakeClient()
-      vi.mocked(client.post).mockRejectedValueOnce({ code: 'INVALID_STATUS', message: 'x' })
-      const { result } = await renderLoadedHook(client)
-      await act(() => result.current.cancel('r1'))
-      expect(result.current.actionError).not.toBeNull()
-
-      await act(() => result.current.cancel('r1'))
-
-      expect(result.current.actionError).toBeNull()
     })
   })
 })

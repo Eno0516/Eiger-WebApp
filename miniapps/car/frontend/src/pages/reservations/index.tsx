@@ -7,6 +7,7 @@ import {
   MyReservations,
   ReservationForm,
   WeekCalendar,
+  useReservationActions,
   useWeekReservations,
   type CarHttpClient,
 } from '../../features/reservation'
@@ -16,9 +17,10 @@ type Props = { circleId: string; client: CarHttpClient }
 // 予約ページ: 週間カレンダーと予約フォーム。hooks / API の呼び出しはここだけで行う。
 export function ReservationsPage({ circleId, client }: Props) {
   const {
-    days, cars, reservations, mine, loadError, createError, actionError, isSubmitting,
-    create, cancel, reschedule, start, returnCar, prevWeek, nextWeek,
+    days, cars, reservations, mine, loadError, createError, isSubmitting,
+    create, prevWeek, nextWeek, reload,
   } = useWeekReservations(circleId, client)
+  const { actionError, cancel, reschedule, start, returnCar } = useReservationActions(client, { onChanged: reload })
 
   return (
     <Stack spacing={3}>
