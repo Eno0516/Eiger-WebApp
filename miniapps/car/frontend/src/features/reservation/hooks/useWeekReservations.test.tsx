@@ -37,7 +37,7 @@ describe('useWeekReservations', () => {
   afterEach(() => vi.useRealTimers())
 
   describe('読み込み', () => {
-    it('今日を含む週の車・予約・自分の予約を取得して返す', async () => {
+    it('useWeekReservations は、今日を含む週の車・予約・自分の予約を取得して返す', async () => {
       const client = fakeClient()
       const { result } = await loaded(client)
 
@@ -51,14 +51,14 @@ describe('useWeekReservations', () => {
       )
     })
 
-    it('取得に失敗したときは loadError を返す', async () => {
+    it('useWeekReservations は、取得に失敗したとき loadError を返す', async () => {
       const client: CarHttpClient = { get: vi.fn().mockRejectedValue(new Error('x')), post: vi.fn() }
       const { result } = renderHook(() => useWeekReservations('k1', client))
 
       await waitFor(() => expect(result.current.loadError).toContain('読み込めませんでした'))
     })
 
-    it('取得に失敗したあと、取り直せたら loadError を消す', async () => {
+    it('useWeekReservations は、取得に失敗したあと取り直せたら loadError を消す', async () => {
       const client = fakeClient()
       vi.mocked(client.get).mockRejectedValueOnce(new Error('x'))
       const { result } = renderHook(() => useWeekReservations('k1', client))
@@ -71,7 +71,7 @@ describe('useWeekReservations', () => {
   })
 
   describe('週の移動', () => {
-    it('prevWeek で、前の週を取り直す', async () => {
+    it('prevWeek は、前の週を取り直す', async () => {
       const client = fakeClient()
       const { result } = await loaded(client)
 
@@ -84,7 +84,7 @@ describe('useWeekReservations', () => {
       )
     })
 
-    it('nextWeek で、翌週を取り直す', async () => {
+    it('nextWeek は、翌週を取り直す', async () => {
       const client = fakeClient()
       const { result } = await loaded(client)
 
@@ -113,7 +113,7 @@ describe('useWeekReservations', () => {
       expect(result.current.isSubmitting).toBe(false)
     })
 
-    it('create に失敗したときは、理由を createError に入れ、取り直さない', async () => {
+    it('create は、失敗したとき理由を createError に入れ、取り直さない', async () => {
       const client = fakeClient()
       vi.mocked(client.post).mockRejectedValue({ code: 'RESERVATION_CONFLICT', message: 'x' })
       const { result } = await loaded(client)
@@ -126,7 +126,7 @@ describe('useWeekReservations', () => {
       expect(getCount(client)).toBe(before)
     })
 
-    it('次の create を始めると、前の createError を消す', async () => {
+    it('create は、始めるときに前の createError を消す', async () => {
       const client = fakeClient()
       vi.mocked(client.post).mockRejectedValueOnce({ code: 'PAST_PERIOD', message: 'x' })
       const { result } = await loaded(client)
@@ -192,7 +192,7 @@ describe('useWeekReservations', () => {
       expect(getCount(client)).toBeGreaterThan(before)
     })
 
-    it('操作に失敗したときは、理由を actionError に入れ、取り直さない', async () => {
+    it('cancel は、失敗したとき理由を actionError に入れ、取り直さない', async () => {
       const client = fakeClient()
       vi.mocked(client.post).mockRejectedValue({ code: 'INVALID_STATUS', message: 'x' })
       const { result } = await loaded(client)
@@ -204,7 +204,7 @@ describe('useWeekReservations', () => {
       expect(getCount(client)).toBe(before)
     })
 
-    it('次の操作を始めると、前の actionError を消す', async () => {
+    it('cancel は、始めるときに前の actionError を消す', async () => {
       const client = fakeClient()
       vi.mocked(client.post).mockRejectedValueOnce({ code: 'INVALID_STATUS', message: 'x' })
       const { result } = await loaded(client)
