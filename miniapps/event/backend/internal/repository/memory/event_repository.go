@@ -6,6 +6,7 @@ import (
 	"sort"
 	"sync"
 
+	"github.com/enoro/eiger-webapp/miniapps/event/backend/internal/domain"
 	"github.com/enoro/eiger-webapp/miniapps/event/backend/internal/domain/entity"
 )
 
@@ -26,6 +27,16 @@ func (r *EventRepository) Save(_ context.Context, e entity.Event) error {
 	}
 	r.items[e.ID] = e
 	return nil
+}
+
+func (r *EventRepository) FindByID(_ context.Context, id string) (entity.Event, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	e, ok := r.items[id]
+	if !ok {
+		return entity.Event{}, domain.ErrNotFound
+	}
+	return e, nil
 }
 
 func (r *EventRepository) ListByCircle(_ context.Context, circleID string) ([]entity.Event, error) {
