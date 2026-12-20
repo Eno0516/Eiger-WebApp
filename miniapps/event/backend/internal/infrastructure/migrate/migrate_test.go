@@ -131,7 +131,7 @@ func TestRun(t *testing.T) {
 // 本番のマイグレーションが、イベントと参加者の表だけを、event_ の接頭辞付きで作ること。
 func TestRealMigrations(t *testing.T) {
 	pool := pgtest.New(t)
-	for _, table := range []string{"event_events", "event_participants"} {
+	for _, table := range []string{"event_events", "event_participants", "event_default_questions", "event_questions"} {
 		q := fmt.Sprintf(`SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = '%s'`, table)
 		if n := count(t, pool, q); n != 1 {
 			t.Errorf("%s が作られていない", table)
