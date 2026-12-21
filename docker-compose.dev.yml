@@ -46,6 +46,8 @@ services:
     working_dir: /app
     environment:
       VITE_DEV_LINE_MOCK: "true"
+      # .env に本番の GAS の URL があっても使わない（開発で本番のシートに書き込まない）
+      VITE_GAS_CIRCLE_SHEET_URL: ""
     volumes:
       - .:/app
       - /app/node_modules
