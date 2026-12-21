@@ -234,3 +234,79 @@ func TestWaitersToNotifyOnCancel(t *testing.T) {
 		}
 	})
 }
+
+func TestWaitersToNotifyOnReschedule(t *testing.T) {
+	// rescheduled は、member-2 の予約 res-1(2〜4 時間後)を、startH〜endH 時間後に直した、変更前と変更後を返す。
+	rescheduled := func(t *testing.T, startH, endH int) (before, after entity.Reservation) {
+		t.Helper()
+		before = reservedBy(t, "res-1", "member-2", 2, 4)
+		after = before
+		if err := after.Reschedule("member-2", period(t, startH, endH), nil, now); err != nil {
+			t.Fatal(err)
+		}
+		return before, after
+	}
+	waitIDs := func(ws []entity.WaitlistEntry) []string {
+		out := []string{}
+		for _, w := range ws {
+			out = append(out, w.ID)
+		}
+		return out
+	}
+
+	t.Run("日時変更で元の時間帯が空き、希望の時間帯が空いたキャンセル待ちが、知らせる対象になる", func(t *testing.T) {
+		before, after := rescheduled(t, 6, 8)
+		w := waitingBy(t, "wait-1", "member-1", 3, 4)
+		got := service.WaitersToNotifyOnReschedule(before, after, []entity.WaitlistEntry{w}, []entity.Reservation{after})
+		if len(got) != 1 || got[0].ID != "wait-1" {
+			t.Errorf("wait-1 が対象のはず: %v", waitIDs(got))
+		}
+	})
+
+	t.Run("変更後の時間帯が、希望の時間帯とまだ重なっていれば、対象にしない", func(t *testing.T) {
+		before, after := rescheduled(t, 3, 5)
+		w := waitingBy(t, "wait-1", "member-1", 3, 4)
+		got := service.WaitersToNotifyOnReschedule(before, after, []entity.WaitlistEntry{w}, []entity.Reservation{after})
+		if len(got) != 0 {
+			t.Errorf("対象はないはず: %v", waitIDs(got))
+		}
+	})
+
+	t.Run("変更前の予約が渡されても、変更後の時間帯で判定する", func(t *testing.T) {
+		before, after := rescheduled(t, 6, 8)
+		w := waitingBy(t, "wait-1", "member-1", 3, 4)
+		got := service.WaitersToNotifyOnReschedule(before, after, []entity.WaitlistEntry{w}, []entity.Reservation{before})
+		if len(got) != 1 {
+			t.Errorf("wait-1 が対象のはず: %v", waitIDs(got))
+		}
+	})
+
+	t.Run("希望の時間帯が、まだ別の予約で一部でも押さえられていれば、対象にしない", func(t *testing.T) {
+		before, after := rescheduled(t, 6, 8)
+		other := reservedBy(t, "res-2", "member-3", 4, 5)
+		w := waitingBy(t, "wait-1", "member-1", 3, 5)
+		got := service.WaitersToNotifyOnReschedule(before, after, []entity.WaitlistEntry{w}, []entity.Reservation{after, other})
+		if len(got) != 0 {
+			t.Errorf("対象はないはず: %v", waitIDs(got))
+		}
+	})
+
+	t.Run("変更前の時間帯と重ならないキャンセル待ちは、対象にしない(もともと空いていた)", func(t *testing.T) {
+		before, after := rescheduled(t, 10, 12)
+		w := waitingBy(t, "wait-1", "member-1", 6, 8)
+		got := service.WaitersToNotifyOnReschedule(before, after, []entity.WaitlistEntry{w}, []entity.Reservation{after})
+		if len(got) != 0 {
+			t.Errorf("対象はないはず: %v", waitIDs(got))
+		}
+	})
+
+	t.Run("取り下げ済みのキャンセル待ちは、対象にしない", func(t *testing.T) {
+		before, after := rescheduled(t, 6, 8)
+		w := waitingBy(t, "wait-1", "member-1", 3, 4)
+		_ = w.Withdraw("member-1")
+		got := service.WaitersToNotifyOnReschedule(before, after, []entity.WaitlistEntry{w}, []entity.Reservation{after})
+		if len(got) != 0 {
+			t.Errorf("対象はないはず: %v", waitIDs(got))
+		}
+	})
+}

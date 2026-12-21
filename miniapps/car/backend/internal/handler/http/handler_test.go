@@ -41,7 +41,7 @@ func newHandler(e *testutil.Env, dir membership.Directory) http.Handler {
 		WithdrawWaitlist:      reservation.NewWithdrawWaitlist(e.Waitlist, dir),
 		ListMyWaitlist:        reservation.NewListMyWaitlist(e.Waitlist, dir, e.Clock),
 		CancelReservation:     reservation.NewCancel(e.Cars, e.Reservations, e.Waitlist, dir, e.Notifier),
-		RescheduleReservation: reservation.NewReschedule(e.Cars, e.Reservations, dir, e.Clock, adjacent),
+		RescheduleReservation: reservation.NewReschedule(e.Cars, e.Reservations, e.Waitlist, dir, e.Clock, adjacent, e.Notifier),
 		StartReservation:      reservation.NewStart(e.Reservations, dir),
 		ReturnReservation:     reservation.NewReturn(e.Reservations, e.Returns, dir, e.Clock),
 		ListByRange:           reservation.NewListByRange(e.Reservations, dir, e.Names),
@@ -448,6 +448,18 @@ func TestReschedule(t *testing.T) {
 		status, body := call(t, newHandler(e, e.Members), "POST", "/reservations/"+r.ID+"/reschedule", testutil.Member1, createBody(e, 5, 7))
 		if status != 200 || body["start"] != rfc3339(e.After(5)) || body["end"] != rfc3339(e.After(7)) {
 			t.Errorf("200 で直した日時のはず: %d %v", status, body)
+		}
+	})
+
+	t.Run("日時を直して空きが出ると、キャンセル待ちの人に通知される", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		r := e.SeedReservation(t, testutil.Member1, 1, 3)
+		e.SeedWaitlist(t, testutil.Member2, 1, 3)
+		if status, _ := call(t, newHandler(e, e.Members), "POST", "/reservations/"+r.ID+"/reschedule", testutil.Member1, createBody(e, 5, 7)); status != 200 {
+			t.Fatalf("200 のはず: %d", status)
+		}
+		if len(e.Notifier.Freed) != 1 || e.Notifier.Freed[0].WaiterMemberID != testutil.Member2 {
+			t.Errorf("キャンセル待ちの人に通知されるはず: %+v", e.Notifier.Freed)
 		}
 	})
 

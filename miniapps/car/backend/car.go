@@ -121,7 +121,7 @@ func NewHandler(deps Deps) http.Handler {
 		JoinWaitlist:          reservation.NewWaitlist(cars, reservations, waitlist, deps.Members, waitlistNotifier, clock, ids),
 		WithdrawWaitlist:      reservation.NewWithdrawWaitlist(waitlist, deps.Members),
 		ListMyWaitlist:        reservation.NewListMyWaitlist(waitlist, deps.Members, clock),
-		RescheduleReservation: reservation.NewReschedule(cars, reservations, deps.Members, clock, adjacent),
+		RescheduleReservation: reservation.NewReschedule(cars, reservations, waitlist, deps.Members, clock, adjacent, waitlistNotifier),
 		StartReservation:      reservation.NewStart(reservations, deps.Members),
 		ReturnReservation:     reservation.NewReturn(reservations, returns, deps.Members, clock),
 		ListByRange:           reservation.NewListByRange(reservations, deps.Members, names),
