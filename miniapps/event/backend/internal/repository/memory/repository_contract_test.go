@@ -25,3 +25,9 @@ func TestEventQuestionRepository_契約(t *testing.T) {
 		return memory.NewEventQuestionRepository()
 	})
 }
+
+func TestParticipationRepository_契約(t *testing.T) {
+	repotest.RunParticipationRepositoryContract(t, func(*testing.T) (repository.ParticipationRepository, func(string)) {
+		return memory.NewParticipationRepository(), func(string) {}
+	})
+}

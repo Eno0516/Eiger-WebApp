@@ -116,11 +116,27 @@ func (uc *SetQuestionsUseCase) Execute(ctx context.Context, in SetQuestionsInput
 	if applied {
 		return nil, domain.ErrQuestionsLocked
 	}
+	previous, err := uc.questions.ListByEvent(ctx, e.ID)
+	if err != nil {
+		return nil, err
+	}
 	questions := newQuestions(uc.ids, drafts)
 	if err := uc.questions.Replace(ctx, e.ID, questions); err != nil {
 		return nil, err
 	}
-	return questions, nil
+	// 「申込がない」と確かめてから置き換えるまでの間に、申込が入ったかもしれない。
+	// もう一度確かめ、入っていたら、前の質問に戻して、変更できなかったことにする。
+	applied, err = uc.applications.HasApplications(ctx, e.ID)
+	if err == nil && !applied {
+		return questions, nil
+	}
+	if restoreErr := uc.questions.Replace(ctx, e.ID, previous); restoreErr != nil {
+		return nil, restoreErr
+	}
+	if err != nil {
+		return nil, err
+	}
+	return nil, domain.ErrQuestionsLocked
 }
 
 type ListQuestionsInput struct {

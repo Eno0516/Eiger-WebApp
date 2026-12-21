@@ -4,6 +4,7 @@ package repository
 
 import (
 	"context"
+	"time"
 
 	"github.com/enoro/eiger-webapp/miniapps/event/backend/internal/domain/entity"
 )
@@ -30,4 +31,20 @@ type EventQuestionRepository interface {
 	ListByEvent(ctx context.Context, eventID string) ([]entity.Question, error)
 	// Replace は、イベントの質問を、まるごと置き換える。置き換えは、すべて入るか、まったく入らないかのどちらか。
 	Replace(ctx context.Context, eventID string, questions []entity.Question) error
+}
+
+// ParticipationRepository は、参加申込。
+type ParticipationRepository interface {
+	// Create は、参加申込を保存する。同じ人が同じイベントに申込済みなら、domain.ErrAlreadyApplied を返す。
+	Create(ctx context.Context, p entity.Participation) error
+	// Find は、1 人の申込を返す。申し込んでいなければ、domain.ErrNotFound。
+	Find(ctx context.Context, eventID, userID string) (entity.Participation, error)
+	// UpdateAnswers は、回答だけを置き換える(状態は変えない)。申し込んでいなければ、domain.ErrNotFound。
+	UpdateAnswers(ctx context.Context, eventID, userID string, answers map[string][]string, at time.Time) error
+	// Delete は、申込を取り消す(無ければ何もしない)。
+	Delete(ctx context.Context, eventID, userID string) error
+	// ListByEvent は、イベントの申込を、申し込んだ順(同時刻なら userID 順)で返す。
+	ListByEvent(ctx context.Context, eventID string) ([]entity.Participation, error)
+	// HasApplications は、イベントに申込が 1 件でもあるかを返す(port.Applications を満たす)。
+	HasApplications(ctx context.Context, eventID string) (bool, error)
 }
