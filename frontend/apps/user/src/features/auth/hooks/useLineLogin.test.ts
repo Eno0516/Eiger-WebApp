@@ -1,5 +1,5 @@
 import { renderHook, act } from '@testing-library/react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useLineLogin } from './useLineLogin'
 
 const { mockLineAuth, mockLogin, mockLiffInit, mockLiffIsLoggedIn, mockLiffLogin, mockLiffLogout, mockLiffGetIDToken, mockLiffGetDecodedIDToken } = vi.hoisted(() => ({
@@ -40,6 +40,46 @@ describe('useLineLogin', () => {
     mockLiffGetIDToken.mockReturnValue('id-token')
     // 既定では、有効期限が 1 時間先の ID トークン
     mockLiffGetDecodedIDToken.mockReturnValue({ exp: Math.floor(Date.now() / 1000) + 3600 })
+  })
+
+  describe('開発用の LINE 認証モック', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs()
+    })
+
+    it('モック有効なら LIFF を使わず、dev: のトークンでサーバー認証する', async () => {
+      // Arrange
+      vi.stubEnv('VITE_DEV_LINE_MOCK', 'true')
+      mockLineAuth.mockResolvedValue({ token: 'jwt-token', is_new_user: false })
+      const { result } = renderHook(() => useLineLogin())
+
+      // Act
+      await act(async () => {
+        await result.current.loginWithLine()
+      })
+
+      // Assert
+      expect(mockLiffInit).not.toHaveBeenCalled()
+      expect(mockLineAuth).toHaveBeenCalledWith({ id_token: 'dev:user' })
+      expect(mockLogin).toHaveBeenCalledWith('jwt-token')
+    })
+
+    it('モック有効でも、本番ビルドでは使わず LIFF でログインする', async () => {
+      // Arrange
+      vi.stubEnv('VITE_DEV_LINE_MOCK', 'true')
+      vi.stubEnv('DEV', false)
+      mockLineAuth.mockResolvedValue({ token: 'jwt-token', is_new_user: false })
+      const { result } = renderHook(() => useLineLogin())
+
+      // Act
+      await act(async () => {
+        await result.current.loginWithLine()
+      })
+
+      // Assert
+      expect(mockLiffInit).toHaveBeenCalled()
+      expect(mockLineAuth).toHaveBeenCalledWith({ id_token: 'id-token' })
+    })
   })
 
   describe('ID トークンの有効期限', () => {
