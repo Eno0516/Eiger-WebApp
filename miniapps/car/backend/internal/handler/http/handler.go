@@ -24,6 +24,9 @@ type Identity interface {
 type UseCases struct {
 	ListCars              *car.ListUseCase
 	CreateReservation     *reservation.CreateUseCase
+	JoinWaitlist          *reservation.WaitlistUseCase
+	WithdrawWaitlist      *reservation.WithdrawWaitlistUseCase
+	ListMyWaitlist        *reservation.ListMyWaitlistUseCase
 	CancelReservation     *reservation.CancelUseCase
 	RescheduleReservation *reservation.RescheduleUseCase
 	StartReservation      *reservation.StartUseCase
@@ -47,6 +50,9 @@ func New(uc UseCases, id Identity) http.Handler {
 	mux.HandleFunc("GET /circles/{circleID}/reservations", h.authed(h.listByRange))
 	mux.HandleFunc("GET /circles/{circleID}/reservations/mine", h.authed(h.listMine))
 	mux.HandleFunc("POST /cars/{carID}/reservations", h.authed(h.createReservation))
+	mux.HandleFunc("POST /cars/{carID}/waitlist", h.authed(h.joinWaitlist))
+	mux.HandleFunc("GET /circles/{circleID}/waitlist/mine", h.authed(h.listMyWaitlist))
+	mux.HandleFunc("POST /waitlist/{id}/withdraw", h.authed(h.withdrawWaitlist))
 	mux.HandleFunc("GET /cars/{carID}/location", h.authed(h.getLocation))
 	mux.HandleFunc("POST /reservations/{id}/cancel", h.authed(h.cancelReservation))
 	mux.HandleFunc("POST /reservations/{id}/reschedule", h.authed(h.rescheduleReservation))
@@ -127,6 +133,42 @@ func (h *handler) createReservation(w http.ResponseWriter, r *http.Request, memb
 		return
 	}
 	writeJSON(w, http.StatusCreated, toReservationJSON(res))
+}
+
+func (h *handler) joinWaitlist(w http.ResponseWriter, r *http.Request, memberID string) {
+	var req struct {
+		Start time.Time `json:"start"`
+		End   time.Time `json:"end"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	entry, err := h.uc.JoinWaitlist.Execute(r.Context(), reservation.WaitlistInput{
+		CarID: r.PathValue("carID"), MemberID: memberID, Start: req.Start, End: req.End,
+	})
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, toWaitlistJSON(entry))
+}
+
+func (h *handler) listMyWaitlist(w http.ResponseWriter, r *http.Request, memberID string) {
+	list, err := h.uc.ListMyWaitlist.Execute(r.Context(), reservation.ListMyWaitlistInput{CircleID: r.PathValue("circleID"), MemberID: memberID})
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"waitlist": toWaitlistsJSON(list)})
+}
+
+func (h *handler) withdrawWaitlist(w http.ResponseWriter, r *http.Request, memberID string) {
+	entry, err := h.uc.WithdrawWaitlist.Execute(r.Context(), reservation.WithdrawWaitlistInput{WaitlistID: r.PathValue("id"), MemberID: memberID})
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toWaitlistJSON(entry))
 }
 
 func (h *handler) cancelReservation(w http.ResponseWriter, r *http.Request, memberID string) {

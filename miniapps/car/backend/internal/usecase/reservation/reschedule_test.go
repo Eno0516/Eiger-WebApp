@@ -12,7 +12,8 @@ import (
 )
 
 func newReschedule(e *testutil.Env) *reservation.RescheduleUseCase {
-	return reservation.NewReschedule(e.Cars, e.Reservations, e.Members, e.Clock, reservation.NewAdjacentNotifier(e.Reservations, e.Names, e.Grades, e.Messenger))
+	adjacent := reservation.NewAdjacentNotifier(e.Reservations, e.Names, e.Grades, e.Messenger)
+	return reservation.NewReschedule(e.Cars, e.Reservations, e.Waitlist, e.Members, e.Clock, adjacent, e.Notifier)
 }
 
 func TestReschedule(t *testing.T) {
@@ -141,6 +142,60 @@ func TestReschedule(t *testing.T) {
 		}
 		if len(e.Messenger.Sent) != 0 {
 			t.Errorf("通知されないはず: %+v", e.Messenger.Sent)
+		}
+	})
+}
+
+func TestReschedule_キャンセル待ちへの空きの通知(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("日時を直して元の時間帯が空き、希望の時間帯が空いたキャンセル待ちの人に、空きが出たことが通知される", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		r := e.SeedReservation(t, testutil.Member1, 2, 4)
+		e.SeedWaitlist(t, testutil.Member2, 3, 4)
+
+		if _, err := newReschedule(e).Execute(ctx, reservation.RescheduleInput{
+			ReservationID: r.ID, MemberID: testutil.Member1, Start: e.After(6), End: e.After(8),
+		}); err != nil {
+			t.Fatal(err)
+		}
+
+		if len(e.Notifier.Freed) != 1 {
+			t.Fatalf("通知は 1 件のはず: %+v", e.Notifier.Freed)
+		}
+		got := e.Notifier.Freed[0]
+		if got.WaiterMemberID != testutil.Member2 || got.CarName != e.Car.Name || !got.Start.Equal(e.After(3)) || !got.End.Equal(e.After(4)) {
+			t.Errorf("通知の内容が想定と違う(宛先・車名・希望の時間帯): %+v", got)
+		}
+	})
+
+	t.Run("直したあとの時間帯が、希望の時間帯とまだ重なっていれば、通知しない", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		r := e.SeedReservation(t, testutil.Member1, 2, 4)
+		e.SeedWaitlist(t, testutil.Member2, 3, 4)
+
+		if _, err := newReschedule(e).Execute(ctx, reservation.RescheduleInput{
+			ReservationID: r.ID, MemberID: testutil.Member1, Start: e.After(3), End: e.After(5),
+		}); err != nil {
+			t.Fatal(err)
+		}
+
+		if len(e.Notifier.Freed) != 0 {
+			t.Errorf("通知しないはず: %+v", e.Notifier.Freed)
+		}
+	})
+
+	t.Run("日時を直せなかったときは、通知しない", func(t *testing.T) {
+		e := testutil.NewEnv(t)
+		r := e.SeedReservation(t, testutil.Member1, 2, 4)
+		e.SeedWaitlist(t, testutil.Member2, 3, 4)
+
+		_, _ = newReschedule(e).Execute(ctx, reservation.RescheduleInput{ // 本人以外
+			ReservationID: r.ID, MemberID: testutil.Member2, Start: e.After(6), End: e.After(8),
+		})
+
+		if len(e.Notifier.Freed) != 0 {
+			t.Errorf("通知しないはず: %+v", e.Notifier.Freed)
 		}
 	})
 }
