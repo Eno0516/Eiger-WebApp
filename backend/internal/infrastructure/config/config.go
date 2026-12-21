@@ -1,6 +1,8 @@
 package config
 
 import (
+	"errors"
+
 	"github.com/spf13/viper"
 )
 
@@ -17,6 +19,8 @@ type Config struct {
 	// LINE Messaging API（通知・Webhook）。未設定なら、通知は送らず Webhook も受け付けない。
 	LineMessagingAccessToken   string `mapstructure:"LINE_MESSAGING_CHANNEL_ACCESS_TOKEN"`
 	LineMessagingChannelSecret string `mapstructure:"LINE_MESSAGING_CHANNEL_SECRET"`
+	// 開発用: true なら LINE ID トークンの検証をモックにする（ENV=development のときだけ許可）。
+	DevLineAuthMock bool `mapstructure:"DEV_LINE_AUTH_MOCK"`
 }
 
 func Load() (*Config, error) {
@@ -33,6 +37,7 @@ func Load() (*Config, error) {
 		"SIGNUP_SPREADSHEET_ID",
 		"LINE_MESSAGING_CHANNEL_ACCESS_TOKEN",
 		"LINE_MESSAGING_CHANNEL_SECRET",
+		"DEV_LINE_AUTH_MOCK",
 	} {
 		if err := viper.BindEnv(key); err != nil {
 			return nil, err
@@ -46,6 +51,10 @@ func Load() (*Config, error) {
 	cfg := &Config{}
 	if err := viper.Unmarshal(cfg); err != nil {
 		return nil, err
+	}
+
+	if cfg.DevLineAuthMock && cfg.Env != "development" {
+		return nil, errors.New("DEV_LINE_AUTH_MOCK は ENV=development のときだけ有効にできます")
 	}
 
 	return cfg, nil

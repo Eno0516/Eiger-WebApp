@@ -28,6 +28,8 @@ services:
       SMTP_PASSWORD: ""
       EMAIL_FROM: ${EMAIL_FROM:-noreply@eiger.local}
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:5173}
+      # 開発用: LINE ID トークンの検証をモックにする（LINE なしでログインできる）
+      DEV_LINE_AUTH_MOCK: "true"
     ports:
       - "8080:8080"
       # フロントの開発サーバーは backend のネットワークを共有するため、ポートは backend 側で公開する
@@ -42,6 +44,8 @@ services:
     network_mode: "service:backend"
     ports: !reset []
     working_dir: /app
+    environment:
+      VITE_DEV_LINE_MOCK: "true"
     volumes:
       - .:/app
       - /app/node_modules
