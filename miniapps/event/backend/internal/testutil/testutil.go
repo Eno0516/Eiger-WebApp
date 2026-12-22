@@ -78,7 +78,7 @@ func (a *FakeApplications) HasApplications(_ context.Context, eventID string) (b
 // FakeNicknames は、メンバーのあだ名の fake。
 type FakeNicknames map[string]string
 
-func (n FakeNicknames) Nicknames(_ context.Context, memberIDs []string) (map[string]string, error) {
+func (n FakeNicknames) DisplayNames(_ context.Context, memberIDs []string) (map[string]string, error) {
 	out := map[string]string{}
 	for _, id := range memberIDs {
 		if name, ok := n[id]; ok {

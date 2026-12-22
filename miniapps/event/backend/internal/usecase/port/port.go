@@ -22,5 +22,5 @@ type Applications interface {
 // Nicknames は、メンバーの、アプリ内のあだ名(本名ではない)を答える。名前は本体が持つため、interface だけを定義する。
 // 返す map に無いメンバーは、あだ名が分からないものとして扱う。
 type Nicknames interface {
-	Nicknames(ctx context.Context, memberIDs []string) (map[string]string, error)
+	DisplayNames(ctx context.Context, memberIDs []string) (map[string]string, error)
 }

@@ -46,7 +46,7 @@ func Mounts(ctx context.Context, db *pgxpool.Pool, members domainrepo.CircleMemb
 	}
 	return []httphandler.Mount{
 		{Name: "car", Handler: car.NewHandler(car.Deps{Members: h, Identity: h, Names: h, Grades: h, Messenger: messenger, DB: db})},
-		{Name: "event", Handler: event.NewHandler(event.Deps{Members: h, Identity: h, DB: db})},
+		{Name: "event", Handler: event.NewHandler(event.Deps{Members: h, Identity: h, Names: h, DB: db})},
 	}, nil
 }
 
@@ -68,7 +68,7 @@ func WithLineNotifier(users domainrepo.UserRepository, pusher Pusher, log zerolo
 	}
 }
 
-// host は、ミニアプリが求める4つの interface(Identity / MemberDirectory / MemberNames / MemberGrades)を、本体の認証とサークル管理で実装する。
+// host は、ミニアプリが求める interface(Identity / MemberDirectory / MemberNames / MemberGrades)を、本体の認証とサークル管理で実装する。
 type host struct {
 	members  domainrepo.CircleMemberRepository
 	profiles domainrepo.UserProfileRepository
