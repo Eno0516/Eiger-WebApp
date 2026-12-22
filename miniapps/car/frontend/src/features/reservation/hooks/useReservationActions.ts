@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 
-import { createCarApi, errorMessage } from '../api/carApi'
+import { createCarApi } from '../api/carApi'
 import type { CarHttpClient, ReturnInput } from '../types'
+import { errorMessage } from '../utils/errorMessage'
 
 // 自分の予約への操作（キャンセル・日時変更・利用開始・返却）。
 // 成功したら onChanged を呼ぶ（画面の取り直しは呼び出し側の責務）。失敗したら理由を actionError に入れる。

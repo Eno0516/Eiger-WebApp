@@ -7,7 +7,10 @@ import {
   MyReservations,
   ReservationForm,
   WeekCalendar,
+  formatWeekRange,
+  useCreateReservation,
   useReservationActions,
+  useWeek,
   useWeekReservations,
   type CarHttpClient,
 } from '../../features/reservation'
@@ -16,10 +19,9 @@ type Props = { circleId: string; client: CarHttpClient }
 
 // 予約ページ: 週間カレンダーと予約フォーム。hooks / API の呼び出しはここだけで行う。
 export function ReservationsPage({ circleId, client }: Props) {
-  const {
-    days, cars, reservations, mine, loadError, createError, isSubmitting,
-    create, prevWeek, nextWeek, reload,
-  } = useWeekReservations(circleId, client)
+  const { days, prevWeek, nextWeek } = useWeek()
+  const { cars, reservations, mine, loadError, reload } = useWeekReservations(circleId, client, days)
+  const { create, createError, isSubmitting } = useCreateReservation(client, { onChanged: reload })
   const { actionError, cancel, reschedule, start, returnCar } = useReservationActions(client, { onChanged: reload })
 
   return (
@@ -27,9 +29,7 @@ export function ReservationsPage({ circleId, client }: Props) {
       {loadError && <Alert severity="error">{loadError}</Alert>}
       <Stack direction="row" spacing={2} alignItems="center">
         <Button onClick={prevWeek}>前の週</Button>
-        <Typography>
-          {days[0].getMonth() + 1}/{days[0].getDate()} – {days[6].getMonth() + 1}/{days[6].getDate()}
-        </Typography>
+        <Typography>{formatWeekRange(days)}</Typography>
         <Button onClick={nextWeek}>次の週</Button>
       </Stack>
       <WeekCalendar days={days} cars={cars} reservations={reservations} />

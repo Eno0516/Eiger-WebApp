@@ -39,3 +39,15 @@ export function timeLabelOnDay(r: Reservation, day: Date): string {
   }
   return `${fmt(start)}–${fmt(end)}`
 }
+
+// 表示する週の取得範囲。初日 0:00 から、最終日の翌日 0:00 まで。
+export function weekRange(days: Date[]): { from: Date; to: Date } {
+  const last = days[days.length - 1]
+  return { from: days[0], to: new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1) }
+}
+
+// 週の見出し。「12/14 – 12/20」
+export function formatWeekRange(days: Date[]): string {
+  const f = (d: Date) => `${d.getMonth() + 1}/${d.getDate()}`
+  return `${f(days[0])} – ${f(days[days.length - 1])}`
+}

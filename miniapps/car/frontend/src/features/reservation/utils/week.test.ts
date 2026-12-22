@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Reservation } from '../types'
-import { reservationsOnDay, weekDays } from './week'
+import { formatWeekRange, reservationsOnDay, weekDays, weekRange } from './week'
 
 const reservation = (over: Partial<Reservation>): Reservation => ({
   id: 'r1',
@@ -79,5 +79,24 @@ describe('reservationsOnDay', () => {
     const early = reservation({ id: 'early' })
 
     expect(reservationsOnDay([late, early], 'c1', day).map((r) => r.id)).toEqual(['early', 'late'])
+  })
+})
+
+describe('weekRange', () => {
+  it('weekRange は、週の初日 0 時から、最終日の翌日 0 時までを返す', () => {
+    const { from, to } = weekRange(weekDays(new Date(2026, 11, 16)))
+
+    expect(from).toEqual(new Date(2026, 11, 14))
+    expect(to).toEqual(new Date(2026, 11, 21))
+  })
+})
+
+describe('formatWeekRange', () => {
+  it('formatWeekRange は、初日と最終日を「月/日 – 月/日」で返す', () => {
+    expect(formatWeekRange(weekDays(new Date(2026, 11, 16)))).toBe('12/14 – 12/20')
+  })
+
+  it('formatWeekRange は、月をまたぐ週でも、それぞれの月で表す', () => {
+    expect(formatWeekRange(weekDays(new Date(2026, 11, 30)))).toBe('12/28 – 1/3')
   })
 })
