@@ -34,7 +34,7 @@ describe('MonthCalendar', () => {
     expect(screen.getAllByRole('row')).toHaveLength(1 + weeks.length) // 見出し + 週
   })
 
-  it('予約は、その日のマスに車の名前と時間帯で表示する', () => {
+  it('予約は、その日のマスに車の名前・時間帯・借りた人の名前で表示する', () => {
     render(<MonthCalendar month={month} weeks={weeks} cars={cars} reservations={[reservation({ memberName: '山田' })]} />)
 
     const cell = dayCell('12/14')
