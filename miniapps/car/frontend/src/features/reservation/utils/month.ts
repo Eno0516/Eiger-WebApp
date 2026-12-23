@@ -13,3 +13,8 @@ export function monthWeeks(base: Date): Date[][] {
   }
   return weeks
 }
+
+// 月の見出し。「2026年12月」
+export function formatMonth(month: Date): string {
+  return `${month.getFullYear()}年${month.getMonth() + 1}月`
+}

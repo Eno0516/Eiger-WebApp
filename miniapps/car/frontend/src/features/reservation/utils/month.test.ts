@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { monthWeeks } from './month'
+import { formatMonth, monthWeeks } from './month'
+
+describe('formatMonth', () => {
+  it('formatMonth は、月の見出しを「2026年12月」の形で返す', () => {
+    expect(formatMonth(new Date(2026, 11, 16))).toBe('2026年12月')
+  })
+})
 
 describe('monthWeeks', () => {
   it('その月の 1 日を含む週の月曜から、末日を含む週の日曜までを、週ごとに区切って返す', () => {

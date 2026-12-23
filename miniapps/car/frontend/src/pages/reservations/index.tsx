@@ -7,6 +7,10 @@ import {
   MyReservations,
   ReservationForm,
   MonthCalendar,
+  formatMonth,
+  useCreateReservation,
+  useReservationActions,
+  useMonth,
   useMonthReservations,
   type CarHttpClient,
 } from '../../features/reservation'
@@ -15,19 +19,17 @@ type Props = { circleId: string; client: CarHttpClient }
 
 // 予約ページ: 月間カレンダーと予約フォーム。hooks / API の呼び出しはここだけで行う。
 export function ReservationsPage({ circleId, client }: Props) {
-  const {
-    month, weeks, cars, reservations, mine, loadError, createError, actionError, isSubmitting,
-    create, cancel, reschedule, start, returnCar, prevMonth, nextMonth,
-  } = useMonthReservations(circleId, client)
+  const { month, weeks, days, prevMonth, nextMonth } = useMonth()
+  const { cars, reservations, mine, loadError, reload } = useMonthReservations(circleId, client, days)
+  const { create, createError, isSubmitting } = useCreateReservation(client, { onChanged: reload })
+  const { actionError, cancel, reschedule, start, returnCar } = useReservationActions(client, { onChanged: reload })
 
   return (
     <Stack spacing={3}>
       {loadError && <Alert severity="error">{loadError}</Alert>}
       <Stack direction="row" spacing={2} alignItems="center">
         <Button onClick={prevMonth}>前の月</Button>
-        <Typography>
-          {month.getFullYear()}年{month.getMonth() + 1}月
-        </Typography>
+        <Typography>{formatMonth(month)}</Typography>
         <Button onClick={nextMonth}>次の月</Button>
       </Stack>
       <MonthCalendar month={month} weeks={weeks} cars={cars} reservations={reservations} />
