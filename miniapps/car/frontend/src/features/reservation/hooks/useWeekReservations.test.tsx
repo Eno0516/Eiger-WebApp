@@ -1,0 +1,90 @@
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+
+import type { CarHttpClient } from '../types'
+import { useWeekReservations } from './useWeekReservations'
+
+const car = { id: 'c1', circleId: 'k1', name: 'プリウス', plateNumber: 'a', available: true }
+const reservation = {
+  id: 'r1', carId: 'c1', circleId: 'k1', memberId: 'm1', status: 'reserved',
+  start: new Date(2026, 11, 16, 9).toISOString(),
+  end: new Date(2026, 11, 16, 11).toISOString(),
+}
+const mineOnly = { ...reservation, id: 'r2' }
+
+const week = (monday: Date) => Array.from({ length: 7 }, (_, i) => new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i))
+const thisWeek = week(new Date(2026, 11, 14))
+
+function fakeClient(): CarHttpClient {
+  return {
+    get: vi.fn(async (path: string) =>
+      path.endsWith('/cars')
+        ? { cars: [car] }
+        : path.endsWith('/mine')
+          ? { reservations: [mineOnly] }
+          : { reservations: [reservation] },
+    ),
+    post: vi.fn(),
+  }
+}
+
+function renderLoadedHook(client: CarHttpClient, days = thisWeek) {
+  return renderHook(({ d }) => useWeekReservations('k1', client, d), { initialProps: { d: days } })
+}
+
+describe('useWeekReservations', () => {
+  it('useWeekReservations は、渡された週の車・予約・自分の予約を取得して返す', async () => {
+    const client = fakeClient()
+    const { result } = renderLoadedHook(client)
+
+    await waitFor(() => expect(result.current.cars).toEqual([car]))
+    expect(result.current.reservations).toEqual([reservation])
+    expect(result.current.mine).toEqual([mineOnly])
+    expect(result.current.loadError).toBeNull()
+  })
+
+  it('useWeekReservations は、渡された週が変わると、その週の予約を取り直す', async () => {
+    const client = fakeClient()
+    const { result, rerender } = renderLoadedHook(client)
+    await waitFor(() => expect(result.current.cars).toHaveLength(1))
+
+    rerender({ d: week(new Date(2026, 11, 21)) })
+
+    await waitFor(() =>
+      expect(client.get).toHaveBeenCalledWith('/circles/k1/reservations', {
+        from: new Date(2026, 11, 21).toISOString(),
+        to: new Date(2026, 11, 28).toISOString(),
+      }),
+    )
+  })
+
+  it('useWeekReservations は、取得に失敗したとき loadError を返す', async () => {
+    const client: CarHttpClient = { get: vi.fn().mockRejectedValue(new Error('x')), post: vi.fn() }
+    const { result } = renderLoadedHook(client)
+
+    await waitFor(() => expect(result.current.loadError).toContain('読み込めませんでした'))
+  })
+
+  it('reload は、取得に失敗したあと取り直せたら loadError を消す', async () => {
+    const client = fakeClient()
+    vi.mocked(client.get).mockRejectedValueOnce(new Error('x'))
+    const { result } = renderLoadedHook(client)
+    await waitFor(() => expect(result.current.loadError).not.toBeNull())
+
+    await act(() => result.current.reload())
+
+    expect(result.current.loadError).toBeNull()
+    expect(result.current.cars).toEqual([car])
+  })
+
+  it('reload は、今の週の車・予約・自分の予約を取り直す', async () => {
+    const client = fakeClient()
+    const { result } = renderLoadedHook(client)
+    await waitFor(() => expect(result.current.cars).toHaveLength(1))
+    const before = vi.mocked(client.get).mock.calls.length
+
+    await act(() => result.current.reload())
+
+    expect(vi.mocked(client.get).mock.calls.length).toBe(before + 3)
+  })
+})
