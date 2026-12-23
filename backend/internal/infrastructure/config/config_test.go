@@ -54,3 +54,43 @@ func TestLoad(t *testing.T) {
 		})
 	})
 }
+
+func TestLoad_DevLineAuthMock(t *testing.T) {
+	t.Run("開発環境では LINE 認証のモックを有効にできる", func(t *testing.T) {
+		// Arrange
+		t.Setenv("ENV", "development")
+		t.Setenv("DEV_LINE_AUTH_MOCK", "true")
+
+		// Act
+		cfg, err := config.Load()
+
+		// Assert
+		require.NoError(t, err)
+		assert.True(t, cfg.DevLineAuthMock)
+	})
+
+	t.Run("未設定なら LINE 認証のモックは無効", func(t *testing.T) {
+		// Arrange
+		t.Setenv("ENV", "development")
+		t.Setenv("DEV_LINE_AUTH_MOCK", "")
+
+		// Act
+		cfg, err := config.Load()
+
+		// Assert
+		require.NoError(t, err)
+		assert.False(t, cfg.DevLineAuthMock)
+	})
+
+	t.Run("開発環境以外で LINE 認証のモックを有効にすると起動できない", func(t *testing.T) {
+		// Arrange: 本番で誰でもログインできてしまう事故を防ぐ
+		t.Setenv("ENV", "production")
+		t.Setenv("DEV_LINE_AUTH_MOCK", "true")
+
+		// Act
+		_, err := config.Load()
+
+		// Assert
+		require.Error(t, err)
+	})
+}
