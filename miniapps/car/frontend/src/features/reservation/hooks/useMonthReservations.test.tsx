@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { CarHttpClient } from '../types'
-import { useWeekReservations } from './useWeekReservations'
+import { useMonthReservations } from './useMonthReservations'
 
 const car = { id: 'c1', circleId: 'k1', name: 'プリウス', plateNumber: 'a', available: true }
 const reservation = {
@@ -29,11 +29,11 @@ function fakeClient(): CarHttpClient {
 }
 
 function renderLoadedHook(client: CarHttpClient, days = thisWeek) {
-  return renderHook(({ d }) => useWeekReservations('k1', client, d), { initialProps: { d: days } })
+  return renderHook(({ d }) => useMonthReservations('k1', client, d), { initialProps: { d: days } })
 }
 
-describe('useWeekReservations', () => {
-  it('useWeekReservations は、渡された週の車・予約・自分の予約を取得して返す', async () => {
+describe('useMonthReservations', () => {
+  it('useMonthReservations は、渡された日の範囲の車・予約・自分の予約を取得して返す', async () => {
     const client = fakeClient()
     const { result } = renderLoadedHook(client)
 
@@ -43,7 +43,7 @@ describe('useWeekReservations', () => {
     expect(result.current.loadError).toBeNull()
   })
 
-  it('useWeekReservations は、渡された週が変わると、その週の予約を取り直す', async () => {
+  it('useMonthReservations は、渡された日の範囲が変わると、その範囲の予約を取り直す', async () => {
     const client = fakeClient()
     const { result, rerender } = renderLoadedHook(client)
     await waitFor(() => expect(result.current.cars).toHaveLength(1))
@@ -58,7 +58,7 @@ describe('useWeekReservations', () => {
     )
   })
 
-  it('useWeekReservations は、取得に失敗したとき loadError を返す', async () => {
+  it('useMonthReservations は、取得に失敗したとき loadError を返す', async () => {
     const client: CarHttpClient = { get: vi.fn().mockRejectedValue(new Error('x')), post: vi.fn() }
     const { result } = renderLoadedHook(client)
 
@@ -77,7 +77,7 @@ describe('useWeekReservations', () => {
     expect(result.current.cars).toEqual([car])
   })
 
-  it('reload は、今の週の車・予約・自分の予約を取り直す', async () => {
+  it('reload は、今の範囲の車・予約・自分の予約を取り直す', async () => {
     const client = fakeClient()
     const { result } = renderLoadedHook(client)
     await waitFor(() => expect(result.current.cars).toHaveLength(1))
