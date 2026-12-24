@@ -81,3 +81,30 @@ func TestMounts_ログインしていないと401(t *testing.T) {
 		t.Errorf("401 のはず: %d", code)
 	}
 }
+
+func (f fixture) getEvent(t *testing.T, userID string) int {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/miniapps/event/no-such-path", nil)
+	if userID != "" {
+		token, err := f.jwtGen.Generate(userID, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	rec := httptest.NewRecorder()
+	f.router.ServeHTTP(rec, req)
+	return rec.Code
+}
+
+func TestMounts_イベントのミニアプリが本体のログインの内側に載っている(t *testing.T) {
+	f := newFixture(t)
+	if code := f.getEvent(t, ""); code != http.StatusUnauthorized {
+		t.Errorf("ログインしていないと 401 のはず: %d", code)
+	}
+	// 載っていれば、ミニアプリまで届いて(まだ API が無いので)404。載っていなければ本体が 404 を返すため区別できないが、
+	// 401 になること(JWTAuth の内側)と合わせて、載っていることを確認する。
+	if code := f.getEvent(t, "member-1"); code != http.StatusNotFound {
+		t.Errorf("ログイン済みなら、ミニアプリの 404 のはず: %d", code)
+	}
+}

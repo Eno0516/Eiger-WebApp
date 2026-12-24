@@ -8,6 +8,7 @@ RUN GOTOOLCHAIN=auto go install github.com/air-verse/air@latest
 COPY go.work go.work.sum /src/
 COPY backend/go.mod backend/go.sum /src/backend/
 COPY miniapps/car/backend/go.mod miniapps/car/backend/go.sum /src/miniapps/car/backend/
+COPY miniapps/event/backend/go.mod miniapps/event/backend/go.sum /src/miniapps/event/backend/
 RUN go mod download
 
 CMD ["air", "-c", ".air.toml"]
