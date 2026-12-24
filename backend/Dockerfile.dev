@@ -3,7 +3,7 @@ FROM golang:1.25-alpine
 
 WORKDIR /src/backend
 
-RUN go install github.com/air-verse/air@latest
+RUN GOTOOLCHAIN=auto go install github.com/air-verse/air@latest
 
 COPY go.work go.work.sum /src/
 COPY backend/go.mod backend/go.sum /src/backend/
