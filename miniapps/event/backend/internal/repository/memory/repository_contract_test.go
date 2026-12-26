@@ -1,0 +1,15 @@
+package memory_test
+
+import (
+	"testing"
+
+	"github.com/enoro/eiger-webapp/miniapps/event/backend/internal/domain/repository"
+	"github.com/enoro/eiger-webapp/miniapps/event/backend/internal/repository/memory"
+	"github.com/enoro/eiger-webapp/miniapps/event/backend/internal/repository/repotest"
+)
+
+func TestEventRepository_契約(t *testing.T) {
+	repotest.RunEventRepositoryContract(t, func(*testing.T) repository.EventRepository {
+		return memory.NewEventRepository()
+	})
+}

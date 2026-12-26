@@ -1,0 +1,19 @@
+package postgres_test
+
+import (
+	"testing"
+
+	"github.com/enoro/eiger-webapp/miniapps/event/backend/internal/domain/repository"
+	"github.com/enoro/eiger-webapp/miniapps/event/backend/internal/repository/postgres"
+	"github.com/enoro/eiger-webapp/miniapps/event/backend/internal/repository/repotest"
+	"github.com/enoro/eiger-webapp/miniapps/event/backend/internal/testutil/pgtest"
+)
+
+// memory 実装と同じ契約テストを、PostgreSQL 実装にも流す。
+// EVENT_TEST_DATABASE_URL が未設定の場合は、スキップされる。
+
+func TestEventRepository_契約(t *testing.T) {
+	repotest.RunEventRepositoryContract(t, func(t *testing.T) repository.EventRepository {
+		return postgres.NewEventRepository(pgtest.New(t))
+	})
+}
