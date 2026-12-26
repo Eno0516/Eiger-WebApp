@@ -1,7 +1,7 @@
 -- イベントミニアプリの表。本体の表と区別するため、すべて event_ の接頭辞を付ける。
 --
 -- circle_id / user_id は本体が管理する識別子のため、型は文字列として扱い、外部キーは張らない。
--- 本体の旧 events / event_participants とは別の表(旧表は、ミニアプリへの移行が済んでから本体側で削除する)。
+-- 本体の旧 events / event_participants(本体のマイグレーション 000006・000007)と名前がぶつからないよう、参加申込の表は event_applications とする(旧表は、ミニアプリへの移行が済んでから本体側で削除する)。
 
 CREATE TABLE event_events (
     id           text PRIMARY KEY,
@@ -20,7 +20,7 @@ CREATE TABLE event_events (
 
 CREATE INDEX event_events_circle_id_idx ON event_events (circle_id);
 
-CREATE TABLE event_participants (
+CREATE TABLE event_applications (
     event_id   text        NOT NULL REFERENCES event_events (id) ON DELETE CASCADE,
     user_id    text        NOT NULL,
     status     text        NOT NULL DEFAULT 'pending',
