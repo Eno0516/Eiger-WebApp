@@ -26,6 +26,6 @@ func TestNewHandler_本体が渡すものだけで組み立てられる(t *testi
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/no-such-path", nil))
 	if rec.Code != http.StatusNotFound {
-		t.Errorf("まだ API は無いので、未定義のパスは 404 のはず: %d", rec.Code)
+		t.Errorf("未定義のパスは 404 のはず: %d", rec.Code)
 	}
 }

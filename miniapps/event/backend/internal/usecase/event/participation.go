@@ -239,7 +239,7 @@ func (uc *GetUseCase) confirmedNicknames(ctx context.Context, eventID string) ([
 			ids = append(ids, p.UserID)
 		}
 	}
-	byID, err := uc.nicknames.Nicknames(ctx, ids)
+	byID, err := uc.nicknames.DisplayNames(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
