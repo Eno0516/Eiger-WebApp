@@ -40,7 +40,7 @@ func (r *ParticipationRepository) Create(ctx context.Context, p entity.Participa
 		answers = map[string][]string{}
 	}
 	_, err := r.db.Exec(ctx, `
-		INSERT INTO event_participants (event_id, user_id, status, answers, created_at, updated_at)
+		INSERT INTO event_applications (event_id, user_id, status, answers, created_at, updated_at)
 		VALUES ($1, $2, $3, $4, $5, $6)`,
 		p.EventID, p.UserID, string(p.Status), answers, p.CreatedAt, p.UpdatedAt)
 	var pgErr *pgconn.PgError
@@ -52,7 +52,7 @@ func (r *ParticipationRepository) Create(ctx context.Context, p entity.Participa
 
 func (r *ParticipationRepository) Find(ctx context.Context, eventID, userID string) (entity.Participation, error) {
 	p, err := scanParticipation(r.db.QueryRow(ctx,
-		`SELECT `+participationColumns+` FROM event_participants WHERE event_id = $1 AND user_id = $2`, eventID, userID))
+		`SELECT `+participationColumns+` FROM event_applications WHERE event_id = $1 AND user_id = $2`, eventID, userID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return entity.Participation{}, domain.ErrNotFound
 	}
@@ -64,7 +64,7 @@ func (r *ParticipationRepository) UpdateAnswers(ctx context.Context, eventID, us
 		answers = map[string][]string{}
 	}
 	tag, err := r.db.Exec(ctx,
-		`UPDATE event_participants SET answers = $3, updated_at = $4 WHERE event_id = $1 AND user_id = $2`,
+		`UPDATE event_applications SET answers = $3, updated_at = $4 WHERE event_id = $1 AND user_id = $2`,
 		eventID, userID, answers, at)
 	if err != nil {
 		return err
@@ -76,13 +76,13 @@ func (r *ParticipationRepository) UpdateAnswers(ctx context.Context, eventID, us
 }
 
 func (r *ParticipationRepository) Delete(ctx context.Context, eventID, userID string) error {
-	_, err := r.db.Exec(ctx, `DELETE FROM event_participants WHERE event_id = $1 AND user_id = $2`, eventID, userID)
+	_, err := r.db.Exec(ctx, `DELETE FROM event_applications WHERE event_id = $1 AND user_id = $2`, eventID, userID)
 	return err
 }
 
 func (r *ParticipationRepository) ListByEvent(ctx context.Context, eventID string) ([]entity.Participation, error) {
 	rows, err := r.db.Query(ctx,
-		`SELECT `+participationColumns+` FROM event_participants WHERE event_id = $1 ORDER BY created_at, user_id`, eventID)
+		`SELECT `+participationColumns+` FROM event_applications WHERE event_id = $1 ORDER BY created_at, user_id`, eventID)
 	if err != nil {
 		return nil, err
 	}
@@ -100,6 +100,6 @@ func (r *ParticipationRepository) ListByEvent(ctx context.Context, eventID strin
 
 func (r *ParticipationRepository) HasApplications(ctx context.Context, eventID string) (bool, error) {
 	var ok bool
-	err := r.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM event_participants WHERE event_id = $1)`, eventID).Scan(&ok)
+	err := r.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM event_applications WHERE event_id = $1)`, eventID).Scan(&ok)
 	return ok, err
 }
