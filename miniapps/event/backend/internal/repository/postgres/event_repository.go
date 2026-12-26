@@ -4,10 +4,12 @@ package postgres
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/enoro/eiger-webapp/miniapps/event/backend/internal/domain"
 	"github.com/enoro/eiger-webapp/miniapps/event/backend/internal/domain/entity"
 )
 
@@ -37,6 +39,14 @@ func (r *EventRepository) Save(ctx context.Context, e entity.Event) error {
 			updated_at = EXCLUDED.updated_at`,
 		e.ID, e.CircleID, e.Title, e.Date, e.Description, e.ParticipantNotes, e.LineGroupURL, e.CreatedAt, e.UpdatedAt)
 	return err
+}
+
+func (r *EventRepository) FindByID(ctx context.Context, id string) (entity.Event, error) {
+	e, err := scanEvent(r.db.QueryRow(ctx, `SELECT `+eventColumns+` FROM event_events WHERE id = $1`, id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return entity.Event{}, domain.ErrNotFound
+	}
+	return e, err
 }
 
 func (r *EventRepository) ListByCircle(ctx context.Context, circleID string) ([]entity.Event, error) {

@@ -5,10 +5,16 @@ package domain
 import "errors"
 
 var (
-	ErrNotFound            = errors.New("対象が見つかりません")
-	ErrNotMember           = errors.New("このサークルのメンバーではありません")
-	ErrNotAdmin            = errors.New("このサークルの管理者のみ操作できます")
-	ErrTitleRequired       = errors.New("タイトルを入力してください")
-	ErrDateRequired        = errors.New("日付を入力してください")
-	ErrInvalidLineGroupURL = errors.New("LINE グループの URL が不正です(https:// から始まる URL を入力してください)")
+	ErrNotFound              = errors.New("対象が見つかりません")
+	ErrNotMember             = errors.New("このサークルのメンバーではありません")
+	ErrNotAdmin              = errors.New("このサークルの管理者のみ操作できます")
+	ErrTitleRequired         = errors.New("タイトルを入力してください")
+	ErrDateRequired          = errors.New("日付を入力してください")
+	ErrInvalidLineGroupURL   = errors.New("LINE グループの URL が不正です(https:// から始まる URL を入力してください)")
+	ErrQuestionLabelRequired = errors.New("質問の文言を入力してください")
+	ErrInvalidQuestionKind   = errors.New("質問の種類が不正です")
+	ErrOptionsRequired       = errors.New("選択式の質問には、選択肢を 1 つ以上入力してください")
+	ErrInvalidOption         = errors.New("選択肢が不正です(空の選択肢や、重複した選択肢は設定できません)")
+	ErrOptionsNotAllowed     = errors.New("自由入力の質問には、選択肢を設定できません")
+	ErrQuestionsLocked       = errors.New("参加申込が入っているため、質問は変更できません")
 )

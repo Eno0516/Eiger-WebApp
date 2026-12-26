@@ -13,7 +13,7 @@ import (
 )
 
 func newCreate(e *testutil.Env) *event.CreateUseCase {
-	return event.NewCreate(e.Events, e.Members, e.Clock, e.IDs)
+	return event.NewCreate(e.Events, e.DefaultQuestions, e.EventQuestions, e.Members, e.Clock, e.IDs)
 }
 
 func validInput(memberID string) event.CreateInput {
@@ -94,6 +94,66 @@ func TestCreate(t *testing.T) {
 		}
 		if saved, _ := e.Events.ListByCircle(ctx, testutil.CircleID); len(saved) != 0 {
 			t.Errorf("保存されないはず: %+v", saved)
+		}
+	})
+
+	t.Run("サークルの標準の質問が、イベントの質問としてコピーされる", func(t *testing.T) {
+		e := testutil.NewEnv()
+		_, _ = event.NewSetDefaultQuestions(e.DefaultQuestions, e.Members).
+			Execute(ctx, event.SetDefaultQuestionsInput{CircleID: testutil.CircleID, MemberID: testutil.Admin, Questions: standardQuestions()})
+
+		created, err := newCreate(e).Execute(ctx, validInput(testutil.Admin))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, _ := event.NewListQuestions(e.Events, e.EventQuestions, e.Members).Execute(ctx, event.ListQuestionsInput{EventID: created.ID, MemberID: testutil.Member1})
+		if len(got) != 2 || got[0].Label != "一言コメント" || got[1].Label != "レンタルの有無" || got[1].Kind != entity.KindSingleSelect ||
+			len(got[1].Options) != 2 || !got[1].Required {
+			t.Errorf("標準の質問と同じ内容(順序・種類・選択肢・必須)のはず: %+v", got)
+		}
+		if got[0].ID == "" || got[0].ID == got[1].ID {
+			t.Errorf("質問ごとに別の ID が付くはず: %+v", got)
+		}
+	})
+
+	t.Run("標準の質問を後から変えても、作成済みのイベントの質問は変わらない", func(t *testing.T) {
+		e := testutil.NewEnv()
+		setDefaults := event.NewSetDefaultQuestions(e.DefaultQuestions, e.Members)
+		_, _ = setDefaults.Execute(ctx, event.SetDefaultQuestionsInput{CircleID: testutil.CircleID, MemberID: testutil.Admin, Questions: standardQuestions()})
+		created, _ := newCreate(e).Execute(ctx, validInput(testutil.Admin))
+
+		_, _ = setDefaults.Execute(ctx, event.SetDefaultQuestionsInput{CircleID: testutil.CircleID, MemberID: testutil.Admin,
+			Questions: []entity.QuestionDraft{{Label: "全然違う質問", Kind: entity.KindText}}})
+
+		got, _ := event.NewListQuestions(e.Events, e.EventQuestions, e.Members).Execute(ctx, event.ListQuestionsInput{EventID: created.ID, MemberID: testutil.Member1})
+		if len(got) != 2 || got[0].Label != "一言コメント" {
+			t.Errorf("作成時の 2 件のままのはず: %+v", got)
+		}
+		next, _ := newCreate(e).Execute(ctx, validInput(testutil.Admin))
+		gotNext, _ := event.NewListQuestions(e.Events, e.EventQuestions, e.Members).Execute(ctx, event.ListQuestionsInput{EventID: next.ID, MemberID: testutil.Member1})
+		if len(gotNext) != 1 || gotNext[0].Label != "全然違う質問" {
+			t.Errorf("次のイベントは、新しい標準の質問のはず: %+v", gotNext)
+		}
+	})
+
+	t.Run("標準の質問が未設定なら、質問のないイベントができる", func(t *testing.T) {
+		e := testutil.NewEnv()
+		created, _ := newCreate(e).Execute(ctx, validInput(testutil.Admin))
+		got, err := event.NewListQuestions(e.Events, e.EventQuestions, e.Members).Execute(ctx, event.ListQuestionsInput{EventID: created.ID, MemberID: testutil.Member1})
+		if err != nil || len(got) != 0 {
+			t.Errorf("質問は 0 件のはず: %+v, %v", got, err)
+		}
+	})
+
+	t.Run("入力が不正で作れなかったときは、質問もコピーされない", func(t *testing.T) {
+		e := testutil.NewEnv()
+		_, _ = event.NewSetDefaultQuestions(e.DefaultQuestions, e.Members).
+			Execute(ctx, event.SetDefaultQuestionsInput{CircleID: testutil.CircleID, MemberID: testutil.Admin, Questions: standardQuestions()})
+		in := validInput(testutil.Admin)
+		in.Title = ""
+		_, _ = newCreate(e).Execute(ctx, in)
+		if got, _ := e.EventQuestions.ListByEvent(ctx, "id-1"); len(got) != 0 {
+			t.Errorf("質問は保存されないはず: %+v", got)
 		}
 	})
 }

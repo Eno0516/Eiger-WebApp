@@ -63,14 +63,29 @@ func (s *SeqID) NewID() string {
 	return fmt.Sprintf("id-%d", s.n)
 }
 
+// FakeApplications は、「イベントに参加申込が入っているか」の fake。
+type FakeApplications struct{ applied map[string]bool }
+
+func NewApplications() *FakeApplications { return &FakeApplications{applied: map[string]bool{}} }
+
+// Add は、イベントに参加申込が入った状態にする。
+func (a *FakeApplications) Add(eventID string) { a.applied[eventID] = true }
+
+func (a *FakeApplications) HasApplications(_ context.Context, eventID string) (bool, error) {
+	return a.applied[eventID], nil
+}
+
 // Env は、usecase のテストの共通の準備。
 //   - サークル circle-1 に、管理者 admin-1 と、一般メンバー member-1 がいる(outsider はいない)
 //   - 現在時刻は 2026-12-01 09:00 UTC で固定
 type Env struct {
-	Events  *memory.EventRepository
-	Members *FakeDirectory
-	Clock   FixedClock
-	IDs     *SeqID
+	Events           *memory.EventRepository
+	DefaultQuestions *memory.DefaultQuestionRepository
+	EventQuestions   *memory.EventQuestionRepository
+	Members          *FakeDirectory
+	Applications     *FakeApplications
+	Clock            FixedClock
+	IDs              *SeqID
 }
 
 func NewEnv() *Env {
@@ -78,9 +93,12 @@ func NewEnv() *Env {
 	members.AddAdmin(CircleID, Admin)
 	members.AddMember(CircleID, Member1)
 	return &Env{
-		Events:  memory.NewEventRepository(),
-		Members: members,
-		Clock:   FixedClock{T: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)},
-		IDs:     &SeqID{},
+		Events:           memory.NewEventRepository(),
+		DefaultQuestions: memory.NewDefaultQuestionRepository(),
+		EventQuestions:   memory.NewEventQuestionRepository(),
+		Members:          members,
+		Applications:     NewApplications(),
+		Clock:            FixedClock{T: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)},
+		IDs:              &SeqID{},
 	}
 }

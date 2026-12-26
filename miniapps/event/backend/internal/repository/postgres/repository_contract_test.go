@@ -17,3 +17,15 @@ func TestEventRepository_契約(t *testing.T) {
 		return postgres.NewEventRepository(pgtest.New(t))
 	})
 }
+
+func TestDefaultQuestionRepository_契約(t *testing.T) {
+	repotest.RunDefaultQuestionRepositoryContract(t, func(t *testing.T) repository.DefaultQuestionRepository {
+		return postgres.NewDefaultQuestionRepository(pgtest.New(t))
+	})
+}
+
+func TestEventQuestionRepository_契約(t *testing.T) {
+	repotest.RunEventQuestionRepositoryContract(t, func(t *testing.T) repository.EventQuestionRepository {
+		return postgres.NewEventQuestionRepository(pgtest.New(t))
+	})
+}

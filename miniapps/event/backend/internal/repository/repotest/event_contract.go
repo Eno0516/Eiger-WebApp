@@ -3,9 +3,11 @@ package repotest
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
+	"github.com/enoro/eiger-webapp/miniapps/event/backend/internal/domain"
 	"github.com/enoro/eiger-webapp/miniapps/event/backend/internal/domain/entity"
 	"github.com/enoro/eiger-webapp/miniapps/event/backend/internal/domain/repository"
 )
@@ -49,6 +51,25 @@ func RunEventRepositoryContract(t *testing.T, newRepo func(t *testing.T) reposit
 		got, err := repo.ListByCircle(ctx, "circle-1")
 		if err != nil || len(got) != 1 || !sameEvent(got[0], e) {
 			t.Errorf("保存した内容と一致しない: %+v, %v", got, err)
+		}
+	})
+
+	t.Run("保存したイベントを、ID で取得できる", func(t *testing.T) {
+		repo := newRepo(t)
+		url := "https://line.me/ti/g/abc"
+		e := event("e1", "circle-1", 24)
+		e.LineGroupURL = &url
+		_ = repo.Save(ctx, e)
+		_ = repo.Save(ctx, event("e2", "circle-1", 25))
+		got, err := repo.FindByID(ctx, "e1")
+		if err != nil || !sameEvent(got, e) {
+			t.Errorf("保存した内容と一致しない: %+v, %v", got, err)
+		}
+	})
+
+	t.Run("存在しない ID は ErrNotFound になる", func(t *testing.T) {
+		if _, err := newRepo(t).FindByID(ctx, "none"); !errors.Is(err, domain.ErrNotFound) {
+			t.Errorf("ErrNotFound を期待: %v", err)
 		}
 	})
 

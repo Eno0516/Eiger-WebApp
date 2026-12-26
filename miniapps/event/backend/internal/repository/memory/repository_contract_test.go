@@ -13,3 +13,15 @@ func TestEventRepository_契約(t *testing.T) {
 		return memory.NewEventRepository()
 	})
 }
+
+func TestDefaultQuestionRepository_契約(t *testing.T) {
+	repotest.RunDefaultQuestionRepositoryContract(t, func(*testing.T) repository.DefaultQuestionRepository {
+		return memory.NewDefaultQuestionRepository()
+	})
+}
+
+func TestEventQuestionRepository_契約(t *testing.T) {
+	repotest.RunEventQuestionRepositoryContract(t, func(*testing.T) repository.EventQuestionRepository {
+		return memory.NewEventQuestionRepository()
+	})
+}
