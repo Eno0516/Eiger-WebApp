@@ -1,4 +1,4 @@
-import type { CreateEventInput, EventHttpClient, EventSummary, QuestionDraft } from '../types'
+import type { Answers, CreateEventInput, EventHttpClient, EventSummary, EventView, QuestionDraft } from '../types'
 
 // イベント API の呼び出し。HTTP クライアントは本体から渡してもらう。
 export function createEventApi(client: EventHttpClient) {
@@ -10,6 +10,15 @@ export function createEventApi(client: EventHttpClient) {
     async createEvent(circleId: string, input: CreateEventInput): Promise<void> {
       const lineGroupUrl = input.lineGroupUrl.trim()
       await client.post(`/circles/${circleId}/events`, { ...input, lineGroupUrl: lineGroupUrl === '' ? null : lineGroupUrl })
+    },
+    async getEvent(eventId: string): Promise<EventView> {
+      return (await client.get(`/events/${eventId}`)) as EventView
+    },
+    async apply(eventId: string, answers: Answers): Promise<void> {
+      await client.post(`/events/${eventId}/application`, { answers })
+    },
+    async updateAnswers(eventId: string, answers: Answers): Promise<void> {
+      await client.put(`/events/${eventId}/application`, { answers })
     },
     async getDefaultQuestions(circleId: string): Promise<QuestionDraft[]> {
       const res = (await client.get(`/circles/${circleId}/default-questions`)) as { questions: QuestionDraft[] }
@@ -34,6 +43,13 @@ const MESSAGES: Record<string, string> = {
   OPTIONS_REQUIRED: '選択式の質問には、選択肢を 1 つ以上入力してください',
   INVALID_OPTION: '選択肢が不正です(空の選択肢や、重複した選択肢は設定できません)',
   OPTIONS_NOT_ALLOWED: '自由入力の質問には、選択肢を設定できません',
+  ALREADY_APPLIED: 'すでに参加を申し込んでいます',
+  NOT_APPLIED: '参加を申し込んでいません',
+  APPLICATION_CLOSED: '見送りとなったため、回答は変更できません',
+  ANSWER_REQUIRED: '必須の質問に答えてください',
+  INVALID_ANSWER: '回答が不正です。選択肢や文字数を確認してください',
+  UNKNOWN_QUESTION: '質問が変更されました。ページを開き直してください',
+  QUESTIONS_CHANGED: '質問が変更されたため、もう一度お試しください',
 }
 
 // 失敗を、利用者に見せる文言にする。

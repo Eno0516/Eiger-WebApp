@@ -22,6 +22,12 @@ describe('EventList', () => {
     expect(items[1]).toHaveTextContent('忘年会')
   })
 
+  it('タイトルは、そのイベントのページ(/events/{id})へのリンクになる', () => {
+    render(<EventList events={[{ id: 'e1', title: '新歓BBQ', date: '2026-12-24', description: '' }]} />)
+
+    expect(screen.getByRole('link', { name: '新歓BBQ' })).toHaveAttribute('href', '/events/e1')
+  })
+
   it('イベントがないときは、その旨を表示する', () => {
     render(<EventList events={[]} />)
 

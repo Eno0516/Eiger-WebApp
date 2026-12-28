@@ -31,3 +31,32 @@ export type CreateEventInput = {
   participantNotes: string
   lineGroupUrl: string
 }
+
+// イベントの質問(サーバーが ID を振ったもの)。
+export type Question = QuestionDraft & { id: string }
+
+// 質問の ID → 回答の配列(自由入力・単一選択は 1 件、複数選択は複数件)。答えていない質問は、キーを持たない。
+export type Answers = Record<string, string[]>
+
+// 見ている人の、そのイベントへの参加の状態。
+export type ViewState = 'not_applied' | 'applied' | 'confirmed' | 'rejected'
+
+// 参加可の人にだけ、サーバーが返す内容。
+export type ParticipantInfo = {
+  notes: string
+  lineGroupUrl: string | null
+  /** 参加可の人のあだ名(本名ではない)。 */
+  participants: string[]
+}
+
+// イベントページの内容。見る人の状態で、サーバーが返す内容が変わる。
+export type EventView = {
+  id: string
+  title: string
+  date: string
+  description: string
+  state: ViewState
+  questions: Question[]
+  myAnswers: Answers
+  participant: ParticipantInfo | null
+}
