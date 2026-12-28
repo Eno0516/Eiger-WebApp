@@ -34,7 +34,7 @@ export function MyWaitlist({ cars, entries, onWithdraw }: Props) {
           {entries.map((w) => (
             <ListItem key={w.id} disableGutters divider sx={{ display: 'block' }}>
               <Typography>
-                {carName(w.carId)}　{fmt(w.start)} – {fmt(w.end)}
+                {carName(w.carId)}{'　'}{fmt(w.start)} – {fmt(w.end)}
               </Typography>
               <Typography variant="caption" color="text.secondary" display="block">
                 空きが出たら LINE でお知らせします
