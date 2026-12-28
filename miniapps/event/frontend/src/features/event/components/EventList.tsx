@@ -1,5 +1,6 @@
 import List from '@mui/material/List'
 import ListItem from '@mui/material/ListItem'
+import Link from '@mui/material/Link'
 import ListItemText from '@mui/material/ListItemText'
 import Typography from '@mui/material/Typography'
 
@@ -19,7 +20,7 @@ export function EventList({ events }: Props) {
     <List disablePadding>
       {events.map((e) => (
         <ListItem key={e.id} divider>
-          <ListItemText primary={`${e.title}(${formatDate(e.date)})`} secondary={e.description || undefined} />
+          <ListItemText primary={<Link href={`/events/${e.id}`}>{e.title}</Link>} secondary={[formatDate(e.date), e.description].filter(Boolean).join(' ')} />
         </ListItem>
       ))}
     </List>
