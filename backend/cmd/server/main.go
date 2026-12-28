@@ -147,7 +147,7 @@ func run() error {
 	server := controller.NewServer(getUserUC, updateDisplayNameUC, lineVerifyUC, getOrCreateUC, issueTokenUC, registerUC, logoutUC, circleController, eventController, log)
 	userServer := gen.NewStrictHandlerWithOptions(server, nil, gen.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  controller.RequestErrorHandler,
-		ResponseErrorHandlerFunc: controller.ResponseErrorHandler,
+		ResponseErrorHandlerFunc: controller.NewResponseErrorHandler(log),
 	})
 
 	// ── Mini apps ────────────────────────────────────────────────────────────

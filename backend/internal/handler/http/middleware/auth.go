@@ -70,6 +70,17 @@ func JWTAuth(jwtGen *jwt.Generator, blacklist domainrepo.TokenBlacklistRepositor
 	}
 }
 
+// writeLookupError は、権限の確認に使う取得が失敗したときの応答を書く。
+// 対象がないときは 403、それ以外（DB の障害など）は原因を記録して 500。
+func writeLookupError(w http.ResponseWriter, err error, msg string) {
+	if errors.Is(err, apperrors.ErrNotFound) {
+		writeForbidden(w)
+		return
+	}
+	log.Error().Err(err).Msg(msg)
+	writeInternalError(w)
+}
+
 // RequireSystemAdmin は is_system_admin = true のユーザーのみ通すミドルウェア。
 // JWTAuth の後に使用すること。
 func RequireSystemAdmin() func(http.Handler) http.Handler {
@@ -136,7 +147,11 @@ func RequireCircleAdmin(repo domainrepo.CircleMemberRepository) func(http.Handle
 			}
 			circleID := chi.URLParam(r, "id")
 			member, err := repo.FindByCircleAndUser(r.Context(), circleID, claims.UserID)
-			if err != nil || member.Role != entity.CircleRoleAdmin {
+			if err != nil {
+				writeLookupError(w, err, "find circle member failed")
+				return
+			}
+			if member.Role != entity.CircleRoleAdmin {
 				writeForbidden(w)
 				return
 			}
@@ -161,7 +176,11 @@ func RequireSystemAdminOrCircleAdminByParam(repo domainrepo.CircleMemberReposito
 			}
 			circleID := chi.URLParam(r, paramName)
 			member, err := repo.FindByCircleAndUser(r.Context(), circleID, claims.UserID)
-			if err != nil || member.Role != entity.CircleRoleAdmin {
+			if err != nil {
+				writeLookupError(w, err, "find circle member failed")
+				return
+			}
+			if member.Role != entity.CircleRoleAdmin {
 				writeForbidden(w)
 				return
 			}
@@ -195,11 +214,15 @@ func RequireSystemAdminOrCircleAdminForEvent(eventRepo domainrepo.EventRepositor
 			eventID := chi.URLParam(r, "id")
 			ev, err := eventRepo.FindByID(r.Context(), eventID)
 			if err != nil {
-				writeForbidden(w)
+				writeLookupError(w, err, "find event failed")
 				return
 			}
 			member, err := circleMemberRepo.FindByCircleAndUser(r.Context(), ev.CircleID, claims.UserID)
-			if err != nil || member.Role != entity.CircleRoleAdmin {
+			if err != nil {
+				writeLookupError(w, err, "find circle member failed")
+				return
+			}
+			if member.Role != entity.CircleRoleAdmin {
 				writeForbidden(w)
 				return
 			}
