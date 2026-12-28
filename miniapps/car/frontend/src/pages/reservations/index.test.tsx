@@ -28,24 +28,38 @@ describe('ReservationsPage', () => {
   })
   afterEach(() => vi.useRealTimers())
 
-  it('今週の予約を、車ごとのカレンダーに表示する', async () => {
+  it('今月の予約を、月のカレンダーのその日のマスに表示する', async () => {
     render(<ReservationsPage circleId="k1" client={fakeClient()} />)
 
-    const row = await screen.findByRole('row', { name: /プリウス/ })
-    expect(within(row).getByText('09:00–11:00')).toBeInTheDocument()
+    expect(screen.getByText('2026年12月')).toBeInTheDocument()
+    const cell = await screen.findByRole('cell', { name: /^12\/16/ })
+    expect(await within(cell).findByText(/09:00–11:00/)).toBeInTheDocument()
   })
 
-  it('「次の週」で、翌週の予約を取り直す', async () => {
+  it('今月のカレンダーに並ぶ日の範囲で、予約を取得する', async () => {
     const client = fakeClient([])
     render(<ReservationsPage circleId="k1" client={client} />)
-    await screen.findByRole('row', { name: /プリウス/ })
 
-    await userEvent.click(screen.getByRole('button', { name: '次の週' }))
+    await waitFor(() =>
+      expect(client.get).toHaveBeenCalledWith('/circles/k1/reservations', {
+        from: new Date(2026, 10, 30).toISOString(), // 12/1 を含む週の月曜
+        to: new Date(2027, 0, 4).toISOString(), // 12/31 を含む週の日曜の翌日
+      }),
+    )
+  })
 
+  it('「次の月」で、翌月の予約を取り直す', async () => {
+    const client = fakeClient([])
+    render(<ReservationsPage circleId="k1" client={client} />)
+    await screen.findByRole('cell', { name: /^12\/16/ })
+
+    await userEvent.click(screen.getByRole('button', { name: '次の月' }))
+
+    expect(screen.getByText('2027年1月')).toBeInTheDocument()
     await waitFor(() =>
       expect(client.get).toHaveBeenCalledWith(
         '/circles/k1/reservations',
-        expect.objectContaining({ from: new Date(2026, 11, 21).toISOString() }),
+        expect.objectContaining({ from: new Date(2026, 11, 28).toISOString() }), // 1/1 を含む週の月曜
       ),
     )
   })
@@ -53,7 +67,7 @@ describe('ReservationsPage', () => {
   it('予約フォームを送ると予約が作られ、カレンダーを取り直す', async () => {
     const client = fakeClient()
     render(<ReservationsPage circleId="k1" client={client} />)
-    await screen.findByRole('row', { name: /プリウス/ })
+    await screen.findByRole('button', { name: '予約する' }) // 車を読み込むとフォームが出る
     const before = vi.mocked(client.get).mock.calls.length
 
     await userEvent.type(screen.getByLabelText('開始'), '2026-12-17T10:00')
@@ -73,7 +87,7 @@ describe('ReservationsPage', () => {
     const client = fakeClient()
     vi.mocked(client.post).mockRejectedValue({ code: 'RESERVATION_CONFLICT', message: 'x' })
     render(<ReservationsPage circleId="k1" client={client} />)
-    await screen.findByRole('row', { name: /プリウス/ })
+    await screen.findByRole('button', { name: '予約する' }) // 車を読み込むとフォームが出る
 
     await userEvent.type(screen.getByLabelText('開始'), '2026-12-16T10:00')
     await userEvent.type(screen.getByLabelText('終了'), '2026-12-16T12:00')

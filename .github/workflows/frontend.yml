@@ -118,7 +118,10 @@ jobs:
       - name: Test (admin)
         run: npm run test --workspace=@eiger/admin -- --run --coverage
 
-      # ミニアプリを足したら、ここに1行足す(miniapps/<name>/frontend)
+      # ミニアプリを足したら、ここに lint と test を1行ずつ足す(miniapps/<name>/frontend)
+      - name: Lint (car)
+        run: npm run lint --workspace=@eiger/car
+
       - name: Test (car)
         run: npm run test --workspace=@eiger/car -- --run
 

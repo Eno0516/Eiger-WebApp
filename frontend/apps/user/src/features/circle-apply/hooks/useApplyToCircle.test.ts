@@ -34,6 +34,34 @@ describe('useApplyToCircle', () => {
     mockMutateAsync.mockResolvedValue(undefined)
   })
 
+  describe('開発用の LINE 認証モック', () => {
+    it('モック有効なら、友だち確認も GAS への書き込みもせず、バックエンドへ申請する', async () => {
+      vi.stubEnv('VITE_DEV_LINE_MOCK', 'true')
+      const { result } = renderHook(() => useApplyToCircle('circle-1'))
+
+      let ok: boolean | undefined
+      await act(async () => {
+        ok = await result.current.submit(input)
+      })
+
+      expect(ok).toBe(true)
+      expect(mockInit).not.toHaveBeenCalled()
+      expect(mockFetch).not.toHaveBeenCalled()
+      expect(mockMutateAsync).toHaveBeenCalledWith({ id: 'circle-1' })
+    })
+
+    it('モック有効でも、本番ビルドでは友だち確認と GAS への書き込みをする', async () => {
+      vi.stubEnv('VITE_DEV_LINE_MOCK', 'true')
+      vi.stubEnv('DEV', false)
+      const { result } = renderHook(() => useApplyToCircle('circle-1'))
+
+      await act(() => result.current.submit(input))
+
+      expect(mockGetFriendship).toHaveBeenCalled()
+      expect(mockFetch).toHaveBeenCalled()
+    })
+  })
+
   describe('正常系', () => {
     it('本名・学籍番号は ID トークン・サークル ID と一緒に GAS へだけ送る', async () => {
       const { result } = renderHook(() => useApplyToCircle('circle-1'))

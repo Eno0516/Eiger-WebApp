@@ -54,7 +54,7 @@ export function MyReservations({ cars, reservations, onCancel, onReschedule, onS
   const renderItem = (r: Reservation) => (
     <ListItem key={r.id} disableGutters divider sx={{ display: 'block' }}>
       <Typography>
-        {carName(r.carId)}　{fmt(r.start)} – {fmt(r.end)}
+        {carName(r.carId)}{'\u3000'}{fmt(r.start)} – {fmt(r.end)}
       </Typography>
       <Typography variant="caption" color="text.secondary" display="block">
         {STATUS_LABEL[r.status]}
