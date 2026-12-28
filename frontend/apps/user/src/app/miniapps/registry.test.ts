@@ -7,6 +7,10 @@ describe('ミニアプリの registry', () => {
     expect(findMiniapp('car')?.manifest.name).toBe('車の予約')
   })
 
+  it('イベントが登録されていて、id から引ける', () => {
+    expect(findMiniapp('event')?.manifest.name).toBe('イベント')
+  })
+
   it('登録されていない id は引けない', () => {
     expect(findMiniapp('unknown')).toBeUndefined()
   })

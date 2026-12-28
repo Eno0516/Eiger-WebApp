@@ -122,6 +122,9 @@ jobs:
       - name: Test (car)
         run: npm run test --workspace=@eiger/car -- --run
 
+      - name: Test (event)
+        run: npm run test --workspace=@eiger/event -- --run
+
   build:
     name: Frontend Build
     runs-on: ubuntu-latest
