@@ -10,6 +10,10 @@ const MESSAGES: Record<string, string> = {
   INVALID_DISTANCE: '走行距離は 0 以上の整数で入力してください',
   INVALID_LOCATION_LINK: '駐車位置は、地図のリンク（https://…）で入力してください',
   NOTE_TOO_LONG: 'メモが長すぎます',
+  NO_CONFLICT: 'その時間帯は空いています。そのまま予約してください',
+  OWN_RESERVATION: '自分の予約と重なる時間帯には、キャンセル待ちできません',
+  RESERVATION_IN_USE: '利用中の予約には、キャンセル待ちできません',
+  ALREADY_WAITLISTED: 'その時間帯には、すでにキャンセル待ちを申請しています',
 }
 
 export function errorMessage(error: unknown): string {

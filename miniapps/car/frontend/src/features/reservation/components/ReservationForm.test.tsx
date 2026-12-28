@@ -66,4 +66,53 @@ describe('ReservationForm', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('すでに別の予約')
   })
+
+  describe('キャンセル待ち', () => {
+    const fill = async () => {
+      await userEvent.type(screen.getByLabelText('開始'), '2026-12-20T10:00')
+      await userEvent.type(screen.getByLabelText('終了'), '2026-12-20T12:00')
+    }
+
+    it('キャンセル待ちができる状態でなければ、申請ボタンは出ない', () => {
+      render(<ReservationForm cars={cars} onSubmit={vi.fn()} isSubmitting={false} />)
+
+      expect(screen.queryByRole('button', { name: 'キャンセル待ちを申請' })).not.toBeInTheDocument()
+    })
+
+    it('予約が重なって断られたあと、申請ボタンを押すと、同じ車と時間帯で onWaitlist が呼ばれる', async () => {
+      const onWaitlist = vi.fn()
+      const { rerender } = render(<ReservationForm cars={cars} onSubmit={vi.fn()} isSubmitting={false} />)
+      await fill()
+      await userEvent.click(screen.getByRole('button', { name: '予約する' }))
+      rerender(
+        <ReservationForm cars={cars} onSubmit={vi.fn()} isSubmitting={false} error="重なっています" canWaitlist onWaitlist={onWaitlist} />,
+      )
+
+      await userEvent.click(screen.getByRole('button', { name: 'キャンセル待ちを申請' }))
+
+      expect(onWaitlist).toHaveBeenCalledWith({
+        carId: 'c1',
+        start: new Date(2026, 11, 20, 10, 0),
+        end: new Date(2026, 11, 20, 12, 0),
+      })
+    })
+
+    it('断られたあとに時間帯を変えると、申請ボタンは消える（変えた時間帯はまず予約を試す）', async () => {
+      const { rerender } = render(<ReservationForm cars={cars} onSubmit={vi.fn()} isSubmitting={false} />)
+      await fill()
+      await userEvent.click(screen.getByRole('button', { name: '予約する' }))
+      rerender(<ReservationForm cars={cars} onSubmit={vi.fn()} isSubmitting={false} canWaitlist onWaitlist={vi.fn()} />)
+
+      await userEvent.clear(screen.getByLabelText('終了'))
+      await userEvent.type(screen.getByLabelText('終了'), '2026-12-20T13:00')
+
+      expect(screen.queryByRole('button', { name: 'キャンセル待ちを申請' })).not.toBeInTheDocument()
+    })
+
+    it('申請できたことを知らせるメッセージを表示する', () => {
+      render(<ReservationForm cars={cars} onSubmit={vi.fn()} isSubmitting={false} notice="キャンセル待ちを申請しました" />)
+
+      expect(screen.getByRole('alert')).toHaveTextContent('キャンセル待ちを申請しました')
+    })
+  })
 })

@@ -13,7 +13,7 @@ describe('車の予約ミニアプリの入口', () => {
 
   it('Panel は、本体から渡される circleId と HTTP クライアントだけで描画できる', async () => {
     const client = {
-      get: async (path: string) => (path.endsWith('/cars') ? { cars: [] } : { reservations: [] }),
+      get: async (path: string) => (path.endsWith('/cars') ? { cars: [] } : { reservations: [], waitlist: [] }),
       post: async () => ({}),
     }
     render(<Panel circleId="k1" client={client} />)

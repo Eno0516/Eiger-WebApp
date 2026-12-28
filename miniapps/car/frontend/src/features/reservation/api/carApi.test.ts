@@ -91,3 +91,38 @@ describe('createCarApi', () => {
     })
   })
 })
+
+describe('createCarApi（キャンセル待ち）', () => {
+  it('キャンセル待ちの申請は、車を指定して開始と終了を送る', async () => {
+    const client = fakeClient()
+    const start = new Date('2026-12-14T01:00:00Z')
+    const end = new Date('2026-12-14T03:00:00Z')
+
+    await createCarApi(client).joinWaitlist('c1', start, end)
+
+    expect(client.post).toHaveBeenCalledWith('/cars/c1/waitlist', {
+      start: '2026-12-14T01:00:00.000Z',
+      end: '2026-12-14T03:00:00.000Z',
+    })
+  })
+})
+
+describe('createCarApi（自分のキャンセル待ち）', () => {
+  it('自分のキャンセル待ちは、サークルを指定して取得し waitlist を返す', async () => {
+    const client = fakeClient()
+    vi.mocked(client.get).mockResolvedValue({ waitlist: [{ id: 'w1' }] })
+
+    const list = await createCarApi(client).listMyWaitlist('k1')
+
+    expect(client.get).toHaveBeenCalledWith('/circles/k1/waitlist/mine')
+    expect(list).toEqual([{ id: 'w1' }])
+  })
+
+  it('キャンセル待ちの取り下げは、そのキャンセル待ちを指定して送る', async () => {
+    const client = fakeClient()
+
+    await createCarApi(client).withdrawWaitlist('w1')
+
+    expect(client.post).toHaveBeenCalledWith('/waitlist/w1/withdraw')
+  })
+})

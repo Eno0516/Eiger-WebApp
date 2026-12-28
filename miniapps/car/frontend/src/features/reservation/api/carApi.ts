@@ -1,4 +1,4 @@
-import type { Car, CarHttpClient, Reservation, ReturnInput } from '../types'
+import type { Car, CarHttpClient, Reservation, ReturnInput, WaitlistEntry } from '../types'
 
 // 車の予約 API の呼び出し。HTTP クライアントは本体から渡してもらう。
 export function createCarApi(client: CarHttpClient) {
@@ -38,6 +38,21 @@ export function createCarApi(client: CarHttpClient) {
         start: start.toISOString(),
         end: end.toISOString(),
       })) as Reservation
+    },
+    // すでに予約が入っている時間帯に、キャンセル待ちを申請する（先に予約している人に通知が届く）。
+    async joinWaitlist(carId: string, start: Date, end: Date): Promise<WaitlistEntry> {
+      return (await client.post(`/cars/${carId}/waitlist`, {
+        start: start.toISOString(),
+        end: end.toISOString(),
+      })) as WaitlistEntry
+    },
+    // 自分のキャンセル待ち（キャンセル待ち中で、まだ終わっていないもの）。
+    async listMyWaitlist(circleId: string): Promise<WaitlistEntry[]> {
+      const res = (await client.get(`/circles/${circleId}/waitlist/mine`)) as { waitlist: WaitlistEntry[] }
+      return res.waitlist
+    },
+    async withdrawWaitlist(waitlistId: string): Promise<WaitlistEntry> {
+      return (await client.post(`/waitlist/${waitlistId}/withdraw`)) as WaitlistEntry
     },
   }
 }

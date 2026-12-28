@@ -12,6 +12,8 @@ const reservation = {
 }
 const mineOnly = { ...reservation, id: 'r2' }
 
+const entry = { ...reservation, id: 'w1', status: 'waiting', createdAt: reservation.start }
+
 const week = (monday: Date) => Array.from({ length: 7 }, (_, i) => new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i))
 const thisWeek = week(new Date(2026, 11, 14))
 
@@ -20,7 +22,9 @@ function fakeClient(): CarHttpClient {
     get: vi.fn(async (path: string) =>
       path.endsWith('/cars')
         ? { cars: [car] }
-        : path.endsWith('/mine')
+        : path.endsWith('/waitlist/mine')
+          ? { waitlist: [entry] }
+          : path.endsWith('/mine')
           ? { reservations: [mineOnly] }
           : { reservations: [reservation] },
     ),
@@ -33,13 +37,14 @@ function renderLoadedHook(client: CarHttpClient, days = thisWeek) {
 }
 
 describe('useMonthReservations', () => {
-  it('useMonthReservations は、渡された日の範囲の車・予約・自分の予約を取得して返す', async () => {
+  it('useMonthReservations は、渡された日の範囲の車・予約・自分の予約・キャンセル待ちを取得して返す', async () => {
     const client = fakeClient()
     const { result } = renderLoadedHook(client)
 
     await waitFor(() => expect(result.current.cars).toEqual([car]))
     expect(result.current.reservations).toEqual([reservation])
     expect(result.current.mine).toEqual([mineOnly])
+    expect(result.current.myWaitlist).toEqual([entry])
     expect(result.current.loadError).toBeNull()
   })
 
@@ -77,7 +82,7 @@ describe('useMonthReservations', () => {
     expect(result.current.cars).toEqual([car])
   })
 
-  it('reload は、今の範囲の車・予約・自分の予約を取り直す', async () => {
+  it('reload は、今の範囲の車・予約・自分の予約・キャンセル待ちを取り直す', async () => {
     const client = fakeClient()
     const { result } = renderLoadedHook(client)
     await waitFor(() => expect(result.current.cars).toHaveLength(1))
@@ -85,6 +90,6 @@ describe('useMonthReservations', () => {
 
     await act(() => result.current.reload())
 
-    expect(vi.mocked(client.get).mock.calls.length).toBe(before + 3)
+    expect(vi.mocked(client.get).mock.calls.length).toBe(before + 4)
   })
 })

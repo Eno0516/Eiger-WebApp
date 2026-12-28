@@ -16,4 +16,8 @@ var (
 	ErrInvalidDistance     = errors.New("走行距離が不正です")
 	ErrInvalidLocationLink = errors.New("位置のリンクが不正です(Google Maps のリンクを貼ってください)")
 	ErrNoteTooLong         = errors.New("メモが長すぎます")
+	ErrNoConflict          = errors.New("その時間帯は空いています。キャンセル待ちではなく、そのまま予約してください")
+	ErrOwnReservation      = errors.New("自分の予約と重なる時間帯には、キャンセル待ちを申請できません")
+	ErrReservationInUse    = errors.New("利用中の予約には、キャンセル待ちを申請できません")
+	ErrAlreadyWaitlisted   = errors.New("その時間帯には、すでにキャンセル待ちを申請しています")
 )

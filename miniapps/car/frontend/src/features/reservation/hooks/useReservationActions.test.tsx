@@ -54,6 +54,15 @@ describe('useReservationActions', () => {
     expect(onChanged).toHaveBeenCalledTimes(1)
   })
 
+  it('withdrawWaitlist は、取り下げを送って onChanged を呼ぶ', async () => {
+    const { client, onChanged, result } = setup()
+
+    await act(() => result.current.withdrawWaitlist('w1'))
+
+    expect(client.post).toHaveBeenCalledWith('/waitlist/w1/withdraw')
+    expect(onChanged).toHaveBeenCalledTimes(1)
+  })
+
   it('cancel は、失敗したとき理由を actionError に入れ、onChanged を呼ばない', async () => {
     const { onChanged, result } = setup(vi.fn().mockRejectedValue({ code: 'INVALID_STATUS', message: 'x' }))
 

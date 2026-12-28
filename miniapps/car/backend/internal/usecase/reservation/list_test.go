@@ -66,7 +66,7 @@ func TestListByRange(t *testing.T) {
 	t.Run("キャンセル済みの予約はカレンダーに出さない", func(t *testing.T) {
 		e := testutil.NewEnv(t)
 		r := e.SeedReservation(t, testutil.Member1, 1, 3)
-		if _, err := reservation.NewCancel(e.Reservations, e.Members).Execute(ctx, reservation.CancelInput{ReservationID: r.ID, MemberID: testutil.Member1}); err != nil {
+		if _, err := newCancel(e).Execute(ctx, reservation.CancelInput{ReservationID: r.ID, MemberID: testutil.Member1}); err != nil {
 			t.Fatal(err)
 		}
 		uc := reservation.NewListByRange(e.Reservations, e.Members, e.Names)

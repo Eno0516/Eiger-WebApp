@@ -5,6 +5,7 @@ import Typography from '@mui/material/Typography'
 
 import {
   MyReservations,
+  MyWaitlist,
   ReservationForm,
   MonthCalendar,
   formatMonth,
@@ -17,12 +18,16 @@ import {
 
 type Props = { circleId: string; client: CarHttpClient }
 
-// 予約ページ: 月間カレンダーと予約フォーム。hooks / API の呼び出しはここだけで行う。
+// 予約ページ: 月間カレンダーと予約フォーム（予約が重なったらキャンセル待ちを申請できる）。hooks / API の呼び出しはここだけで行う。
 export function ReservationsPage({ circleId, client }: Props) {
   const { month, weeks, days, prevMonth, nextMonth } = useMonth()
-  const { cars, reservations, mine, loadError, reload } = useMonthReservations(circleId, client, days)
-  const { create, createError, isSubmitting } = useCreateReservation(client, { onChanged: reload })
-  const { actionError, cancel, reschedule, start, returnCar } = useReservationActions(client, { onChanged: reload })
+  const { cars, reservations, mine, myWaitlist, loadError, reload } = useMonthReservations(circleId, client, days)
+  const { create, waitlist, createError, createNotice, canWaitlist, isSubmitting } = useCreateReservation(client, {
+    onChanged: reload,
+  })
+  const { actionError, cancel, reschedule, start, returnCar, withdrawWaitlist } = useReservationActions(client, {
+    onChanged: reload,
+  })
 
   return (
     <Stack spacing={3}>
@@ -38,7 +43,10 @@ export function ReservationsPage({ circleId, client }: Props) {
           cars={cars}
           isSubmitting={isSubmitting}
           error={createError}
+          notice={createNotice}
+          canWaitlist={canWaitlist}
           onSubmit={({ carId, start, end }) => void create(carId, start, end)}
+          onWaitlist={({ carId, start, end }) => void waitlist(carId, start, end)}
         />
       )}
       <MyReservations
@@ -50,6 +58,7 @@ export function ReservationsPage({ circleId, client }: Props) {
         onStart={(id) => void start(id)}
         onReturn={(id, input) => void returnCar(id, input)}
       />
+      <MyWaitlist cars={cars} entries={myWaitlist} onWithdraw={(id) => void withdrawWaitlist(id)} />
     </Stack>
   )
 }

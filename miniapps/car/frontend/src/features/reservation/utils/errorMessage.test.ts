@@ -15,6 +15,14 @@ describe('errorMessage', () => {
     expect(errorMessage({ code: 'NOT_OWNER', message: 'x' })).toContain('自分の予約')
   })
 
+  it('キャンセル待ちを二重に申請したときは、すでに申請済みと伝える', () => {
+    expect(errorMessage({ code: 'ALREADY_WAITLISTED', message: 'x' })).toContain('すでにキャンセル待ち')
+  })
+
+  it('空いている時間帯にキャンセル待ちしたときは、そのまま予約できると伝える', () => {
+    expect(errorMessage({ code: 'NO_CONFLICT', message: 'x' })).toContain('空いて')
+  })
+
   it('知らないエラーは、汎用のメッセージにする', () => {
     expect(errorMessage(new Error('boom'))).toBe('操作に失敗しました。もう一度お試しください。')
   })

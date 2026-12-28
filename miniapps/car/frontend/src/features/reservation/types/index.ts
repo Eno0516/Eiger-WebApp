@@ -24,6 +24,20 @@ export type Reservation = {
   returnedAt?: string
 }
 
+export type WaitlistStatus = 'waiting' | 'withdrawn'
+
+// キャンセル待ちの申請。日時は RFC3339 文字列。
+export type WaitlistEntry = {
+  id: string
+  carId: string
+  circleId: string
+  memberId: string
+  start: string
+  end: string
+  status: WaitlistStatus
+  createdAt: string
+}
+
 // 本体（ホスト）から渡される HTTP クライアント。
 // パスは車の API のルート（/api/v1/miniapps/car 以降）で、認証・ベース URL・エラー変換は本体の責務。
 // 失敗時は { code, message } を持つエラーで reject する。

@@ -29,3 +29,9 @@ func TestLocationReportRepository_契約(t *testing.T) {
 		return postgres.NewLocationReportRepository(pgtest.New(t))
 	})
 }
+
+func TestWaitlistRepository_契約(t *testing.T) {
+	repotest.RunWaitlistRepositoryContract(t, func(t *testing.T) repository.WaitlistRepository {
+		return postgres.NewWaitlistRepository(pgtest.New(t))
+	})
+}
