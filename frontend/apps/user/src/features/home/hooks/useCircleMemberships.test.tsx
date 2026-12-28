@@ -50,6 +50,15 @@ describe('useCircleMemberships', () => {
       expect(result.current.statusOf('c1')).toBe('member')
     })
 
+    it('管理者（admin）のサークルだけ、isAdminOf が true になる', () => {
+      mockUseListMyCircles.mockReturnValue({ data: [mine('c1', 'admin'), mine('c2', 'member'), mine('c3', 'visitor')], isLoading: false })
+      const { result } = renderHook(() => useCircleMemberships())
+      expect(result.current.isAdminOf('c1')).toBe(true)
+      expect(result.current.isAdminOf('c2')).toBe(false)
+      expect(result.current.isAdminOf('c3')).toBe(false)
+      expect(result.current.isAdminOf('none')).toBe(false)
+    })
+
     it('読み込み中であることを返す', () => {
       mockUseListMyCircles.mockReturnValue({ data: undefined, isLoading: true })
       const { result } = renderHook(() => useCircleMemberships())

@@ -57,6 +57,16 @@ describe('createMiniappClient', () => {
     expect(JSON.parse(sent[0].data)).toEqual({ start: 's', end: 'e' })
   })
 
+  it('put は本文を送る', async () => {
+    const { client, sent } = setup(() => ({ status: 200, data: {} }))
+
+    await client.put('/circles/k1/default-questions', { questions: [] })
+
+    expect(sent[0].method).toBe('put')
+    expect(sent[0].url).toBe('/circles/k1/default-questions')
+    expect(JSON.parse(sent[0].data)).toEqual({ questions: [] })
+  })
+
   it('失敗したときは、API が返したエラーコードとメッセージを持つエラーで reject する', async () => {
     const { client } = setup(() => ({
       status: 409,

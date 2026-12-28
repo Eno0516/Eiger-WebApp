@@ -11,7 +11,7 @@ import { createMiniappClient } from '../features/miniapp'
 export function MiniAppPage() {
   const { circleUUID = '', appId = '' } = useParams()
   const navigate = useNavigate()
-  const { statusOf, isLoading } = useCircleMemberships()
+  const { statusOf, isAdminOf, isLoading } = useCircleMemberships()
   const miniapp = findMiniapp(appId)
   const client = useMemo(() => createMiniappClient(appId), [appId])
 
@@ -24,7 +24,7 @@ export function MiniAppPage() {
       <Button size="small" onClick={() => navigate(`/club_page/${circleUUID}`)} sx={{ mb: 1, ml: -1 }}>
         ‹ サークルに戻る
       </Button>
-      <miniapp.Panel circleId={circleUUID} client={client} />
+      <miniapp.Panel circleId={circleUUID} client={client} isAdmin={isAdminOf(circleUUID)} />
     </Box>
   )
 }

@@ -1,0 +1,27 @@
+import List from '@mui/material/List'
+import ListItem from '@mui/material/ListItem'
+import ListItemText from '@mui/material/ListItemText'
+import Typography from '@mui/material/Typography'
+
+import type { EventSummary } from '../types'
+
+type Props = { events: EventSummary[] }
+
+// 2026-12-24 → 2026/12/24
+function formatDate(date: string): string {
+  return date.replace(/-/g, '/')
+}
+
+// イベントの一覧(表示専用)。
+export function EventList({ events }: Props) {
+  if (events.length === 0) return <Typography color="text.secondary">まだイベントがありません</Typography>
+  return (
+    <List disablePadding>
+      {events.map((e) => (
+        <ListItem key={e.id} divider>
+          <ListItemText primary={`${e.title}(${formatDate(e.date)})`} secondary={e.description || undefined} />
+        </ListItem>
+      ))}
+    </List>
+  )
+}

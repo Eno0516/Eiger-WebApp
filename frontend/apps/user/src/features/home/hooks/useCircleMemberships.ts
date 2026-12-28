@@ -22,6 +22,11 @@ export function useCircleMemberships() {
     [data],
   )
 
+  const isAdminOf = useCallback(
+    (circleId: string): boolean => data?.find((m) => m.circle_id === circleId)?.role === 'admin',
+    [data],
+  )
+
   const apply = useCallback(
     (circleId: string) => {
       applyMutation.mutate(
@@ -36,5 +41,5 @@ export function useCircleMemberships() {
     [applyMutation, queryClient],
   )
 
-  return { statusOf, apply, isApplying: applyMutation.isPending, isLoading }
+  return { statusOf, isAdminOf, apply, isApplying: applyMutation.isPending, isLoading }
 }

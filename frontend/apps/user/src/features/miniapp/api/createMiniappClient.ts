@@ -18,6 +18,7 @@ export class MiniappError extends Error {
 export interface MiniappHttpClient {
   get(path: string, params?: Record<string, string>): Promise<unknown>
   post(path: string, body?: unknown): Promise<unknown>
+  put(path: string, body?: unknown): Promise<unknown>
 }
 
 function toMiniappError(e: unknown): MiniappError {
@@ -47,5 +48,6 @@ export function createMiniappClient(miniappId: string, http: AxiosInstance = axi
   return {
     get: (path, params) => request({ method: 'get', url: path, params }),
     post: (path, body) => request({ method: 'post', url: path, data: body }),
+    put: (path, body) => request({ method: 'put', url: path, data: body }),
   }
 }
