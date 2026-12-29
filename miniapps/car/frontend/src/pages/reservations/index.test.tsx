@@ -131,6 +131,18 @@ describe('ReservationsPage', () => {
     expect(screen.queryByRole('button', { name: '変更を確定する' })).not.toBeInTheDocument()
   })
 
+  it('日時を変更しようとして時間帯が重なったときは、入力を開いたままにして理由を表示する', async () => {
+    const client = fakeClient([existing], [existing])
+    vi.mocked(client.post).mockRejectedValue({ code: 'RESERVATION_CONFLICT', message: 'x' })
+    render(<ReservationsPage circleId="k1" client={client} />)
+    await userEvent.click(await screen.findByRole('button', { name: '日時を変更' }))
+
+    await userEvent.click(screen.getByRole('button', { name: '変更を確定する' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('すでに')
+    expect(screen.getByRole('button', { name: '変更を確定する' })).toBeInTheDocument()
+  })
+
   it('自分の予約をキャンセルできなかったときは、その理由を表示する', async () => {
     const client = fakeClient([existing], [existing])
     vi.mocked(client.post).mockRejectedValue({ code: 'INVALID_STATUS', message: 'x' })
