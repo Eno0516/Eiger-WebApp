@@ -13,10 +13,12 @@ import (
 type AnnouncementRepository struct {
 	mu    sync.Mutex
 	items map[string]entity.Announcement
+	// nextAttempt は、これより前は確保できない時刻(確保中のリース兼、再試行の待ち)。無ければ、すぐ確保できる。
+	nextAttempt map[string]time.Time
 }
 
 func NewAnnouncementRepository() *AnnouncementRepository {
-	return &AnnouncementRepository{items: map[string]entity.Announcement{}}
+	return &AnnouncementRepository{items: map[string]entity.Announcement{}, nextAttempt: map[string]time.Time{}}
 }
 
 func (r *AnnouncementRepository) Create(_ context.Context, a entity.Announcement) error {
@@ -71,7 +73,10 @@ func (r *AnnouncementRepository) update(id string, now time.Time, change func(*e
 }
 
 func (r *AnnouncementRepository) Reschedule(_ context.Context, id string, at, now time.Time) error {
-	return r.update(id, now, func(a *entity.Announcement) { a.ScheduledAt = at })
+	return r.update(id, now, func(a *entity.Announcement) {
+		a.ScheduledAt, a.Attempts, a.LastError = at, 0, ""
+		delete(r.nextAttempt, a.ID)
+	})
 }
 
 func (r *AnnouncementRepository) Cancel(_ context.Context, id string, now time.Time) error {
@@ -85,4 +90,48 @@ func (r *AnnouncementRepository) ForceStatus(id string, s entity.AnnouncementSta
 	a := r.items[id]
 	a.Status = s
 	r.items[id] = a
+}
+
+func (r *AnnouncementRepository) ClaimDue(_ context.Context, now time.Time, retryAfter time.Duration, maxAttempts, limit int) ([]entity.Announcement, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var due []entity.Announcement
+	for _, a := range r.items {
+		next, leased := r.nextAttempt[a.ID]
+		if a.Status == entity.AnnouncementScheduled && !a.ScheduledAt.After(now) && a.Attempts < maxAttempts && (!leased || !next.After(now)) {
+			due = append(due, a)
+		}
+	}
+	sort.Slice(due, func(i, j int) bool {
+		if !due[i].ScheduledAt.Equal(due[j].ScheduledAt) {
+			return due[i].ScheduledAt.Before(due[j].ScheduledAt)
+		}
+		return due[i].ID < due[j].ID
+	})
+	if len(due) > limit {
+		due = due[:limit]
+	}
+	for i := range due {
+		due[i].Attempts++
+		due[i].UpdatedAt = now
+		r.items[due[i].ID] = due[i]
+		r.nextAttempt[due[i].ID] = now.Add(retryAfter)
+	}
+	return due, nil
+}
+
+func (r *AnnouncementRepository) MarkSent(_ context.Context, id string, now time.Time) error {
+	return r.update(id, now, func(a *entity.Announcement) {
+		a.Status = entity.AnnouncementSent
+		a.SentAt = &now
+	})
+}
+
+func (r *AnnouncementRepository) RecordFailure(_ context.Context, id, reason string, giveUp bool, now time.Time) error {
+	return r.update(id, now, func(a *entity.Announcement) {
+		a.LastError = reason
+		if giveUp {
+			a.Status = entity.AnnouncementFailed
+		}
+	})
 }

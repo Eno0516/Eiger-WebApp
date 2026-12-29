@@ -19,6 +19,7 @@ import (
 	httphandler "github.com/enoro/eiger-webapp/backend/internal/handler/http"
 	"github.com/enoro/eiger-webapp/backend/internal/handler/http/middleware"
 	"github.com/enoro/eiger-webapp/backend/pkg/apperrors"
+	"github.com/enoro/eiger-webapp/backend/pkg/linemsg"
 )
 
 // Mounts は、ミニアプリのマイグレーションを適用し、本体のルーターに載せる組を返す。
@@ -59,8 +60,9 @@ func Mounts(ctx context.Context, db *pgxpool.Pool, members domainrepo.CircleMemb
 }
 
 type options struct {
-	line   *lineNotify
-	groups domainrepo.CircleLineGroupRepository
+	line             *lineNotify
+	groups           domainrepo.CircleLineGroupRepository
+	eventPageBaseURL string
 }
 
 type lineNotify struct {
@@ -181,4 +183,55 @@ func (g lineGroups) IsLinked(ctx context.Context, circleID string) (bool, error)
 		return false, err
 	}
 	return true, nil
+}
+
+// WithEventPageBaseURL は、イベントページの URL の元(例: https://app.example.com)を渡す。告知の文面のリンクに使う。
+func WithEventPageBaseURL(url string) Option {
+	return func(o *options) { o.eventPageBaseURL = url }
+}
+
+// Worker は、サーバーと同じ寿命で動かす、ミニアプリの定期実行。
+type Worker struct {
+	Name string
+	// Run は、ctx が終わるまで戻らない。別のゴルーチンで動かすこと。
+	Run func(ctx context.Context)
+}
+
+// Workers は、ミニアプリの定期実行(イベントの告知の送信)を返す。db が無い、LINE の送信手段が無い、
+// サークルの LINE グループの対応が無い、イベントページの URL の元が無い、のどれかのときは、何も返さない。
+func Workers(db *pgxpool.Pool, opts ...Option) []Worker {
+	var o options
+	for _, opt := range opts {
+		opt(&o)
+	}
+	if db == nil || o.line == nil || o.groups == nil {
+		return nil
+	}
+	s := event.NewScheduler(event.Deps{
+		DB:               db,
+		GroupSender:      groupSender{groups: o.groups, pusher: o.line.pusher},
+		EventPageBaseURL: o.eventPageBaseURL,
+	})
+	if s == nil {
+		return nil
+	}
+	return []Worker{{Name: "event-announcements", Run: s.Run}}
+}
+
+// groupSender は、event.GroupSender を、サークルと LINE グループの対応と LINE の push で実装する。
+type groupSender struct {
+	groups           domainrepo.CircleLineGroupRepository
+	eventPageBaseURL string
+	pusher           Pusher
+}
+
+var _ event.GroupSender = groupSender{}
+
+// SendToGroup は、サークルが連携した LINE グループへ、文面をそのまま送る。連携が無い・送れないときはエラーを返す。
+func (g groupSender) SendToGroup(ctx context.Context, circleID, text string) error {
+	groupID, err := g.groups.FindGroupID(ctx, circleID)
+	if err != nil {
+		return fmt.Errorf("サークルの LINE グループを取得できない: %w", err)
+	}
+	return g.pusher.Push(ctx, groupID, linemsg.Text(text))
 }

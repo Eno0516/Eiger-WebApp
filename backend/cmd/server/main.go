@@ -167,6 +167,17 @@ func run() error {
 		})
 	}
 
+	// 定期実行(イベントの告知の送信)。サーバーと同じ寿命で動かす。
+	workerCtx, stopWorkers := context.WithCancel(ctx)
+	defer stopWorkers()
+	if lineClient != nil && cfg.AppBaseURL == "" {
+		log.Warn().Msg("APP_BASE_URL is not set; scheduled event announcements will not be sent")
+	}
+	for _, w := range miniapp.Workers(db, append(miniappOpts, miniapp.WithEventPageBaseURL(cfg.AppBaseURL))...) {
+		log.Info().Str("worker", w.Name).Msg("starting worker")
+		go w.Run(workerCtx)
+	}
+
 	// ── Router ───────────────────────────────────────────────────────────────
 	router := httphandler.NewRouter(
 		userServer, circleMemberRepo, eventRepo, jwtGen, tokenBlacklist,
@@ -195,6 +206,7 @@ func run() error {
 	<-quit
 	log.Info().Msg("shutting down server")
 
+	stopWorkers()
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 

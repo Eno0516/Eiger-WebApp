@@ -67,4 +67,15 @@ type AnnouncementRepository interface {
 	Reschedule(ctx context.Context, id string, at, now time.Time) error
 	// Cancel は、予約を取り消す。対象と失敗の条件は Reschedule と同じ。
 	Cancel(ctx context.Context, id string, now time.Time) error
+	// ClaimDue は、送信する番になった予約を確保して返す。対象は、送信待ちで、送信予定日時が now 以前で、
+	// 試行回数が maxAttempts 未満で、再試行の待ちが終わっているもの(送信予定日時の早い順、最大 limit 件)。
+	// 確保した予約は、試行回数を 1 増やし、retryAfter の間は、他の実行から確保されない(確認と更新は不可分に行う)。
+	// これにより、同時に走る実行や複数のインスタンスが、同じ予約を二重に送らない。
+	// 確保した実行が送信の途中で落ちた場合は、retryAfter が過ぎたあとに、別の実行が確保し直す。
+	ClaimDue(ctx context.Context, now time.Time, retryAfter time.Duration, maxAttempts, limit int) ([]entity.Announcement, error)
+	// MarkSent は、送信済みにする。送信待ちでなければ(送信中に取り消された場合など)domain.ErrNotScheduled。
+	MarkSent(ctx context.Context, id string, now time.Time) error
+	// RecordFailure は、送信に失敗した理由を記録する。giveUp が true なら、あきらめて送信失敗(failed)にする。
+	// false なら、送信待ちのまま残す(ClaimDue が、retryAfter のあとに再び返す)。
+	RecordFailure(ctx context.Context, id, reason string, giveUp bool, now time.Time) error
 }

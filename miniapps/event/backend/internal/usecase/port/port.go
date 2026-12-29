@@ -40,3 +40,9 @@ func (NopMessenger) Send(context.Context, string, string) {}
 type LineGroups interface {
 	IsLinked(ctx context.Context, circleID string) (bool, error)
 }
+
+// GroupSender は、サークルの LINE グループへメッセージを送る。グループの特定と送信手段は、実装する側(本体)が持つ。
+// 送れなかったときは、エラーを返す(呼び出し側が、記録と再試行を行う)。
+type GroupSender interface {
+	SendToGroup(ctx context.Context, circleID, text string) error
+}

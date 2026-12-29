@@ -2,6 +2,7 @@ package miniapp
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/enoro/eiger-webapp/backend/internal/domain/entity"
@@ -133,6 +134,38 @@ func TestLineGroups_ミニアプリに渡すLINEグループの連携状況(t *t
 		ok, err := g.IsLinked(ctx, "circle-2")
 		if err != nil || ok {
 			t.Errorf("未連携のはず: %v, %v", ok, err)
+		}
+	})
+}
+
+// TestGroupSender_サークルのLINEグループへの送信: 告知の予約を、サークルが連携したグループへ push で届ける橋渡し。
+func TestGroupSender_サークルのLINEグループへの送信(t *testing.T) {
+	ctx := context.Background()
+	groups := memrepo.NewCircleLineGroupRepository()
+	if err := groups.Link(ctx, "circle-1", "C-group-1"); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("連携したグループの ID を宛先に、文面をそのまま送る", func(t *testing.T) {
+		p := &fakePusher{}
+		err := groupSender{groups: groups, pusher: p}.SendToGroup(ctx, "circle-1", "告知です")
+		if err != nil || len(p.to) != 1 || p.to[0] != "C-group-1" || p.text[0] != "告知です" {
+			t.Errorf("err = %v, 宛先 = %v, 文面 = %v", err, p.to, p.text)
+		}
+	})
+
+	t.Run("グループを連携していないサークルには、送らずエラーを返す(再試行・記録のため)", func(t *testing.T) {
+		p := &fakePusher{}
+		err := groupSender{groups: groups, pusher: p}.SendToGroup(ctx, "circle-2", "告知です")
+		if err == nil || len(p.to) != 0 {
+			t.Errorf("err = %v, 送信 = %v", err, p.to)
+		}
+	})
+
+	t.Run("LINE への送信に失敗したら、エラーを返す", func(t *testing.T) {
+		p := &fakePusher{err: errors.New("429")}
+		if err := (groupSender{groups: groups, pusher: p}).SendToGroup(ctx, "circle-1", "告知です"); err == nil {
+			t.Error("エラーになるはず")
 		}
 	})
 }

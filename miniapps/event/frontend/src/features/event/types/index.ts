@@ -75,7 +75,7 @@ export type Participant = {
 }
 
 // LINE グループへの告知の予約。送信待ちのものだけ、日時の変更と取り消しができる。
-export type AnnouncementStatus = 'scheduled' | 'sent' | 'cancelled'
+export type AnnouncementStatus = 'scheduled' | 'sent' | 'cancelled' | 'failed'
 
 export type Announcement = {
   id: string

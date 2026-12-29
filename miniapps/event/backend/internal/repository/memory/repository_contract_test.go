@@ -39,3 +39,10 @@ func TestAnnouncementRepository_契約(t *testing.T) {
 		return repo, func(string) {}, repo.ForceStatus
 	})
 }
+
+func TestAnnouncementRepository_送信の契約(t *testing.T) {
+	repotest.RunAnnouncementDeliveryContract(t, func(*testing.T) (repository.AnnouncementRepository, func(string), func(string, entity.AnnouncementStatus)) {
+		repo := memory.NewAnnouncementRepository()
+		return repo, func(string) {}, repo.ForceStatus
+	})
+}

@@ -19,7 +19,7 @@ type Props = {
   onCancel: (id: string) => void
 }
 
-const STATUS_LABELS: Record<AnnouncementStatus, string> = { scheduled: '送信待ち', sent: '送信済み', cancelled: '取り消し済み' }
+const STATUS_LABELS: Record<AnnouncementStatus, string> = { scheduled: '送信待ち', sent: '送信済み', cancelled: '取り消し済み', failed: '送信失敗' }
 
 const formatDateTime = (iso: string) => new Date(iso).toLocaleString('ja-JP', { dateStyle: 'medium', timeStyle: 'short' })
 

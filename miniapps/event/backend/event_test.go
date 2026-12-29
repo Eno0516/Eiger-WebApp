@@ -29,3 +29,14 @@ func TestNewHandler_本体が渡すものだけで組み立てられる(t *testi
 		t.Errorf("未定義のパスは 404 のはず: %d", rec.Code)
 	}
 }
+
+func TestNewScheduler_送る手段が揃っていないときは動かさない(t *testing.T) {
+	// DB・送信手段・イベントページの URL のどれかが無ければ nil。nil の Run は、すぐ戻る(本体が条件分岐を持たなくてよい)。
+	s := event.NewScheduler(event.Deps{Members: host{}, Identity: host{}})
+	if s != nil {
+		t.Fatal("DB が無ければ nil のはず")
+	}
+	done := make(chan struct{})
+	go func() { s.Run(context.Background()); close(done) }()
+	<-done
+}

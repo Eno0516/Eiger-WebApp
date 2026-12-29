@@ -17,6 +17,8 @@ type Config struct {
 	// LINE Messaging API（通知・Webhook）。未設定なら、通知は送らず Webhook も受け付けない。
 	LineMessagingAccessToken   string `mapstructure:"LINE_MESSAGING_CHANNEL_ACCESS_TOKEN"`
 	LineMessagingChannelSecret string `mapstructure:"LINE_MESSAGING_CHANNEL_SECRET"`
+	// フロントエンドの公開 URL(例: https://app.example.com)。LINE グループへ送るイベントの告知の、リンクに使う。未設定なら、告知は送らない。
+	AppBaseURL string `mapstructure:"APP_BASE_URL"`
 }
 
 func Load() (*Config, error) {
@@ -33,6 +35,7 @@ func Load() (*Config, error) {
 		"SIGNUP_SPREADSHEET_ID",
 		"LINE_MESSAGING_CHANNEL_ACCESS_TOKEN",
 		"LINE_MESSAGING_CHANNEL_SECRET",
+		"APP_BASE_URL",
 	} {
 		if err := viper.BindEnv(key); err != nil {
 			return nil, err
