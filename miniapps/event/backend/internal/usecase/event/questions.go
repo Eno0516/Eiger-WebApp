@@ -105,6 +105,9 @@ func (uc *SetQuestionsUseCase) Execute(ctx context.Context, in SetQuestionsInput
 	if err := membership.RequireAdmin(ctx, uc.members, e.CircleID, in.MemberID); err != nil {
 		return nil, err
 	}
+	if e.IsConfirmed() {
+		return nil, domain.ErrEventConfirmed
+	}
 	drafts, err := entity.NormalizeDrafts(in.Questions)
 	if err != nil {
 		return nil, err

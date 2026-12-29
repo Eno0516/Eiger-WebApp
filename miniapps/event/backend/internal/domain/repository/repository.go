@@ -13,6 +13,9 @@ type EventRepository interface {
 	// Save は、イベントを保存する。同じ ID があれば、中身を更新する(サークルと作成日時は変えない)。
 	Save(ctx context.Context, e entity.Event) error
 	FindByID(ctx context.Context, id string) (entity.Event, error)
+	// Confirm は、イベントを確定する(確定日時を付ける)。存在しなければ domain.ErrNotFound、
+	// すでに確定していれば domain.ErrEventConfirmed(確定日時は変えない)。確認と更新は不可分に行う。
+	Confirm(ctx context.Context, id string, at time.Time) error
 	// ListByCircle は、サークルのイベントを、日付の新しい順(同じ日付なら ID 順)で返す。
 	ListByCircle(ctx context.Context, circleID string) ([]entity.Event, error)
 }

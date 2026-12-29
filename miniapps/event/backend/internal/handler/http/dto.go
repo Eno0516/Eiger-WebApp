@@ -109,6 +109,7 @@ type viewJSON struct {
 	Date        string              `json:"date"`
 	Description string              `json:"description"`
 	State       string              `json:"state"`
+	Confirmed   bool                `json:"confirmed"`
 	Questions   []questionJSON      `json:"questions"`
 	MyAnswers   map[string][]string `json:"myAnswers"`
 	Participant *participantJSON    `json:"participant"`
@@ -117,7 +118,7 @@ type viewJSON struct {
 func toViewJSON(v event.View) viewJSON {
 	j := viewJSON{
 		ID: v.ID, Title: v.Title, Date: v.Date.Format(dateLayout), Description: v.Description,
-		State: string(v.State), Questions: toQuestionsJSON(v.Questions), MyAnswers: v.MyAnswers,
+		State: string(v.State), Confirmed: v.Confirmed, Questions: toQuestionsJSON(v.Questions), MyAnswers: v.MyAnswers,
 	}
 	if j.MyAnswers == nil {
 		j.MyAnswers = map[string][]string{}

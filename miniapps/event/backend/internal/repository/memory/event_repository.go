@@ -5,6 +5,7 @@ import (
 	"context"
 	"sort"
 	"sync"
+	"time"
 
 	"github.com/enoro/eiger-webapp/miniapps/event/backend/internal/domain"
 	"github.com/enoro/eiger-webapp/miniapps/event/backend/internal/domain/entity"
@@ -23,9 +24,24 @@ func (r *EventRepository) Save(_ context.Context, e entity.Event) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if old, ok := r.items[e.ID]; ok {
-		e.CircleID, e.CreatedAt = old.CircleID, old.CreatedAt
+		e.CircleID, e.CreatedAt, e.ConfirmedAt = old.CircleID, old.CreatedAt, old.ConfirmedAt
 	}
 	r.items[e.ID] = e
+	return nil
+}
+
+func (r *EventRepository) Confirm(_ context.Context, id string, at time.Time) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	e, ok := r.items[id]
+	if !ok {
+		return domain.ErrNotFound
+	}
+	if e.ConfirmedAt != nil {
+		return domain.ErrEventConfirmed
+	}
+	e.ConfirmedAt = &at
+	r.items[id] = e
 	return nil
 }
 

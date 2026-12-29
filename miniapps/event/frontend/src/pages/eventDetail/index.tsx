@@ -39,7 +39,13 @@ export function EventDetailPage({ eventId, client }: Props) {
         {view.description && <Typography sx={{ whiteSpace: 'pre-wrap' }}>{view.description}</Typography>}
       </Stack>
 
-      {view.state === 'not_applied' && (
+      {view.confirmed && (
+        <Alert severity="info">
+          このイベントは確定しました。{view.state === 'not_applied' ? '申込は締め切られています。' : '申込や回答の変更はできません。'}
+        </Alert>
+      )}
+
+      {view.state === 'not_applied' && !view.confirmed && (
         <AnswerForm
           questions={view.questions}
           initialAnswers={{}}
@@ -57,7 +63,7 @@ export function EventDetailPage({ eventId, client }: Props) {
       {/* 参加者限定の内容は、参加可のときだけ。サーバーが誤って返しても、他の状態では出さない。 */}
       {view.state === 'confirmed' && view.participant && <ParticipantInfoView info={view.participant} />}
 
-      {(view.state === 'applied' || view.state === 'confirmed') && (
+      {(view.state === 'applied' || view.state === 'confirmed') && !view.confirmed && (
         <Stack spacing={1}>
           <Typography variant="h6" component="h2">
             回答

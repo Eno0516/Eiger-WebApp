@@ -10,7 +10,7 @@ const questions = [
   { id: 'q2', label: 'レンタルの有無', kind: 'single_select', options: ['あり', 'なし'], required: true },
   { id: 'q3', label: '食べ物', kind: 'multi_select', options: ['肉', '野菜'], required: false },
 ]
-const base = { id: 'e1', title: '新歓BBQ', date: '2026-12-24', description: 'みんなで焼肉', questions, myAnswers: {}, participant: null }
+const base = { id: 'e1', confirmed: false, title: '新歓BBQ', date: '2026-12-24', description: 'みんなで焼肉', questions, myAnswers: {}, participant: null }
 const participant = { notes: '13時に駅前集合', lineGroupUrl: 'https://line.me/ti/g/abc', participants: ['はなこ', 'たろう'] }
 
 const notApplied = { ...base, state: 'not_applied' }
@@ -172,5 +172,36 @@ describe('EventDetailPage: 見られないとき', () => {
     render(<EventDetailPage eventId="e1" client={failing('WHAT')} />)
 
     expect(await screen.findByText(/イベントを読み込めませんでした/)).toBeInTheDocument()
+  })
+})
+
+describe('EventDetailPage: 確定後', () => {
+  it('未申込: 申込は締め切られたと表示され、申込のフォームは出ない', async () => {
+    render(<EventDetailPage eventId="e1" client={clientReturning({ ...notApplied, confirmed: true })} />)
+
+    expect(await screen.findByText(/このイベントは確定しました/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '参加希望' })).not.toBeInTheDocument()
+  })
+
+  it('申請中: 申請済みの表示は残り、回答の修正フォームは出ない', async () => {
+    render(<EventDetailPage eventId="e1" client={clientReturning({ ...applied, confirmed: true })} />)
+
+    expect(await screen.findByText('申請済み')).toBeInTheDocument()
+    expect(screen.getByText(/このイベントは確定しました/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '回答を修正する' })).not.toBeInTheDocument()
+  })
+
+  it('参加可: 参加者向けの内容は見え続け、回答の修正フォームは出ない', async () => {
+    render(<EventDetailPage eventId="e1" client={clientReturning({ ...confirmed, confirmed: true })} />)
+
+    expect(await screen.findByText('13時に駅前集合')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '回答を修正する' })).not.toBeInTheDocument()
+  })
+
+  it('確定前は、確定したという案内は出ない', async () => {
+    render(<EventDetailPage eventId="e1" client={clientReturning(notApplied)} />)
+
+    await screen.findByRole('button', { name: '参加希望' })
+    expect(screen.queryByText(/このイベントは確定しました/)).not.toBeInTheDocument()
   })
 })

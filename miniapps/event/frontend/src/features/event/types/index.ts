@@ -56,6 +56,8 @@ export type EventView = {
   date: string
   description: string
   state: ViewState
+  /** イベントが確定済みか。確定後は、申込や回答の変更ができない。 */
+  confirmed: boolean
   questions: Question[]
   myAnswers: Answers
   participant: ParticipantInfo | null

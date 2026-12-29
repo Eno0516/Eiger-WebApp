@@ -14,12 +14,13 @@ const participants = [
   { userId: 'u2', nickname: 'つぎのひと', status: 'confirmed', answers: { q1: ['なし'] }, appliedAt: '2026-12-01T10:00:00Z' },
 ]
 
-type Setup = { participants?: unknown[]; getError?: unknown }
+type Setup = { participants?: unknown[]; getError?: unknown; confirmed?: boolean }
 
-function fakeClient({ participants: list = participants, getError }: Setup = {}): EventHttpClient {
+function fakeClient({ participants: list = participants, getError, confirmed = false }: Setup = {}): EventHttpClient {
   return {
     get: vi.fn(async (path: string) => {
       if (getError && path.endsWith('/participants')) throw getError
+      if (path === '/events/e1') return { id: 'e1', title: '新歓BBQ', confirmed }
       return path.endsWith('/participants') ? { participants: list } : { questions }
     }),
     post: vi.fn().mockResolvedValue({}),
@@ -156,6 +157,60 @@ describe('EventManagePage', () => {
       await userEvent.click(screen.getByRole('button', { name: '保存する' }))
 
       expect(await screen.findByText('参加申込が入ったため、質問は変更できません')).toBeInTheDocument()
+    })
+  })
+
+  describe('イベントの確定', () => {
+    it('「イベントを確定する」を押し、確認で「確定する」を選ぶと確定され、確定済みの表示になる', async () => {
+      const client = fakeClient()
+      render(<EventManagePage eventId="e1" client={client} />)
+      await userEvent.click(await screen.findByRole('button', { name: 'イベントを確定する' }))
+      expect(screen.getByText(/元に戻せません/)).toBeInTheDocument()
+      vi.mocked(client.get).mockImplementation(async (path: string) => {
+        if (path === '/events/e1') return { id: 'e1', title: '新歓BBQ', confirmed: true }
+        return path.endsWith('/participants') ? { participants } : { questions }
+      })
+      await userEvent.click(screen.getByRole('button', { name: '確定する' }))
+
+      await waitFor(() => expect(client.post).toHaveBeenCalledWith('/events/e1/confirmation'))
+      expect(await screen.findByText('このイベントは確定しました')).toBeInTheDocument()
+    })
+
+    it('確認で「やめる」を選ぶと、確定されない', async () => {
+      const client = fakeClient()
+      render(<EventManagePage eventId="e1" client={client} />)
+      await userEvent.click(await screen.findByRole('button', { name: 'イベントを確定する' }))
+      await userEvent.click(screen.getByRole('button', { name: 'やめる' }))
+
+      expect(client.post).not.toHaveBeenCalled()
+      expect(screen.getByRole('button', { name: 'イベントを確定する' })).toBeInTheDocument()
+    })
+
+    it('確定に失敗したら、理由が表示される', async () => {
+      const client = fakeClient()
+      vi.mocked(client.post).mockRejectedValue({ code: 'EVENT_CONFIRMED' })
+      render(<EventManagePage eventId="e1" client={client} />)
+      await userEvent.click(await screen.findByRole('button', { name: 'イベントを確定する' }))
+      await userEvent.click(screen.getByRole('button', { name: '確定する' }))
+
+      expect(await screen.findByText('このイベントは確定済みのため、変更できません')).toBeInTheDocument()
+    })
+
+    it('確定済みのイベントでは、決定のボタンも質問の編集も出ず、確定メンバー(参加可の人)の一覧が出る', async () => {
+      render(<EventManagePage eventId="e1" client={fakeClient({ confirmed: true })} />)
+
+      expect(await screen.findByText('このイベントは確定しました')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: '参加可にする' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'イベントを確定する' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: '保存する' })).not.toBeInTheDocument()
+      const list = screen.getByRole('list', { name: '確定メンバー' })
+      expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['つぎのひと'])
+    })
+
+    it('確定メンバーがいなければ、その旨が表示される', async () => {
+      render(<EventManagePage eventId="e1" client={fakeClient({ confirmed: true, participants: [participants[0]] })} />)
+
+      expect(await screen.findByText('確定メンバーはいません')).toBeInTheDocument()
     })
   })
 })

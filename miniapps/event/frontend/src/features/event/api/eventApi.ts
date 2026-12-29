@@ -30,6 +30,10 @@ export function createEventApi(client: EventHttpClient) {
     async updateAnswers(eventId: string, answers: Answers): Promise<void> {
       await client.put(`/events/${eventId}/application`, { answers })
     },
+    // 確定は取り消せない。確定後は、申込・回答の変更・参加者の更新・質問の変更ができない。
+    async confirmEvent(eventId: string): Promise<void> {
+      await client.post(`/events/${eventId}/confirmation`)
+    },
     async listParticipants(eventId: string): Promise<Participant[]> {
       const res = (await client.get(`/events/${eventId}/participants`)) as { participants: Participant[] }
       return res.participants
@@ -77,6 +81,7 @@ const MESSAGES: Record<string, string> = {
   NOT_FOUND: '対象の申込が見つかりませんでした。誰も変更されていません。一覧を更新したので、もう一度お試しください',
   INVALID_STATUS: '状態は、参加可か見送りのどちらかを指定してください',
   NO_TARGETS: '対象の参加者を選んでください',
+  EVENT_CONFIRMED: 'このイベントは確定済みのため、変更できません',
   QUESTIONS_LOCKED: '参加申込が入ったため、質問は変更できません',
   QUESTIONS_CHANGED: '質問が変更されたため、もう一度お試しください',
 }

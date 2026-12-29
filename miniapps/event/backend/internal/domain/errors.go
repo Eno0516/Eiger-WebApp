@@ -25,5 +25,6 @@ var (
 	ErrInvalidAnswer         = errors.New("回答が不正です")
 	ErrInvalidStatus         = errors.New("状態は、参加可か見送りのどちらかを指定してください")
 	ErrNoTargets             = errors.New("対象の参加者を選んでください")
+	ErrEventConfirmed        = errors.New("このイベントは確定済みのため、変更できません")
 	ErrQuestionsChanged      = errors.New("質問が変更されたため、もう一度お試しください")
 )
