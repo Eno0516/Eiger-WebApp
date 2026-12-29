@@ -74,6 +74,7 @@ func run() error {
 
 	circleRepo := postgres.NewCircleRepository(db)
 	circleMemberRepo := postgres.NewCircleMemberRepository(db)
+	circleLineGroupRepo := postgres.NewCircleLineGroupRepository(db)
 	eventRepo := postgres.NewEventRepository(db)
 	eventParticipantRepo := postgres.NewEventParticipantRepository(db)
 
@@ -158,9 +159,10 @@ func run() error {
 
 	if lineClient != nil {
 		approveFromLineUC := circleuc.NewApproveFromLineUseCase(userRepo, userProfileRepo, circleRepo, circleMemberRepo, approveMemberUC)
+		linkLineGroupUC := circleuc.NewLinkLineGroupUseCase(userRepo, circleRepo, circleMemberRepo, circleLineGroupRepo)
 		mounts = append(mounts, httphandler.Mount{
 			Name:    "line",
-			Handler: httphandler.NewLineWebhookHandler(cfg.LineMessagingChannelSecret, approveFromLineUC, lineClient, log),
+			Handler: httphandler.NewLineWebhookHandler(cfg.LineMessagingChannelSecret, approveFromLineUC, linkLineGroupUC, lineClient, log),
 			Public:  true,
 		})
 	}
