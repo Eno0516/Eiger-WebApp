@@ -132,6 +132,38 @@ LIFFのSDKは `@line/liff` パッケージで導入。
 
 ---
 
+## サークルと LINE グループの連携（グループへの告知用）
+
+イベントの告知を、公式 LINE からサークルの LINE グループへ送るために、サークルとグループを紐づける。
+
+### 前提
+- 公式 LINE をサークルの LINE グループに招待しておく（運用）
+- 連携できるのは、そのサークルの **admin** だけ（システム管理者でも、admin でないサークルには連携できない）
+
+### 連携の手順
+```
+1. 公式 LINE が入っているグループの中で、admin が「連携」と送る
+   （admin のサークルが複数あるときは「連携 サークル名」）
+2. Webhook が message イベントを受け取り、送った人の LINE ID から admin のサークルを特定する
+3. サークルとグループ ID を保存し、グループに結果を返信する
+```
+
+- 個人トークや、「連携」で始まるだけの普通の会話には反応しない
+- すでに別のサークルに連携済みのグループには連携できない（409 相当・返信で伝える）
+- サークルのグループを変えたいときは、新しいグループで「連携」し直す（置き換わる）
+- グループ ID は LINE が署名つき Webhook で教えてくれる値のため、利用者に入力させない
+
+### DB
+```sql
+-- 000010_create_circle_line_groups.up.sql
+CREATE TABLE circle_line_groups (
+    circle_id UUID PRIMARY KEY REFERENCES circles (id) ON DELETE CASCADE,
+    group_id  TEXT NOT NULL UNIQUE,
+    linked_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+```
+`circles` の sqlc 生成コードに手を入れないよう、別の表にしている。
+
 ## 環境変数
 
 ```
