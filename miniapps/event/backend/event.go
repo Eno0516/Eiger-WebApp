@@ -6,7 +6,9 @@ package event
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -16,6 +18,7 @@ import (
 	"github.com/enoro/eiger-webapp/miniapps/event/backend/internal/infrastructure/system"
 	"github.com/enoro/eiger-webapp/miniapps/event/backend/internal/repository/memory"
 	"github.com/enoro/eiger-webapp/miniapps/event/backend/internal/repository/postgres"
+	"github.com/enoro/eiger-webapp/miniapps/event/backend/internal/scheduler"
 	eventusecase "github.com/enoro/eiger-webapp/miniapps/event/backend/internal/usecase/event"
 	"github.com/enoro/eiger-webapp/miniapps/event/backend/internal/usecase/port"
 	"github.com/enoro/eiger-webapp/miniapps/event/backend/migrations"
@@ -62,6 +65,9 @@ type Deps struct {
 	LineGroups LineGroups
 	// Messenger が nil の場合、参加可になっても通知は送らない。
 	Messenger Messenger
+	// GroupSender と EventPageBaseURL(イベントページの URL の元。例: https://app.example.com)の両方があるときだけ、NewScheduler が告知を送る。
+	GroupSender      GroupSender
+	EventPageBaseURL string
 	// DB が nil の場合は、memory(再起動で消える)で動く。開発・デモ用。
 	// 本番は、先に Migrate を実行した DB を渡すこと。
 	DB *pgxpool.Pool
@@ -72,6 +78,9 @@ type Deps struct {
 func Migrate(ctx context.Context, db *pgxpool.Pool) error {
 	return migrate.Run(ctx, db, migrations.FS)
 }
+
+// GroupSender は、サークルの LINE グループへメッセージを送る。グループの特定と送信は本体が持つ。送れなければエラーを返す。
+type GroupSender = port.GroupSender
 
 // noNames は、あだ名を引く手段が渡されなかったときの代わり。誰のあだ名も返さない。
 type noNames struct{}
@@ -129,4 +138,42 @@ func NewHandler(deps Deps) http.Handler {
 		CancelAnnouncement:     eventusecase.NewCancelAnnouncement(events, announcements, deps.Members, clock),
 		ListAnnouncements:      eventusecase.NewListAnnouncements(events, announcements, groups, deps.Members),
 	}, deps.Identity)
+}
+
+// schedulerInterval は、送信する番になった告知を探す間隔。
+const schedulerInterval = 30 * time.Second
+
+// Scheduler は、予約した時刻になった告知を、サークルの LINE グループへ送る定期実行。
+type Scheduler struct {
+	run func(ctx context.Context)
+}
+
+// NewScheduler は、告知を送る定期実行を返す。本体の起動時に、サーバーと同じ寿命の ctx で Run する(別のゴルーチンで)。
+// 次のどれかが欠けているときは nil を返す(送るものが無い、または送れないため): DB / GroupSender / EventPageBaseURL。
+// DB が無い(memory の)場合は、再起動で予約が消えるため、送信しない。
+// 複数のインスタンスで動かしても、同じ告知を二重に送らない(DB 上で、送る番の予約を 1 つの実行だけが確保する)。
+func NewScheduler(deps Deps) *Scheduler {
+	if deps.DB == nil || deps.GroupSender == nil || deps.EventPageBaseURL == "" {
+		return nil
+	}
+	uc := eventusecase.NewSendDueAnnouncements(
+		postgres.NewEventRepository(deps.DB), postgres.NewAnnouncementRepository(deps.DB),
+		deps.GroupSender, system.Clock{}, deps.EventPageBaseURL)
+	return &Scheduler{run: func(ctx context.Context) {
+		scheduler.Run(ctx, schedulerInterval, func(ctx context.Context) error {
+			report, err := uc.Execute(ctx)
+			if report.Sent+report.Failed > 0 {
+				slog.InfoContext(ctx, "イベント: 告知を送信した", "sent", report.Sent, "failed", report.Failed)
+			}
+			return err
+		})
+	}}
+}
+
+// Run は、ctx が終わるまで戻らない。nil の Scheduler では、何もせずすぐ戻る。
+func (s *Scheduler) Run(ctx context.Context) {
+	if s == nil {
+		return
+	}
+	s.run(ctx)
 }

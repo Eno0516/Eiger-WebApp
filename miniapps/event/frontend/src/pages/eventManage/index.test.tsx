@@ -221,6 +221,7 @@ describe('EventManagePage', () => {
     const scheduled = { id: 'a1', eventId: 'e1', scheduledAt: '2099-12-23T00:00:00Z', status: 'scheduled', sentAt: null }
     const sent = { id: 'a2', eventId: 'e1', scheduledAt: '2026-12-01T00:00:00Z', status: 'sent', sentAt: '2026-12-01T00:00:05Z' }
     const cancelled = { id: 'a3', eventId: 'e1', scheduledAt: '2099-12-20T00:00:00Z', status: 'cancelled', sentAt: null }
+    const failed = { id: 'a4', eventId: 'e1', scheduledAt: '2026-12-02T00:00:00Z', status: 'failed', sentAt: null }
 
     it('予約が、状態(送信待ち・送信済み・取り消し済み)つきで一覧に出る', async () => {
       render(<EventManagePage eventId="e1" client={fakeClient({ announcements: [scheduled, sent, cancelled] })} />)
@@ -295,6 +296,15 @@ describe('EventManagePage', () => {
       await userEvent.click(await screen.findByRole('button', { name: '取り消す' }))
 
       expect(await screen.findByText('送信済み、または取り消し済みの予約は変更できません')).toBeInTheDocument()
+    })
+
+
+    it('決められた回数まで送信に失敗した予約は、送信失敗と表示され、操作はできない', async () => {
+      render(<EventManagePage eventId="e1" client={fakeClient({ announcements: [failed] })} />)
+
+      const row = within(await screen.findByRole('list', { name: '告知の予約' })).getByRole('listitem')
+      expect(row).toHaveTextContent('送信失敗')
+      expect(within(row).queryByRole('button')).not.toBeInTheDocument()
     })
 
     it('LINE グループが未連携なら、連携が必要な旨が出て、予約はできない', async () => {

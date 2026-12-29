@@ -4,7 +4,9 @@ package testutil
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/enoro/eiger-webapp/miniapps/event/backend/internal/repository/memory"
@@ -141,4 +143,31 @@ type FakeLineGroups map[string]bool
 
 func (g FakeLineGroups) IsLinked(_ context.Context, circleID string) (bool, error) {
 	return g[circleID], nil
+}
+
+// GroupMessage は、FakeGroupSender が記録した、サークルのグループへの 1 件の送信。
+type GroupMessage struct{ CircleID, Text string }
+
+// FakeGroupSender は、サークルの LINE グループへ送らずに記録する fake。複数の実行から同時に呼ばれても安全。
+// Err が nil でなければ送信に失敗する。FailFirst が 1 以上なら、最初のその回数だけ失敗する。
+type FakeGroupSender struct {
+	mu        sync.Mutex
+	Sent      []GroupMessage
+	Calls     int
+	Err       error
+	FailFirst int
+}
+
+func (s *FakeGroupSender) SendToGroup(_ context.Context, circleID, text string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.Calls++
+	if s.Err != nil {
+		return s.Err
+	}
+	if s.Calls <= s.FailFirst {
+		return errors.New("fake: send failed")
+	}
+	s.Sent = append(s.Sent, GroupMessage{CircleID: circleID, Text: text})
+	return nil
 }

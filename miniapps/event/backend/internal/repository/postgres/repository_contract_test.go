@@ -65,3 +65,17 @@ func TestAnnouncementRepository_契約(t *testing.T) {
 		return postgres.NewAnnouncementRepository(db), seed, force
 	})
 }
+
+func TestAnnouncementRepository_送信の契約(t *testing.T) {
+	repotest.RunAnnouncementDeliveryContract(t, func(t *testing.T) (repository.AnnouncementRepository, func(string), func(string, entity.AnnouncementStatus)) {
+		db := pgtest.New(t)
+		seed := func(eventID string) {
+			t.Helper()
+			if _, err := db.Exec(context.Background(),
+				`INSERT INTO event_events (id, circle_id, title, date) VALUES ($1, 'circle-1', 'イベント', '2026-12-24')`, eventID); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return postgres.NewAnnouncementRepository(db), seed, func(string, entity.AnnouncementStatus) {}
+	})
+}
