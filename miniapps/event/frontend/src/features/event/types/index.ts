@@ -73,3 +73,21 @@ export type Participant = {
   answers: Answers
   appliedAt: string
 }
+
+// LINE グループへの告知の予約。送信待ちのものだけ、日時の変更と取り消しができる。
+export type AnnouncementStatus = 'scheduled' | 'sent' | 'cancelled'
+
+export type Announcement = {
+  id: string
+  eventId: string
+  /** 送信予定日時(ISO 8601)。 */
+  scheduledAt: string
+  status: AnnouncementStatus
+  sentAt: string | null
+}
+
+// 予約の一覧と、サークルの LINE グループが連携済みか(未連携だと予約できない)。
+export type AnnouncementList = {
+  groupLinked: boolean
+  announcements: Announcement[]
+}

@@ -35,3 +35,8 @@ type Messenger interface {
 type NopMessenger struct{}
 
 func (NopMessenger) Send(context.Context, string, string) {}
+
+// LineGroups は、サークルの LINE グループが連携済みかを答える。連携は本体が持つため、interface だけを定義する。
+type LineGroups interface {
+	IsLinked(ctx context.Context, circleID string) (bool, error)
+}

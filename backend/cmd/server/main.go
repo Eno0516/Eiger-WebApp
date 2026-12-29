@@ -148,7 +148,7 @@ func run() error {
 	})
 
 	// ── Mini apps ────────────────────────────────────────────────────────────
-	var miniappOpts []miniapp.Option
+	miniappOpts := []miniapp.Option{miniapp.WithLineGroups(circleLineGroupRepo)}
 	if lineClient != nil {
 		miniappOpts = append(miniappOpts, miniapp.WithLineNotifier(userRepo, lineClient, log))
 	}

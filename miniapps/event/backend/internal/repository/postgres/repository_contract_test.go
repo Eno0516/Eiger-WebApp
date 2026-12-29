@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/enoro/eiger-webapp/miniapps/event/backend/internal/domain/entity"
 	"github.com/enoro/eiger-webapp/miniapps/event/backend/internal/domain/repository"
 	"github.com/enoro/eiger-webapp/miniapps/event/backend/internal/repository/postgres"
 	"github.com/enoro/eiger-webapp/miniapps/event/backend/internal/repository/repotest"
@@ -42,5 +43,25 @@ func TestParticipationRepository_契約(t *testing.T) {
 			}
 		}
 		return postgres.NewParticipationRepository(db), seed
+	})
+}
+
+func TestAnnouncementRepository_契約(t *testing.T) {
+	repotest.RunAnnouncementRepositoryContract(t, func(t *testing.T) (repository.AnnouncementRepository, func(string), func(string, entity.AnnouncementStatus)) {
+		db := pgtest.New(t)
+		seed := func(eventID string) {
+			t.Helper()
+			if _, err := db.Exec(context.Background(),
+				`INSERT INTO event_events (id, circle_id, title, date) VALUES ($1, 'circle-1', 'イベント', '2026-12-24')`, eventID); err != nil {
+				t.Fatal(err)
+			}
+		}
+		force := func(id string, s entity.AnnouncementStatus) {
+			t.Helper()
+			if _, err := db.Exec(context.Background(), `UPDATE event_announcements SET status = $2 WHERE id = $1`, id, string(s)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return postgres.NewAnnouncementRepository(db), seed, force
 	})
 }

@@ -164,6 +164,35 @@ CREATE TABLE circle_line_groups (
 ```
 `circles` の sqlc 生成コードに手を入れないよう、別の表にしている。
 
+
+## LINE グループへの告知の予約（イベントミニアプリ）
+
+イベントの告知（タイトル・日付・イベントページの URL）を、指定した日時にサークルの LINE グループへ送る予約。
+この段階では **予約の登録・変更・取り消しと、その管理画面まで**。実際の送信は、スケジューラ（#98）が行う。
+
+### 規則
+- 登録・変更・取り消し・一覧は、そのサークルの **admin だけ**
+- 状態は `scheduled`（送信待ち）/ `sent`（送信済み）/ `cancelled`（取り消し済み）
+- 過去（現在を含む）の日時は、登録も変更もできない（400 `PAST_SCHEDULE`）
+- サークルの LINE グループが未連携だと登録できない（409 `GROUP_NOT_LINKED`）。管理画面にも、連携が必要な旨を出す
+- 送信済み・取り消し済みの予約は、変更も取り消しもできない（409 `NOT_SCHEDULED`）。状態の確認と更新は DB で 1 文にまとめ、送信と同時に操作されても取りこぼさない
+- 取り消しても記録は残る（取り消し済みとして一覧に出る）
+- 同じイベントに、複数の予約を登録できる
+- 文面は予約には持たず、送信時にそのときのイベントの内容から作る（タイトルを直した場合も、最新の内容で送れる）
+- 確定済みのイベントでも、告知は予約できる
+
+### API（`/api/v1/miniapps/event`）
+| メソッド | パス | 内容 |
+|---|---|---|
+| GET | `/events/{eventID}/announcements` | 予約の一覧と、LINE グループの連携状況（`groupLinked`） |
+| POST | `/events/{eventID}/announcements` | 予約を登録 `{scheduledAt}`（RFC 3339） → 201 |
+| PUT | `/announcements/{announcementID}` | 日時を変える `{scheduledAt}` → 204 |
+| POST | `/announcements/{announcementID}/cancellation` | 取り消す → 204 |
+
+### DB
+`event_announcements`（ミニアプリのマイグレーション 004）。`id` / `event_id` / `scheduled_at` / `status` / `sent_at` / `created_at` / `updated_at`。
+本体の `circle_line_groups`（上の節）は、本体が `FindGroupID` で引き、ミニアプリには「連携済みか」だけを渡す（`Deps.LineGroups`）。
+
 ## 環境変数
 
 ```

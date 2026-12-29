@@ -54,3 +54,17 @@ type ParticipationRepository interface {
 	// HasApplications は、イベントに申込が 1 件でもあるかを返す(port.Applications を満たす)。
 	HasApplications(ctx context.Context, eventID string) (bool, error)
 }
+
+// AnnouncementRepository は、LINE グループへの告知の予約。
+type AnnouncementRepository interface {
+	Create(ctx context.Context, a entity.Announcement) error
+	// FindByID は、予約を返す。無ければ domain.ErrNotFound。
+	FindByID(ctx context.Context, id string) (entity.Announcement, error)
+	// ListByEvent は、イベントの予約を、送信予定日時の早い順(同じなら ID 順)で返す。取り消し済みも含む。
+	ListByEvent(ctx context.Context, eventID string) ([]entity.Announcement, error)
+	// Reschedule は、送信予定日時を変える。送信待ち(scheduled)の予約だけが対象で、
+	// 送信済み・取り消し済みなら domain.ErrNotScheduled、無ければ domain.ErrNotFound。確認と更新は不可分に行う。
+	Reschedule(ctx context.Context, id string, at, now time.Time) error
+	// Cancel は、予約を取り消す。対象と失敗の条件は Reschedule と同じ。
+	Cancel(ctx context.Context, id string, now time.Time) error
+}

@@ -27,4 +27,7 @@ var (
 	ErrNoTargets             = errors.New("対象の参加者を選んでください")
 	ErrEventConfirmed        = errors.New("このイベントは確定済みのため、変更できません")
 	ErrQuestionsChanged      = errors.New("質問が変更されたため、もう一度お試しください")
+	ErrPastSchedule          = errors.New("過去の日時は予約できません")
+	ErrGroupNotLinked        = errors.New("サークルの LINE グループが連携されていません")
+	ErrNotScheduled          = errors.New("送信済み、または取り消し済みの予約は変更できません")
 )
