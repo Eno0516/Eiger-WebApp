@@ -34,4 +34,16 @@ describe('EventList', () => {
     expect(screen.getByText('まだイベントがありません')).toBeInTheDocument()
     expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
   })
+
+  it('管理者向けには、各イベントに「管理」(/events/{id}/manage)へのリンクが付く', () => {
+    render(<EventList events={[{ id: 'e1', title: '新歓BBQ', date: '2026-12-24', description: '' }]} showManage />)
+
+    expect(screen.getByRole('link', { name: '管理' })).toHaveAttribute('href', '/events/e1/manage')
+  })
+
+  it('管理者でなければ、「管理」のリンクは出ない', () => {
+    render(<EventList events={[{ id: 'e1', title: '新歓BBQ', date: '2026-12-24', description: '' }]} />)
+
+    expect(screen.queryByRole('link', { name: '管理' })).not.toBeInTheDocument()
+  })
 })

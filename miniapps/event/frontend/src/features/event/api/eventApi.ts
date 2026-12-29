@@ -1,4 +1,14 @@
-import type { Answers, CreateEventInput, EventHttpClient, EventSummary, EventView, QuestionDraft } from '../types'
+import type {
+  Answers,
+  CreateEventInput,
+  EventHttpClient,
+  EventSummary,
+  EventView,
+  Participant,
+  ParticipantStatus,
+  Question,
+  QuestionDraft,
+} from '../types'
 
 // イベント API の呼び出し。HTTP クライアントは本体から渡してもらう。
 export function createEventApi(client: EventHttpClient) {
@@ -19,6 +29,21 @@ export function createEventApi(client: EventHttpClient) {
     },
     async updateAnswers(eventId: string, answers: Answers): Promise<void> {
       await client.put(`/events/${eventId}/application`, { answers })
+    },
+    async listParticipants(eventId: string): Promise<Participant[]> {
+      const res = (await client.get(`/events/${eventId}/participants`)) as { participants: Participant[] }
+      return res.participants
+    },
+    // 一括でも 1 人でも同じ。1 人でも申込のない人が混ざると、誰も変わらない(サーバー側で、全員成功か何も変えないかを保証する)。
+    async decideParticipants(eventId: string, userIds: string[], status: Exclude<ParticipantStatus, 'applied'>): Promise<void> {
+      await client.put(`/events/${eventId}/participants/status`, { userIds, status })
+    },
+    async getQuestions(eventId: string): Promise<Question[]> {
+      const res = (await client.get(`/events/${eventId}/questions`)) as { questions: Question[] }
+      return res.questions
+    },
+    async setQuestions(eventId: string, questions: QuestionDraft[]): Promise<void> {
+      await client.put(`/events/${eventId}/questions`, { questions })
     },
     async getDefaultQuestions(circleId: string): Promise<QuestionDraft[]> {
       const res = (await client.get(`/circles/${circleId}/default-questions`)) as { questions: QuestionDraft[] }
@@ -49,6 +74,10 @@ const MESSAGES: Record<string, string> = {
   ANSWER_REQUIRED: '必須の質問に答えてください',
   INVALID_ANSWER: '回答が不正です。選択肢や文字数を確認してください',
   UNKNOWN_QUESTION: '質問が変更されました。ページを開き直してください',
+  NOT_FOUND: '対象の申込が見つかりませんでした。誰も変更されていません。一覧を更新したので、もう一度お試しください',
+  INVALID_STATUS: '状態は、参加可か見送りのどちらかを指定してください',
+  NO_TARGETS: '対象の参加者を選んでください',
+  QUESTIONS_LOCKED: '参加申込が入ったため、質問は変更できません',
   QUESTIONS_CHANGED: '質問が変更されたため、もう一度お試しください',
 }
 
