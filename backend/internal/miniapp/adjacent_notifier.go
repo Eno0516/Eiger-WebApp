@@ -6,6 +6,7 @@ import (
 	"github.com/rs/zerolog"
 
 	car "github.com/enoro/eiger-webapp/miniapps/car/backend"
+	event "github.com/enoro/eiger-webapp/miniapps/event/backend"
 
 	domainrepo "github.com/enoro/eiger-webapp/backend/internal/domain/repository"
 	"github.com/enoro/eiger-webapp/backend/pkg/linemsg"
@@ -24,7 +25,10 @@ type lineMessenger struct {
 	log    zerolog.Logger
 }
 
-var _ car.Messenger = lineMessenger{}
+var (
+	_ car.Messenger   = lineMessenger{}
+	_ event.Messenger = lineMessenger{}
+)
 
 func (m lineMessenger) Send(ctx context.Context, memberID, text string) {
 	recipient, err := m.users.FindByID(ctx, memberID)

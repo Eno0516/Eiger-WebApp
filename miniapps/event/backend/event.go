@@ -17,6 +17,7 @@ import (
 	"github.com/enoro/eiger-webapp/miniapps/event/backend/internal/repository/memory"
 	"github.com/enoro/eiger-webapp/miniapps/event/backend/internal/repository/postgres"
 	eventusecase "github.com/enoro/eiger-webapp/miniapps/event/backend/internal/usecase/event"
+	"github.com/enoro/eiger-webapp/miniapps/event/backend/internal/usecase/port"
 	"github.com/enoro/eiger-webapp/miniapps/event/backend/migrations"
 )
 
@@ -40,11 +41,17 @@ type MemberNames interface {
 	DisplayNames(ctx context.Context, memberIDs []string) (map[string]string, error)
 }
 
+// Messenger は、メンバー本人にメッセージを送る。参加可になった人に、LINE グループの URL を届けるのに使う。
+// 文面はミニアプリが作り、宛先(LINE など)の解決と送信は本体が持つ。通知は付随で、失敗しても決定は成功のまま。
+type Messenger = port.Messenger
+
 // Deps は、本体がミニアプリに渡すもの。
 type Deps struct {
 	Members  MemberDirectory
 	Identity Identity
 	Names    MemberNames
+	// Messenger が nil の場合、参加可になっても通知は送らない。
+	Messenger Messenger
 	// DB が nil の場合は、memory(再起動で消える)で動く。開発・デモ用。
 	// 本番は、先に Migrate を実行した DB を渡すこと。
 	DB *pgxpool.Pool
@@ -98,6 +105,6 @@ func NewHandler(deps Deps) http.Handler {
 		Apply:                eventusecase.NewApply(events, questions, participations, deps.Members, clock),
 		UpdateAnswers:        eventusecase.NewUpdateAnswers(events, questions, participations, deps.Members, clock),
 		ListParticipants:     eventusecase.NewListParticipants(events, participations, deps.Members, names),
-		DecideParticipants:   eventusecase.NewDecideParticipants(events, participations, deps.Members, clock),
+		DecideParticipants:   eventusecase.NewDecideParticipants(events, participations, deps.Members, clock, deps.Messenger),
 	}, deps.Identity)
 }
