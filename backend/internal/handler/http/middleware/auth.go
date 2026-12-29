@@ -207,8 +207,8 @@ func RequireSystemAdminOrCircleAdmin(repo domainrepo.CircleMemberRepository) fun
 
 // RequireSystemAdminOrCircleAdminForEvent は system_admin、または
 // URLパラメータ "id"（イベントID）を eventRepo.FindByID で解決した CircleID に対する
-// circle_admin のみ通すミドルウェア。イベントが存在しない場合は他ルートと同様に
-// 403 を返す（存在有無を一般ユーザーに開示しない）。
+// circle_admin のみ通すミドルウェア。イベントが存在しない場合は 404、
+// メンバーでない・管理者でない場合は 403 を返す。
 func RequireSystemAdminOrCircleAdminForEvent(eventRepo domainrepo.EventRepository, circleMemberRepo domainrepo.CircleMemberRepository) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
