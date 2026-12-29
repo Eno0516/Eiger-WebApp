@@ -51,7 +51,7 @@ func (p *participationEnv) answers(rental string) map[string][]string {
 	return map[string][]string{p.Rental: {rental}}
 }
 
-// setStatus は、管理者が状態を決めた後の状態を作る(状態の変更そのものは、別の機能で作る)。
+// setStatus は、管理者が状態を決めた後の状態を作る(決定のユースケースを通さず、直接作る)。
 func (p *participationEnv) setStatus(t *testing.T, userID string, status entity.ParticipationStatus) {
 	t.Helper()
 	pt, err := p.Participations.Find(context.Background(), p.EventID, userID)

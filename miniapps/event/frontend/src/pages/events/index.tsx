@@ -21,7 +21,7 @@ export function EventsPage({ circleId, client, isAdmin }: Props) {
   return (
     <Stack spacing={3}>
       {loadError && <Alert severity="error">{loadError}</Alert>}
-      <EventList events={events} />
+      <EventList events={events} showManage={isAdmin} />
       {isAdmin && (
         <>
           <Typography variant="h6" component="h2">

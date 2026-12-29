@@ -75,6 +75,33 @@ func (r *ParticipationRepository) UpdateAnswers(ctx context.Context, eventID, us
 	return nil
 }
 
+// UpdateStatuses は、1 つのトランザクションで更新する。対象の数と、更新された行数が違えば、巻き戻す。
+func (r *ParticipationRepository) UpdateStatuses(ctx context.Context, eventID string, userIDs []string, status entity.ParticipationStatus, at time.Time) error {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	tag, err := tx.Exec(ctx,
+		`UPDATE event_applications SET status = $3, updated_at = $4 WHERE event_id = $1 AND user_id = ANY($2)`,
+		eventID, userIDs, string(status), at)
+	if err != nil {
+		return err
+	}
+	if int(tag.RowsAffected()) != len(distinct(userIDs)) {
+		return domain.ErrNotFound
+	}
+	return tx.Commit(ctx)
+}
+
+func distinct(ids []string) map[string]struct{} {
+	out := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
+		out[id] = struct{}{}
+	}
+	return out
+}
+
 func (r *ParticipationRepository) Delete(ctx context.Context, eventID, userID string) error {
 	_, err := r.db.Exec(ctx, `DELETE FROM event_applications WHERE event_id = $1 AND user_id = $2`, eventID, userID)
 	return err

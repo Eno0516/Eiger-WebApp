@@ -6,7 +6,7 @@ import Typography from '@mui/material/Typography'
 
 import type { EventSummary } from '../types'
 
-type Props = { events: EventSummary[] }
+type Props = { events: EventSummary[]; /** 管理者向けに、各イベントの管理ページへのリンクを出す。 */ showManage?: boolean }
 
 // 2026-12-24 → 2026/12/24
 function formatDate(date: string): string {
@@ -14,12 +14,12 @@ function formatDate(date: string): string {
 }
 
 // イベントの一覧(表示専用)。
-export function EventList({ events }: Props) {
+export function EventList({ events, showManage = false }: Props) {
   if (events.length === 0) return <Typography color="text.secondary">まだイベントがありません</Typography>
   return (
     <List disablePadding>
       {events.map((e) => (
-        <ListItem key={e.id} divider>
+        <ListItem key={e.id} divider secondaryAction={showManage ? <Link href={`/events/${e.id}/manage`}>管理</Link> : undefined}>
           <ListItemText primary={<Link href={`/events/${e.id}`}>{e.title}</Link>} secondary={[formatDate(e.date), e.description].filter(Boolean).join(' ')} />
         </ListItem>
       ))}

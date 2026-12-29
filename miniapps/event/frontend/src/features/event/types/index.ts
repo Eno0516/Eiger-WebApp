@@ -60,3 +60,14 @@ export type EventView = {
   myAnswers: Answers
   participant: ParticipantInfo | null
 }
+
+// 管理者が見る、申込者 1 人分(あだ名は、アプリ内の名前で、本名ではない)。
+export type ParticipantStatus = 'applied' | 'confirmed' | 'rejected'
+
+export type Participant = {
+  userId: string
+  nickname: string
+  status: ParticipantStatus
+  answers: Answers
+  appliedAt: string
+}

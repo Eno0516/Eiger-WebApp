@@ -23,5 +23,7 @@ var (
 	ErrUnknownQuestion       = errors.New("存在しない質問への回答が含まれています")
 	ErrAnswerRequired        = errors.New("必須の質問に回答してください")
 	ErrInvalidAnswer         = errors.New("回答が不正です")
+	ErrInvalidStatus         = errors.New("状態は、参加可か見送りのどちらかを指定してください")
+	ErrNoTargets             = errors.New("対象の参加者を選んでください")
 	ErrQuestionsChanged      = errors.New("質問が変更されたため、もう一度お試しください")
 )

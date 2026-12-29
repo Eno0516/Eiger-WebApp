@@ -41,6 +41,9 @@ type ParticipationRepository interface {
 	Find(ctx context.Context, eventID, userID string) (entity.Participation, error)
 	// UpdateAnswers は、回答だけを置き換える(状態は変えない)。申し込んでいなければ、domain.ErrNotFound。
 	UpdateAnswers(ctx context.Context, eventID, userID string, answers map[string][]string, at time.Time) error
+	// UpdateStatuses は、複数人の状態を一度に変える(回答と申込日時は変えない)。
+	// 対象に、申し込んでいない人が 1 人でもいれば、誰も変えずに domain.ErrNotFound を返す。
+	UpdateStatuses(ctx context.Context, eventID string, userIDs []string, status entity.ParticipationStatus, at time.Time) error
 	// Delete は、申込を取り消す(無ければ何もしない)。
 	Delete(ctx context.Context, eventID, userID string) error
 	// ListByEvent は、イベントの申込を、申し込んだ順(同時刻なら userID 順)で返す。

@@ -66,6 +66,23 @@ func (r *ParticipationRepository) UpdateAnswers(_ context.Context, eventID, user
 	return nil
 }
 
+func (r *ParticipationRepository) UpdateStatuses(_ context.Context, eventID string, userIDs []string, status entity.ParticipationStatus, at time.Time) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, id := range userIDs {
+		if _, ok := r.items[[2]string{eventID, id}]; !ok {
+			return domain.ErrNotFound
+		}
+	}
+	for _, id := range userIDs {
+		key := [2]string{eventID, id}
+		p := r.items[key]
+		p.Status, p.UpdatedAt = status, at
+		r.items[key] = p
+	}
+	return nil
+}
+
 func (r *ParticipationRepository) Delete(_ context.Context, eventID, userID string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
