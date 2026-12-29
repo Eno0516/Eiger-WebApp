@@ -19,18 +19,22 @@ type Identity interface {
 }
 
 type UseCases struct {
-	Create               *event.CreateUseCase
-	List                 *event.ListUseCase
-	Get                  *event.GetUseCase
-	SetDefaultQuestions  *event.SetDefaultQuestionsUseCase
-	ListDefaultQuestions *event.ListDefaultQuestionsUseCase
-	SetQuestions         *event.SetQuestionsUseCase
-	ListQuestions        *event.ListQuestionsUseCase
-	Apply                *event.ApplyUseCase
-	UpdateAnswers        *event.UpdateAnswersUseCase
-	Confirm              *event.ConfirmUseCase
-	ListParticipants     *event.ListParticipantsUseCase
-	DecideParticipants   *event.DecideParticipantsUseCase
+	Create                 *event.CreateUseCase
+	List                   *event.ListUseCase
+	Get                    *event.GetUseCase
+	SetDefaultQuestions    *event.SetDefaultQuestionsUseCase
+	ListDefaultQuestions   *event.ListDefaultQuestionsUseCase
+	SetQuestions           *event.SetQuestionsUseCase
+	ListQuestions          *event.ListQuestionsUseCase
+	Apply                  *event.ApplyUseCase
+	UpdateAnswers          *event.UpdateAnswersUseCase
+	Confirm                *event.ConfirmUseCase
+	ListParticipants       *event.ListParticipantsUseCase
+	DecideParticipants     *event.DecideParticipantsUseCase
+	ScheduleAnnouncement   *event.ScheduleAnnouncementUseCase
+	RescheduleAnnouncement *event.RescheduleAnnouncementUseCase
+	CancelAnnouncement     *event.CancelAnnouncementUseCase
+	ListAnnouncements      *event.ListAnnouncementsUseCase
 }
 
 type handler struct {
@@ -54,6 +58,10 @@ func New(uc UseCases, id Identity) http.Handler {
 	mux.HandleFunc("POST /events/{eventID}/confirmation", h.authed(h.confirm))
 	mux.HandleFunc("GET /events/{eventID}/participants", h.authed(h.listParticipants))
 	mux.HandleFunc("PUT /events/{eventID}/participants/status", h.authed(h.decideParticipants))
+	mux.HandleFunc("GET /events/{eventID}/announcements", h.authed(h.listAnnouncements))
+	mux.HandleFunc("POST /events/{eventID}/announcements", h.authed(h.scheduleAnnouncement))
+	mux.HandleFunc("PUT /announcements/{announcementID}", h.authed(h.rescheduleAnnouncement))
+	mux.HandleFunc("POST /announcements/{announcementID}/cancellation", h.authed(h.cancelAnnouncement))
 	return mux
 }
 

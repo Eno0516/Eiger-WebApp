@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -14,12 +14,13 @@ const participants = [
   { userId: 'u2', nickname: 'つぎのひと', status: 'confirmed', answers: { q1: ['なし'] }, appliedAt: '2026-12-01T10:00:00Z' },
 ]
 
-type Setup = { participants?: unknown[]; getError?: unknown; confirmed?: boolean }
+type Setup = { participants?: unknown[]; getError?: unknown; confirmed?: boolean; announcements?: unknown[]; groupLinked?: boolean }
 
-function fakeClient({ participants: list = participants, getError, confirmed = false }: Setup = {}): EventHttpClient {
+function fakeClient({ participants: list = participants, getError, confirmed = false, announcements = [], groupLinked = true }: Setup = {}): EventHttpClient {
   return {
     get: vi.fn(async (path: string) => {
       if (getError && path.endsWith('/participants')) throw getError
+      if (path === '/events/e1/announcements') return { groupLinked, announcements }
       if (path === '/events/e1') return { id: 'e1', title: '新歓BBQ', confirmed }
       return path.endsWith('/participants') ? { participants: list } : { questions }
     }),
@@ -211,6 +212,103 @@ describe('EventManagePage', () => {
       render(<EventManagePage eventId="e1" client={fakeClient({ confirmed: true, participants: [participants[0]] })} />)
 
       expect(await screen.findByText('確定メンバーはいません')).toBeInTheDocument()
+    })
+  })
+
+  describe('LINE グループへの告知の予約', () => {
+    const when = '2099-12-24T09:00'
+    const iso = (local: string) => new Date(local).toISOString()
+    const scheduled = { id: 'a1', eventId: 'e1', scheduledAt: '2099-12-23T00:00:00Z', status: 'scheduled', sentAt: null }
+    const sent = { id: 'a2', eventId: 'e1', scheduledAt: '2026-12-01T00:00:00Z', status: 'sent', sentAt: '2026-12-01T00:00:05Z' }
+    const cancelled = { id: 'a3', eventId: 'e1', scheduledAt: '2099-12-20T00:00:00Z', status: 'cancelled', sentAt: null }
+
+    it('予約が、状態(送信待ち・送信済み・取り消し済み)つきで一覧に出る', async () => {
+      render(<EventManagePage eventId="e1" client={fakeClient({ announcements: [scheduled, sent, cancelled] })} />)
+
+      const list = await screen.findByRole('list', { name: '告知の予約' })
+      const rows = within(list).getAllByRole('listitem')
+      expect(rows[0]).toHaveTextContent('送信待ち')
+      expect(rows[1]).toHaveTextContent('送信済み')
+      expect(rows[2]).toHaveTextContent('取り消し済み')
+    })
+
+    it('送信待ちの予約にだけ、変更と取り消しの操作が出る', async () => {
+      render(<EventManagePage eventId="e1" client={fakeClient({ announcements: [scheduled, sent, cancelled] })} />)
+
+      const rows = within(await screen.findByRole('list', { name: '告知の予約' })).getAllByRole('listitem')
+      expect(within(rows[0]).getByRole('button', { name: '取り消す' })).toBeInTheDocument()
+      expect(within(rows[0]).getByRole('button', { name: '日時を変える' })).toBeInTheDocument()
+      expect(within(rows[1]).queryByRole('button')).not.toBeInTheDocument()
+      expect(within(rows[2]).queryByRole('button')).not.toBeInTheDocument()
+    })
+
+    it('日時を入れて予約すると、その日時がサーバーに送られ、一覧が取り直される', async () => {
+      const client = fakeClient()
+      render(<EventManagePage eventId="e1" client={client} />)
+      fireEvent.change(await screen.findByLabelText('送信日時'), { target: { value: when } })
+      await userEvent.click(screen.getByRole('button', { name: '予約する' }))
+
+      await waitFor(() => expect(client.post).toHaveBeenCalledWith('/events/e1/announcements', { scheduledAt: iso(when) }))
+      await waitFor(() =>
+        expect(vi.mocked(client.get).mock.calls.filter(([p]) => p === '/events/e1/announcements')).toHaveLength(2),
+      )
+    })
+
+    it('日時が空のままでは、予約できない', async () => {
+      render(<EventManagePage eventId="e1" client={fakeClient()} />)
+
+      expect(await screen.findByRole('button', { name: '予約する' })).toBeDisabled()
+    })
+
+    it('予約に失敗したら、理由が表示される(過去の日時など)', async () => {
+      const client = fakeClient()
+      vi.mocked(client.post).mockRejectedValue({ code: 'PAST_SCHEDULE' })
+      render(<EventManagePage eventId="e1" client={client} />)
+      fireEvent.change(await screen.findByLabelText('送信日時'), { target: { value: when } })
+      await userEvent.click(screen.getByRole('button', { name: '予約する' }))
+
+      expect(await screen.findByText('過去の日時は予約できません')).toBeInTheDocument()
+    })
+
+    it('送信待ちの予約の日時を変えられる', async () => {
+      const client = fakeClient({ announcements: [scheduled] })
+      render(<EventManagePage eventId="e1" client={client} />)
+      await userEvent.click(await screen.findByRole('button', { name: '日時を変える' }))
+      fireEvent.change(screen.getByLabelText('新しい送信日時'), { target: { value: when } })
+      await userEvent.click(screen.getByRole('button', { name: '変更する' }))
+
+      await waitFor(() => expect(client.put).toHaveBeenCalledWith('/announcements/a1', { scheduledAt: iso(when) }))
+    })
+
+    it('送信待ちの予約を取り消せる', async () => {
+      const client = fakeClient({ announcements: [scheduled] })
+      render(<EventManagePage eventId="e1" client={client} />)
+      await userEvent.click(await screen.findByRole('button', { name: '取り消す' }))
+
+      await waitFor(() => expect(client.post).toHaveBeenCalledWith('/announcements/a1/cancellation'))
+    })
+
+    it('取り消しに失敗したら(すでに送信済みなど)、理由が表示される', async () => {
+      const client = fakeClient({ announcements: [scheduled] })
+      vi.mocked(client.post).mockRejectedValue({ code: 'NOT_SCHEDULED' })
+      render(<EventManagePage eventId="e1" client={client} />)
+      await userEvent.click(await screen.findByRole('button', { name: '取り消す' }))
+
+      expect(await screen.findByText('送信済み、または取り消し済みの予約は変更できません')).toBeInTheDocument()
+    })
+
+    it('LINE グループが未連携なら、連携が必要な旨が出て、予約はできない', async () => {
+      render(<EventManagePage eventId="e1" client={fakeClient({ groupLinked: false })} />)
+
+      expect(await screen.findByText(/LINE グループが連携されていません/)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: '予約する' })).toBeDisabled()
+      expect(screen.getByLabelText('送信日時')).toBeDisabled()
+    })
+
+    it('確定済みのイベントでも、告知は予約できる', async () => {
+      render(<EventManagePage eventId="e1" client={fakeClient({ confirmed: true })} />)
+
+      expect(await screen.findByLabelText('送信日時')).toBeEnabled()
     })
   })
 })

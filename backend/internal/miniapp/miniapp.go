@@ -40,6 +40,10 @@ func Mounts(ctx context.Context, db *pgxpool.Pool, members domainrepo.CircleMemb
 		}
 	}
 	h := host{members: members, profiles: profiles}
+	var eventGroups event.LineGroups
+	if o.groups != nil {
+		eventGroups = lineGroups{repo: o.groups}
+	}
 	var (
 		messenger      car.Messenger
 		eventMessenger event.Messenger
@@ -50,11 +54,14 @@ func Mounts(ctx context.Context, db *pgxpool.Pool, members domainrepo.CircleMemb
 	}
 	return []httphandler.Mount{
 		{Name: "car", Handler: car.NewHandler(car.Deps{Members: h, Identity: h, Names: h, Grades: h, Messenger: messenger, DB: db})},
-		{Name: "event", Handler: event.NewHandler(event.Deps{Members: h, Identity: h, Names: h, Messenger: eventMessenger, DB: db})},
+		{Name: "event", Handler: event.NewHandler(event.Deps{Members: h, Identity: h, Names: h, Messenger: eventMessenger, LineGroups: eventGroups, DB: db})},
 	}, nil
 }
 
-type options struct{ line *lineNotify }
+type options struct {
+	line   *lineNotify
+	groups domainrepo.CircleLineGroupRepository
+}
 
 type lineNotify struct {
 	users  domainrepo.UserRepository
@@ -152,4 +159,26 @@ func (h host) Grades(ctx context.Context, memberIDs []string) (map[string]string
 		}
 	}
 	return out, nil
+}
+
+// WithLineGroups は、サークルの LINE グループの連携状況を、ミニアプリ(イベントの告知の予約)に渡す。指定しなければ、どのサークルも未連携として扱う。
+func WithLineGroups(repo domainrepo.CircleLineGroupRepository) Option {
+	return func(o *options) { o.groups = repo }
+}
+
+// lineGroups は、event.LineGroups を、本体の「サークルと LINE グループの対応」で実装する。
+type lineGroups struct {
+	repo domainrepo.CircleLineGroupRepository
+}
+
+// IsLinked は、そのサークルに LINE グループが紐づいているかを返す。
+func (g lineGroups) IsLinked(ctx context.Context, circleID string) (bool, error) {
+	_, err := g.repo.FindGroupID(ctx, circleID)
+	if errors.Is(err, apperrors.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
 }

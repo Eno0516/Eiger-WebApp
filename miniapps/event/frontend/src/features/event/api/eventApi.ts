@@ -1,4 +1,5 @@
 import type {
+  AnnouncementList,
   Answers,
   CreateEventInput,
   EventHttpClient,
@@ -42,6 +43,20 @@ export function createEventApi(client: EventHttpClient) {
     async decideParticipants(eventId: string, userIds: string[], status: Exclude<ParticipantStatus, 'applied'>): Promise<void> {
       await client.put(`/events/${eventId}/participants/status`, { userIds, status })
     },
+    async listAnnouncements(eventId: string): Promise<AnnouncementList> {
+      return (await client.get(`/events/${eventId}/announcements`)) as AnnouncementList
+    },
+    // scheduledAt は ISO 8601(タイムゾーン付き)。過去の日時や、LINE グループが未連携のときは、サーバーが断る。
+    async scheduleAnnouncement(eventId: string, scheduledAt: string): Promise<void> {
+      await client.post(`/events/${eventId}/announcements`, { scheduledAt })
+    },
+    async rescheduleAnnouncement(announcementId: string, scheduledAt: string): Promise<void> {
+      await client.put(`/announcements/${announcementId}`, { scheduledAt })
+    },
+    // 取り消しても記録は残る(取り消し済みとして一覧に出る)。
+    async cancelAnnouncement(announcementId: string): Promise<void> {
+      await client.post(`/announcements/${announcementId}/cancellation`)
+    },
     async getQuestions(eventId: string): Promise<Question[]> {
       const res = (await client.get(`/events/${eventId}/questions`)) as { questions: Question[] }
       return res.questions
@@ -84,6 +99,9 @@ const MESSAGES: Record<string, string> = {
   EVENT_CONFIRMED: 'このイベントは確定済みのため、変更できません',
   QUESTIONS_LOCKED: '参加申込が入ったため、質問は変更できません',
   QUESTIONS_CHANGED: '質問が変更されたため、もう一度お試しください',
+  PAST_SCHEDULE: '過去の日時は予約できません',
+  GROUP_NOT_LINKED: 'サークルの LINE グループが連携されていません',
+  NOT_SCHEDULED: '送信済み、または取り消し済みの予約は変更できません',
 }
 
 // 失敗を、利用者に見せる文言にする。

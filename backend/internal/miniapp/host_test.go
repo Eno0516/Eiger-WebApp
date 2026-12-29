@@ -112,3 +112,27 @@ func TestHost_ミニアプリに渡す管理者判定(t *testing.T) {
 		})
 	}
 }
+
+// TestLineGroups_ミニアプリに渡すLINEグループの連携状況: 告知の予約ができるサークルかを判定するための橋渡し。
+func TestLineGroups_ミニアプリに渡すLINEグループの連携状況(t *testing.T) {
+	ctx := context.Background()
+	repo := memrepo.NewCircleLineGroupRepository()
+	if err := repo.Link(ctx, "circle-1", "C-group-1"); err != nil {
+		t.Fatal(err)
+	}
+	g := lineGroups{repo: repo}
+
+	t.Run("グループを連携済みのサークルは、連携済みと答える", func(t *testing.T) {
+		ok, err := g.IsLinked(ctx, "circle-1")
+		if err != nil || !ok {
+			t.Errorf("連携済みのはず: %v, %v", ok, err)
+		}
+	})
+
+	t.Run("グループを連携していないサークルは、エラーにせず未連携と答える", func(t *testing.T) {
+		ok, err := g.IsLinked(ctx, "circle-2")
+		if err != nil || ok {
+			t.Errorf("未連携のはず: %v, %v", ok, err)
+		}
+	})
+}

@@ -35,18 +35,22 @@ func (failingDirectory) IsAdmin(context.Context, string, string) (bool, error) {
 
 func newHandler(e *testutil.Env, dir membership.Directory) http.Handler {
 	return httphandler.New(httphandler.UseCases{
-		Create:               event.NewCreate(e.Events, e.DefaultQuestions, e.EventQuestions, dir, e.Clock, e.IDs),
-		List:                 event.NewList(e.Events, dir),
-		Get:                  event.NewGet(e.Events, e.EventQuestions, e.Participations, dir, e.Nicknames),
-		SetDefaultQuestions:  event.NewSetDefaultQuestions(e.DefaultQuestions, dir),
-		ListDefaultQuestions: event.NewListDefaultQuestions(e.DefaultQuestions, dir),
-		SetQuestions:         event.NewSetQuestions(e.Events, e.EventQuestions, e.Participations, dir, e.IDs),
-		ListQuestions:        event.NewListQuestions(e.Events, e.EventQuestions, dir),
-		Apply:                event.NewApply(e.Events, e.EventQuestions, e.Participations, dir, e.Clock),
-		UpdateAnswers:        event.NewUpdateAnswers(e.Events, e.EventQuestions, e.Participations, dir, e.Clock),
-		Confirm:              event.NewConfirm(e.Events, dir, e.Clock),
-		ListParticipants:     event.NewListParticipants(e.Events, e.Participations, dir, e.Nicknames),
-		DecideParticipants:   event.NewDecideParticipants(e.Events, e.Participations, dir, e.Clock, e.Messenger),
+		Create:                 event.NewCreate(e.Events, e.DefaultQuestions, e.EventQuestions, dir, e.Clock, e.IDs),
+		List:                   event.NewList(e.Events, dir),
+		Get:                    event.NewGet(e.Events, e.EventQuestions, e.Participations, dir, e.Nicknames),
+		SetDefaultQuestions:    event.NewSetDefaultQuestions(e.DefaultQuestions, dir),
+		ListDefaultQuestions:   event.NewListDefaultQuestions(e.DefaultQuestions, dir),
+		SetQuestions:           event.NewSetQuestions(e.Events, e.EventQuestions, e.Participations, dir, e.IDs),
+		ListQuestions:          event.NewListQuestions(e.Events, e.EventQuestions, dir),
+		Apply:                  event.NewApply(e.Events, e.EventQuestions, e.Participations, dir, e.Clock),
+		UpdateAnswers:          event.NewUpdateAnswers(e.Events, e.EventQuestions, e.Participations, dir, e.Clock),
+		Confirm:                event.NewConfirm(e.Events, dir, e.Clock),
+		ListParticipants:       event.NewListParticipants(e.Events, e.Participations, dir, e.Nicknames),
+		DecideParticipants:     event.NewDecideParticipants(e.Events, e.Participations, dir, e.Clock, e.Messenger),
+		ScheduleAnnouncement:   event.NewScheduleAnnouncement(e.Events, e.Announcements, e.LineGroups, dir, e.Clock, e.IDs),
+		RescheduleAnnouncement: event.NewRescheduleAnnouncement(e.Events, e.Announcements, dir, e.Clock),
+		CancelAnnouncement:     event.NewCancelAnnouncement(e.Events, e.Announcements, dir, e.Clock),
+		ListAnnouncements:      event.NewListAnnouncements(e.Events, e.Announcements, e.LineGroups, dir),
 	}, headerIdentity{})
 }
 
@@ -477,6 +481,90 @@ func TestConfirm(t *testing.T) {
 		status, b := call(t, h, "POST", "/events/"+id+"/application", testutil.Member1, `{"answers":{"`+rental+`":["あり"]}}`)
 		if status != 409 || errorCode(b) != "EVENT_CONFIRMED" {
 			t.Errorf("409 EVENT_CONFIRMED のはず: %d %v", status, b)
+		}
+	})
+}
+
+func TestAnnouncements(t *testing.T) {
+	const at = `{"scheduledAt":"2026-12-24T09:00:00+09:00"}`
+
+	t.Run("管理者は予約を登録でき(201)、一覧に送信待ちで出る。連携状況も返る", func(t *testing.T) {
+		e := testutil.NewEnv()
+		h := newHandler(e, e.Members)
+		id, _, _ := seed(t, e, h)
+		status, b := call(t, h, "POST", "/events/"+id+"/announcements", testutil.Admin, at)
+		if status != 201 || b["status"] != "scheduled" || b["scheduledAt"] != "2026-12-24T00:00:00Z" {
+			t.Fatalf("201 scheduled のはず: %d %v", status, b)
+		}
+		status, l := call(t, h, "GET", "/events/"+id+"/announcements", testutil.Admin, "")
+		items, _ := l["announcements"].([]any)
+		if status != 200 || len(items) != 1 || l["groupLinked"] != true {
+			t.Errorf("一覧が想定と違う: %d %v", status, l)
+		}
+	})
+
+	t.Run("管理者以外は、登録も一覧も 403", func(t *testing.T) {
+		e := testutil.NewEnv()
+		h := newHandler(e, e.Members)
+		id, _, _ := seed(t, e, h)
+		s1, b1 := call(t, h, "POST", "/events/"+id+"/announcements", testutil.Member1, at)
+		s2, b2 := call(t, h, "GET", "/events/"+id+"/announcements", testutil.Member1, "")
+		if s1 != 403 || errorCode(b1) != "NOT_ADMIN" || s2 != 403 || errorCode(b2) != "NOT_ADMIN" {
+			t.Errorf("403 のはず: %d %v / %d %v", s1, b1, s2, b2)
+		}
+	})
+
+	t.Run("過去の日時は 400 PAST_SCHEDULE、日時の形式が不正なら 400 INVALID_REQUEST", func(t *testing.T) {
+		e := testutil.NewEnv()
+		h := newHandler(e, e.Members)
+		id, _, _ := seed(t, e, h)
+		s1, b1 := call(t, h, "POST", "/events/"+id+"/announcements", testutil.Admin, `{"scheduledAt":"2026-11-01T09:00:00+09:00"}`)
+		s2, b2 := call(t, h, "POST", "/events/"+id+"/announcements", testutil.Admin, `{"scheduledAt":"あした"}`)
+		if s1 != 400 || errorCode(b1) != "PAST_SCHEDULE" || s2 != 400 || errorCode(b2) != "INVALID_REQUEST" {
+			t.Errorf("400 のはず: %d %v / %d %v", s1, b1, s2, b2)
+		}
+	})
+
+	t.Run("LINE グループが未連携なら 409 GROUP_NOT_LINKED", func(t *testing.T) {
+		e := testutil.NewEnv()
+		h := newHandler(e, e.Members)
+		id, _, _ := seed(t, e, h)
+		e.LineGroups[testutil.CircleID] = false
+		status, b := call(t, h, "POST", "/events/"+id+"/announcements", testutil.Admin, at)
+		if status != 409 || errorCode(b) != "GROUP_NOT_LINKED" {
+			t.Errorf("409 GROUP_NOT_LINKED のはず: %d %v", status, b)
+		}
+	})
+
+	t.Run("日時を変えられ(204)、取り消せる(204)。取り消し後の変更・取り消しは 409 NOT_SCHEDULED", func(t *testing.T) {
+		e := testutil.NewEnv()
+		h := newHandler(e, e.Members)
+		id, _, _ := seed(t, e, h)
+		_, created := call(t, h, "POST", "/events/"+id+"/announcements", testutil.Admin, at)
+		aid, _ := created["id"].(string)
+		if s, b := call(t, h, "PUT", "/announcements/"+aid, testutil.Admin, `{"scheduledAt":"2026-12-25T09:00:00+09:00"}`); s != 204 {
+			t.Fatalf("変更は 204 のはず: %d %v", s, b)
+		}
+		if s, b := call(t, h, "POST", "/announcements/"+aid+"/cancellation", testutil.Admin, ""); s != 204 {
+			t.Fatalf("取り消しは 204 のはず: %d %v", s, b)
+		}
+		s1, b1 := call(t, h, "PUT", "/announcements/"+aid, testutil.Admin, at)
+		s2, b2 := call(t, h, "POST", "/announcements/"+aid+"/cancellation", testutil.Admin, "")
+		if s1 != 409 || errorCode(b1) != "NOT_SCHEDULED" || s2 != 409 || errorCode(b2) != "NOT_SCHEDULED" {
+			t.Errorf("409 のはず: %d %v / %d %v", s1, b1, s2, b2)
+		}
+	})
+
+	t.Run("管理者以外は、変更も取り消しもできない(403)", func(t *testing.T) {
+		e := testutil.NewEnv()
+		h := newHandler(e, e.Members)
+		id, _, _ := seed(t, e, h)
+		_, created := call(t, h, "POST", "/events/"+id+"/announcements", testutil.Admin, at)
+		aid, _ := created["id"].(string)
+		s1, _ := call(t, h, "PUT", "/announcements/"+aid, testutil.Member1, at)
+		s2, _ := call(t, h, "POST", "/announcements/"+aid+"/cancellation", testutil.Member1, "")
+		if s1 != 403 || s2 != 403 {
+			t.Errorf("403 のはず: %d / %d", s1, s2)
 		}
 	})
 }

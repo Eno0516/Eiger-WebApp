@@ -41,6 +41,14 @@ type MemberNames interface {
 	DisplayNames(ctx context.Context, memberIDs []string) (map[string]string, error)
 }
 
+// LineGroups は、サークルの LINE グループが連携済みかを答える。連携は本体が持つ。
+type LineGroups = port.LineGroups
+
+// noLineGroups は、LINE グループを引く手段が渡されなかったときの代わり。
+type noLineGroups struct{}
+
+func (noLineGroups) IsLinked(context.Context, string) (bool, error) { return false, nil }
+
 // Messenger は、メンバー本人にメッセージを送る。参加可になった人に、LINE グループの URL を届けるのに使う。
 // 文面はミニアプリが作り、宛先(LINE など)の解決と送信は本体が持つ。通知は付随で、失敗しても決定は成功のまま。
 type Messenger = port.Messenger
@@ -50,6 +58,8 @@ type Deps struct {
 	Members  MemberDirectory
 	Identity Identity
 	Names    MemberNames
+	// LineGroups は、サークルの LINE グループが連携済みかを答える。nil の場合は、どのサークルも未連携として扱う(告知の予約はできない)。
+	LineGroups LineGroups
 	// Messenger が nil の場合、参加可になっても通知は送らない。
 	Messenger Messenger
 	// DB が nil の場合は、memory(再起動で消える)で動く。開発・デモ用。
@@ -75,37 +85,48 @@ func NewHandler(deps Deps) http.Handler {
 		defaults       repository.DefaultQuestionRepository
 		questions      repository.EventQuestionRepository
 		participations repository.ParticipationRepository
+		announcements  repository.AnnouncementRepository
 	)
 	if deps.DB != nil {
 		events = postgres.NewEventRepository(deps.DB)
 		defaults = postgres.NewDefaultQuestionRepository(deps.DB)
 		questions = postgres.NewEventQuestionRepository(deps.DB)
 		participations = postgres.NewParticipationRepository(deps.DB)
+		announcements = postgres.NewAnnouncementRepository(deps.DB)
 	} else {
 		events = memory.NewEventRepository()
 		defaults = memory.NewDefaultQuestionRepository()
 		questions = memory.NewEventQuestionRepository()
 		participations = memory.NewParticipationRepository()
+		announcements = memory.NewAnnouncementRepository()
 	}
 	var names MemberNames = noNames{}
 	if deps.Names != nil {
 		names = deps.Names
 	}
+	var groups LineGroups = noLineGroups{}
+	if deps.LineGroups != nil {
+		groups = deps.LineGroups
+	}
 	clock := system.Clock{}
 	ids := system.RandomID{}
 
 	return httphandler.New(httphandler.UseCases{
-		Create:               eventusecase.NewCreate(events, defaults, questions, deps.Members, clock, ids),
-		List:                 eventusecase.NewList(events, deps.Members),
-		Get:                  eventusecase.NewGet(events, questions, participations, deps.Members, names),
-		SetDefaultQuestions:  eventusecase.NewSetDefaultQuestions(defaults, deps.Members),
-		ListDefaultQuestions: eventusecase.NewListDefaultQuestions(defaults, deps.Members),
-		SetQuestions:         eventusecase.NewSetQuestions(events, questions, participations, deps.Members, ids),
-		ListQuestions:        eventusecase.NewListQuestions(events, questions, deps.Members),
-		Apply:                eventusecase.NewApply(events, questions, participations, deps.Members, clock),
-		UpdateAnswers:        eventusecase.NewUpdateAnswers(events, questions, participations, deps.Members, clock),
-		Confirm:              eventusecase.NewConfirm(events, deps.Members, clock),
-		ListParticipants:     eventusecase.NewListParticipants(events, participations, deps.Members, names),
-		DecideParticipants:   eventusecase.NewDecideParticipants(events, participations, deps.Members, clock, deps.Messenger),
+		Create:                 eventusecase.NewCreate(events, defaults, questions, deps.Members, clock, ids),
+		List:                   eventusecase.NewList(events, deps.Members),
+		Get:                    eventusecase.NewGet(events, questions, participations, deps.Members, names),
+		SetDefaultQuestions:    eventusecase.NewSetDefaultQuestions(defaults, deps.Members),
+		ListDefaultQuestions:   eventusecase.NewListDefaultQuestions(defaults, deps.Members),
+		SetQuestions:           eventusecase.NewSetQuestions(events, questions, participations, deps.Members, ids),
+		ListQuestions:          eventusecase.NewListQuestions(events, questions, deps.Members),
+		Apply:                  eventusecase.NewApply(events, questions, participations, deps.Members, clock),
+		UpdateAnswers:          eventusecase.NewUpdateAnswers(events, questions, participations, deps.Members, clock),
+		Confirm:                eventusecase.NewConfirm(events, deps.Members, clock),
+		ListParticipants:       eventusecase.NewListParticipants(events, participations, deps.Members, names),
+		DecideParticipants:     eventusecase.NewDecideParticipants(events, participations, deps.Members, clock, deps.Messenger),
+		ScheduleAnnouncement:   eventusecase.NewScheduleAnnouncement(events, announcements, groups, deps.Members, clock, ids),
+		RescheduleAnnouncement: eventusecase.NewRescheduleAnnouncement(events, announcements, deps.Members, clock),
+		CancelAnnouncement:     eventusecase.NewCancelAnnouncement(events, announcements, deps.Members, clock),
+		ListAnnouncements:      eventusecase.NewListAnnouncements(events, announcements, groups, deps.Members),
 	}, deps.Identity)
 }

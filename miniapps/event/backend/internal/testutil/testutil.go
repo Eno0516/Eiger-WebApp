@@ -109,6 +109,8 @@ type Env struct {
 	Applications     *FakeApplications
 	Participations   *memory.ParticipationRepository
 	Nicknames        FakeNicknames
+	Announcements    *memory.AnnouncementRepository
+	LineGroups       FakeLineGroups
 	Messenger        *FakeMessenger
 	Clock            FixedClock
 	IDs              *SeqID
@@ -126,8 +128,17 @@ func NewEnv() *Env {
 		Applications:     NewApplications(),
 		Participations:   memory.NewParticipationRepository(),
 		Nicknames:        FakeNicknames{Admin: "かんり", Member1: "めんばー"},
+		Announcements:    memory.NewAnnouncementRepository(),
+		LineGroups:       FakeLineGroups{CircleID: true},
 		Messenger:        &FakeMessenger{},
 		Clock:            FixedClock{T: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)},
 		IDs:              &SeqID{},
 	}
+}
+
+// FakeLineGroups は、LINE グループを連携済みのサークルの fake。
+type FakeLineGroups map[string]bool
+
+func (g FakeLineGroups) IsLinked(_ context.Context, circleID string) (bool, error) {
+	return g[circleID], nil
 }

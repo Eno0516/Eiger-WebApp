@@ -4,11 +4,13 @@ import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 
 import {
+  AnnouncementPanel,
   ConfirmedMembers,
   ConfirmEventPanel,
   ParticipantTable,
   QuestionsEditor,
   QuestionsView,
+  useAnnouncements,
   useConfirmEvent,
   useEventQuestions,
   useEventView,
@@ -25,6 +27,7 @@ export function EventManagePage({ eventId, client }: Props) {
   const qs = useEventQuestions(eventId, client)
   const eventView = useEventView(eventId, client)
   const confirmation = useConfirmEvent(eventId, client)
+  const announcements = useAnnouncements(eventId, client)
   const [selected, setSelected] = useState<string[]>([])
 
   const participants = list.participants
@@ -58,6 +61,23 @@ export function EventManagePage({ eventId, client }: Props) {
           isConfirming={confirmation.isConfirming}
           error={confirmation.error}
           onConfirm={() => void confirmEvent()}
+        />
+      )}
+
+
+      <Typography variant="h6" component="h2">
+        LINE グループへの告知
+      </Typography>
+      {announcements.loadError && <Alert severity="error">{announcements.loadError}</Alert>}
+      {announcements.data && (
+        <AnnouncementPanel
+          groupLinked={announcements.data.groupLinked}
+          announcements={announcements.data.announcements}
+          isBusy={announcements.isBusy}
+          error={announcements.actionError}
+          onSchedule={announcements.schedule}
+          onReschedule={announcements.reschedule}
+          onCancel={(id) => void announcements.cancel(id)}
         />
       )}
 
