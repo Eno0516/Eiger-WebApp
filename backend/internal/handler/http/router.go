@@ -29,7 +29,6 @@ type Mount struct {
 func NewRouter(
 	userServer gen.ServerInterface,
 	circleMemberRepo domainrepo.CircleMemberRepository,
-	eventRepo domainrepo.EventRepository,
 	jwtGen *jwtpkg.Generator,
 	blacklist domainrepo.TokenBlacklistRepository,
 	requireRegistered func(http.Handler) http.Handler,
@@ -83,12 +82,6 @@ func NewRouter(
 			r.Get("/me/circles", apiWrapper.ListMyCircles)
 			r.Post("/circles/{id}/apply", apiWrapper.ApplyCircle)
 
-			// イベント一覧・参加申請・自分のステータス・確定メンバー（403なし）
-			r.Get("/circles/{circleId}/events", apiWrapper.ListEvents)
-			r.Post("/events/{id}/apply", apiWrapper.ApplyEvent)
-			r.Get("/events/{id}/my-status", apiWrapper.GetMyEventParticipation)
-			r.Get("/events/{id}/confirmed-members", apiWrapper.ListConfirmedMembers)
-
 			// ユーザー情報
 			r.Get("/users", apiWrapper.ListUsers)
 			r.Patch("/users/{id}/display-name", apiWrapper.UpdateDisplayName)
@@ -132,24 +125,6 @@ func NewRouter(
 			})
 		})
 
-		// イベント作成: circleId=circleID, system_admin または circle_admin
-		r.Group(func(r chi.Router) {
-			r.Use(middleware.JWTAuth(jwtGen, blacklist))
-			r.Use(middleware.RequireSystemAdminOrCircleAdminByParam(circleMemberRepo, "circleId"))
-
-			r.Post("/circles/{circleId}/events", apiWrapper.CreateEvent)
-		})
-
-		// イベント管理: id=eventID, system_admin または circle_admin（CircleIDをイベントから解決）
-		r.Group(func(r chi.Router) {
-			r.Use(middleware.JWTAuth(jwtGen, blacklist))
-			r.Use(middleware.RequireSystemAdminOrCircleAdminForEvent(eventRepo, circleMemberRepo))
-
-			r.Get("/events/{id}/participants", apiWrapper.ListEventParticipants)
-			r.Put("/events/{id}/participants", apiWrapper.BulkUpdateParticipants)
-			r.Patch("/events/{id}/participants/{userId}", apiWrapper.UpdateParticipantStatus)
-			r.Post("/events/{id}/confirm", apiWrapper.ConfirmEvent)
-		})
 	})
 
 	return r

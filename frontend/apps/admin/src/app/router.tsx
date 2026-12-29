@@ -3,8 +3,6 @@ import { AdminLayout } from '@app/layouts/AdminLayout'
 import { CirclesPage } from '../pages/CirclesPage'
 import { CircleDetailPage } from '../pages/CircleDetailPage'
 import { CircleMembersPage } from '../pages/CircleMembersPage'
-import { EventsPage } from '../pages/EventsPage'
-import { EventDetailPage } from '../pages/EventDetailPage'
 
 export function AppRouter() {
   return (
@@ -21,9 +19,6 @@ export function AppRouter() {
         <Route path="/admin/circles/:id" element={<CircleDetailPage />}>
           <Route index element={<Navigate to="members" replace />} />
           <Route path="members" element={<CircleMembersPage />} />
-          <Route path="events" element={<EventsPage />} />
-          <Route path="events/new" element={<div>イベント作成（未実装）</div>} />
-          <Route path="events/:eventId" element={<EventDetailPage />} />
         </Route>
       </Routes>
     </BrowserRouter>

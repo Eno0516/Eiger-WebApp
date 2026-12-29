@@ -21,7 +21,6 @@ import (
 	"github.com/enoro/eiger-webapp/backend/internal/repository/memory"
 	authuc "github.com/enoro/eiger-webapp/backend/internal/usecase/auth"
 	circleuc "github.com/enoro/eiger-webapp/backend/internal/usecase/circle"
-	eventuc "github.com/enoro/eiger-webapp/backend/internal/usecase/event"
 	userusecase "github.com/enoro/eiger-webapp/backend/internal/usecase/user"
 	jwtpkg "github.com/enoro/eiger-webapp/backend/pkg/jwt"
 )
@@ -149,39 +148,9 @@ func newTestServer(t *testing.T, cfg apiTestConfig) *httptest.Server {
 		getCircleMembersUC, approveMemberUC, updateMemberRoleUC,
 	)
 
-	// event handler
-	var createEventUC *eventuc.CreateEventUseCase
-	if cfg.eventRepo != nil {
-		createEventUC = eventuc.NewCreateEventUseCase(cfg.eventRepo)
-	}
-	var listEventsUC *eventuc.ListEventsUseCase
-	if cfg.eventRepo != nil {
-		listEventsUC = eventuc.NewListEventsUseCase(cfg.eventRepo)
-	}
-	var applyEventUC *eventuc.ApplyEventUseCase
-	if cfg.eventRepo != nil && cfg.eventParticipantRepo != nil {
-		applyEventUC = eventuc.NewApplyEventUseCase(cfg.eventRepo, cfg.eventParticipantRepo)
-	}
-	var updateStatusUC *eventuc.UpdateParticipantStatusUseCase
-	if cfg.eventParticipantRepo != nil {
-		updateStatusUC = eventuc.NewUpdateParticipantStatusUseCase(cfg.eventParticipantRepo)
-	}
-	var bulkUpdateUC *eventuc.BulkUpdateParticipantsUseCase
-	if cfg.eventParticipantRepo != nil {
-		bulkUpdateUC = eventuc.NewBulkUpdateParticipantsUseCase(cfg.eventParticipantRepo)
-	}
-	var confirmEventUC *eventuc.ConfirmEventUseCase
-	if cfg.eventRepo != nil && cfg.eventParticipantRepo != nil {
-		confirmEventUC = eventuc.NewConfirmEventUseCase(cfg.eventRepo, cfg.eventParticipantRepo)
-	}
-	eventController := controller.NewEventController(
-		cfg.eventRepo, cfg.eventParticipantRepo,
-		createEventUC, listEventsUC, applyEventUC,
-		updateStatusUC, bulkUpdateUC, confirmEventUC,
-	)
 
 	// ── Generated server (OpenAPI strict handler) ──────────────────────────────
-	server := controller.NewServer(getUserUC, updateDisplayNameUC, lineVerifyUC, getOrCreateUC, issueTokenUC, registerUC, logoutUC, circleController, eventController, log)
+	server := controller.NewServer(getUserUC, updateDisplayNameUC, lineVerifyUC, getOrCreateUC, issueTokenUC, registerUC, logoutUC, circleController, log)
 	userServer := gen.NewStrictHandlerWithOptions(server, nil, gen.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  controller.RequestErrorHandler,
 		ResponseErrorHandlerFunc: controller.ResponseErrorHandler,
@@ -192,7 +161,7 @@ func newTestServer(t *testing.T, cfg apiTestConfig) *httptest.Server {
 		requireRegistered = middleware.RequireRegistered(cfg.userRepo, cfg.userProfileRepo)
 	}
 	router := httphandler.NewRouter(
-		userServer, cfg.circleMemberRepo, cfg.eventRepo, jwtGen, tokenBlacklist, requireRegistered, log,
+		userServer, cfg.circleMemberRepo, jwtGen, tokenBlacklist, requireRegistered, log,
 	)
 	return httptest.NewServer(router)
 }

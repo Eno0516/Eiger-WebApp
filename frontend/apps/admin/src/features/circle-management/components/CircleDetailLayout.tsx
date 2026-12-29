@@ -27,11 +27,6 @@ export function CircleDetailLayout() {
               メンバー管理
             </NavLink>
           </li>
-          <li>
-            <NavLink to={`/admin/circles/${circleId}/events`} style={navLinkStyle}>
-              イベント管理
-            </NavLink>
-          </li>
         </ul>
       </nav>
       <main style={{ flex: 1, padding: '2rem' }}>

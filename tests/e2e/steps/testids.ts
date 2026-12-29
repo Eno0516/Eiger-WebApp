@@ -10,14 +10,6 @@ export const TID = {
   homePage: 'home-page', // ✅ pages/HomePage.tsx
   signUpPage: 'sign-up-page', // ✅ pages/SignUpPage.tsx
 
-  // user: イベント詳細（features/event/components/EventPage.tsx）
-  eventPage: 'event-page', // ✅
-  eventApplyFormButton: 'event-apply-form-button', // ✅「フォームに回答する」
-  eventStatusApplied: 'event-status-applied', // ✅「審査中」
-  eventStatusRejected: 'event-status-rejected', // ✅「今回は参加できません」
-  eventConfirmedMembers: 'event-confirmed-members', // ✅ 参加メンバー一覧
-  eventLineGroupLink: 'event-line-group-link', // ✅ LINE グループへのリンク
-
   // admin: サークル（features/circle-management/components/）
   circleCreateButton: 'circle-create-button', // ✅ CircleList「＋サークル作成」
   circleForm: 'circle-form', // ✅ CreateCircleForm
