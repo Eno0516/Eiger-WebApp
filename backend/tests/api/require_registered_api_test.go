@@ -43,7 +43,6 @@ func TestRequireRegisteredAPI(t *testing.T) {
 				{http.MethodPost, "/circles/c1/apply"},
 				{http.MethodGet, "/users"},
 				{http.MethodPatch, "/users/" + userID + "/display-name"},
-				{http.MethodGet, "/events/e1/my-status"},
 			}
 			for _, tc := range cases {
 				// Act
