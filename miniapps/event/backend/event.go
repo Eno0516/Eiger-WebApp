@@ -97,5 +97,7 @@ func NewHandler(deps Deps) http.Handler {
 		ListQuestions:        eventusecase.NewListQuestions(events, questions, deps.Members),
 		Apply:                eventusecase.NewApply(events, questions, participations, deps.Members, clock),
 		UpdateAnswers:        eventusecase.NewUpdateAnswers(events, questions, participations, deps.Members, clock),
+		ListParticipants:     eventusecase.NewListParticipants(events, participations, deps.Members, names),
+		DecideParticipants:   eventusecase.NewDecideParticipants(events, participations, deps.Members, clock),
 	}, deps.Identity)
 }

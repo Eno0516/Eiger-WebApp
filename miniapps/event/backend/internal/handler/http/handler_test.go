@@ -44,6 +44,8 @@ func newHandler(e *testutil.Env, dir membership.Directory) http.Handler {
 		ListQuestions:        event.NewListQuestions(e.Events, e.EventQuestions, dir),
 		Apply:                event.NewApply(e.Events, e.EventQuestions, e.Participations, dir, e.Clock),
 		UpdateAnswers:        event.NewUpdateAnswers(e.Events, e.EventQuestions, e.Participations, dir, e.Clock),
+		ListParticipants:     event.NewListParticipants(e.Events, e.Participations, dir, e.Nicknames),
+		DecideParticipants:   event.NewDecideParticipants(e.Events, e.Participations, dir, e.Clock),
 	}, headerIdentity{})
 }
 
@@ -353,4 +355,82 @@ func TestInternalError_内部の詳細をレスポンスに出さない(t *testi
 	if rec.Code != 500 || strings.Contains(rec.Body.String(), "secret-detail") || !strings.Contains(rec.Body.String(), "INTERNAL") {
 		t.Errorf("500 INTERNAL で、詳細を含まないはず: %d %s", rec.Code, rec.Body.String())
 	}
+}
+
+func TestParticipants(t *testing.T) {
+	setup := func(t *testing.T) (http.Handler, string) {
+		e := testutil.NewEnv()
+		e.Members.AddMember(testutil.CircleID, "member-2")
+		e.Nicknames["member-2"] = "つぎのひと"
+		h := newHandler(e, e.Members)
+		id, _, rental := seed(t, e, h)
+		apply := `{"answers":{"` + rental + `":["あり"]}}`
+		call(t, h, "POST", "/events/"+id+"/application", testutil.Member1, apply)
+		call(t, h, "POST", "/events/"+id+"/application", "member-2", apply)
+		return h, id
+	}
+
+	t.Run("管理者は、申込者を、あだ名・状態・回答つきで見られる", func(t *testing.T) {
+		h, id := setup(t)
+		status, b := call(t, h, "GET", "/events/"+id+"/participants", testutil.Admin, "")
+		list, _ := b["participants"].([]any)
+		if status != 200 || len(list) != 2 {
+			t.Fatalf("2 人のはず: %d %v", status, b)
+		}
+		first, _ := list[0].(map[string]any)
+		if first["userId"] != testutil.Member1 || first["nickname"] != "めんばー" || first["status"] != "applied" || first["appliedAt"] == nil {
+			t.Errorf("1 人目の内容: %v", first)
+		}
+		if answers, _ := first["answers"].(map[string]any); len(answers) != 1 {
+			t.Errorf("回答が付くはず: %v", first["answers"])
+		}
+	})
+
+	t.Run("管理者以外は、申込者を見られず(403)、決められない(403)", func(t *testing.T) {
+		h, id := setup(t)
+		status, b := call(t, h, "GET", "/events/"+id+"/participants", testutil.Member1, "")
+		if status != 403 || errorCode(b) != "NOT_ADMIN" {
+			t.Errorf("403 NOT_ADMIN のはず: %d %v", status, b)
+		}
+		status, b = call(t, h, "PUT", "/events/"+id+"/participants/status", testutil.Member1, `{"userIds":["member-1"],"status":"confirmed"}`)
+		if status != 403 || errorCode(b) != "NOT_ADMIN" {
+			t.Errorf("403 NOT_ADMIN のはず: %d %v", status, b)
+		}
+	})
+
+	t.Run("管理者は、複数人を一度に参加可にでき(204)、本人のページに反映される", func(t *testing.T) {
+		h, id := setup(t)
+		status, b := call(t, h, "PUT", "/events/"+id+"/participants/status", testutil.Admin, `{"userIds":["member-1","member-2"],"status":"confirmed"}`)
+		if status != 204 {
+			t.Fatalf("204 のはず: %d %v", status, b)
+		}
+		_, v := call(t, h, "GET", "/events/"+id, testutil.Member1, "")
+		if v["state"] != "confirmed" || v["participant"] == nil {
+			t.Errorf("参加可になるはず: %v", v)
+		}
+	})
+
+	t.Run("申し込んでいない人が混ざると 404 で、誰も変わらない", func(t *testing.T) {
+		h, id := setup(t)
+		status, b := call(t, h, "PUT", "/events/"+id+"/participants/status", testutil.Admin, `{"userIds":["member-1","nobody"],"status":"confirmed"}`)
+		if status != 404 || errorCode(b) != "NOT_FOUND" {
+			t.Errorf("404 NOT_FOUND のはず: %d %v", status, b)
+		}
+		_, v := call(t, h, "GET", "/events/"+id, testutil.Member1, "")
+		if v["state"] != "applied" {
+			t.Errorf("member-1 は変わらないはず: %v", v["state"])
+		}
+	})
+
+	t.Run("状態が不正なら 400、対象が空でも 400", func(t *testing.T) {
+		h, id := setup(t)
+		status, b := call(t, h, "PUT", "/events/"+id+"/participants/status", testutil.Admin, `{"userIds":["member-1"],"status":"applied"}`)
+		if status != 400 || errorCode(b) != "INVALID_STATUS" {
+			t.Errorf("400 INVALID_STATUS のはず: %d %v", status, b)
+		}
+		status, b = call(t, h, "PUT", "/events/"+id+"/participants/status", testutil.Admin, `{"userIds":[],"status":"confirmed"}`)
+		if status != 400 || errorCode(b) != "NO_TARGETS" {
+			t.Errorf("400 NO_TARGETS のはず: %d %v", status, b)
+		}
+	})
 }

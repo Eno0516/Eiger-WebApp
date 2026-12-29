@@ -28,6 +28,8 @@ type UseCases struct {
 	ListQuestions        *event.ListQuestionsUseCase
 	Apply                *event.ApplyUseCase
 	UpdateAnswers        *event.UpdateAnswersUseCase
+	ListParticipants     *event.ListParticipantsUseCase
+	DecideParticipants   *event.DecideParticipantsUseCase
 }
 
 type handler struct {
@@ -48,6 +50,8 @@ func New(uc UseCases, id Identity) http.Handler {
 	mux.HandleFunc("PUT /events/{eventID}/questions", h.authed(h.setQuestions))
 	mux.HandleFunc("POST /events/{eventID}/application", h.authed(h.apply))
 	mux.HandleFunc("PUT /events/{eventID}/application", h.authed(h.updateAnswers))
+	mux.HandleFunc("GET /events/{eventID}/participants", h.authed(h.listParticipants))
+	mux.HandleFunc("PUT /events/{eventID}/participants/status", h.authed(h.decideParticipants))
 	return mux
 }
 
@@ -194,6 +198,33 @@ func (h *handler) updateAnswers(w http.ResponseWriter, r *http.Request, memberID
 		return
 	}
 	err := h.uc.UpdateAnswers.Execute(r.Context(), event.UpdateAnswersInput{EventID: r.PathValue("eventID"), MemberID: memberID, Answers: req.Answers})
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *handler) listParticipants(w http.ResponseWriter, r *http.Request, memberID string) {
+	list, err := h.uc.ListParticipants.Execute(r.Context(), event.ListParticipantsInput{EventID: r.PathValue("eventID"), MemberID: memberID})
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"participants": toParticipantsJSON(list)})
+}
+
+func (h *handler) decideParticipants(w http.ResponseWriter, r *http.Request, memberID string) {
+	var req struct {
+		UserIDs []string `json:"userIds"`
+		Status  string   `json:"status"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	err := h.uc.DecideParticipants.Execute(r.Context(), event.DecideParticipantsInput{
+		EventID: r.PathValue("eventID"), MemberID: memberID, UserIDs: req.UserIDs, Status: entity.ParticipationStatus(req.Status),
+	})
 	if err != nil {
 		writeError(w, r, err)
 		return

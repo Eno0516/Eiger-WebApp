@@ -138,3 +138,25 @@ func parseDate(s string) (time.Time, error) {
 	}
 	return time.Parse(dateLayout, s)
 }
+
+type participantSummaryJSON struct {
+	UserID    string              `json:"userId"`
+	Nickname  string              `json:"nickname"`
+	Status    string              `json:"status"`
+	Answers   map[string][]string `json:"answers"`
+	AppliedAt string              `json:"appliedAt"`
+}
+
+func toParticipantsJSON(list []event.ParticipantSummary) []participantSummaryJSON {
+	out := make([]participantSummaryJSON, 0, len(list))
+	for _, p := range list {
+		answers := p.Answers
+		if answers == nil {
+			answers = map[string][]string{}
+		}
+		out = append(out, participantSummaryJSON{
+			UserID: p.UserID, Nickname: p.Nickname, Status: string(p.Status), Answers: answers, AppliedAt: p.AppliedAt.UTC().Format(time.RFC3339),
+		})
+	}
+	return out
+}

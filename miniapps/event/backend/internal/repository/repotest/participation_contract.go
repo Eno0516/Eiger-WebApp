@@ -154,4 +154,52 @@ func RunParticipationRepositoryContract(t *testing.T, newRepo func(t *testing.T)
 			t.Errorf("e1 だけ true のはず: %v, %v", has1, has2)
 		}
 	})
+
+	t.Run("複数人の状態を一度に変え、回答と申込日時は変わらない", func(t *testing.T) {
+		repo, seed := newRepo(t)
+		seed("e1")
+		_ = repo.Create(ctx, apply("e1", "u1", t0))
+		_ = repo.Create(ctx, apply("e1", "u2", t0))
+		_ = repo.Create(ctx, apply("e1", "u3", t0))
+		later := t0.Add(time.Hour)
+		if err := repo.UpdateStatuses(ctx, "e1", []string{"u1", "u2"}, entity.StatusConfirmed, later); err != nil {
+			t.Fatal(err)
+		}
+		u1, _ := repo.Find(ctx, "e1", "u1")
+		u3, _ := repo.Find(ctx, "e1", "u3")
+		if u1.Status != entity.StatusConfirmed || !u1.UpdatedAt.Equal(later) || !u1.CreatedAt.Equal(t0) ||
+			!reflect.DeepEqual(u1.Answers, apply("e1", "u1", t0).Answers) {
+			t.Errorf("u1 の状態だけが変わるはず: %+v", u1)
+		}
+		if u3.Status != entity.StatusApplied || !u3.UpdatedAt.Equal(t0) {
+			t.Errorf("u3 は変わらないはず: %+v", u3)
+		}
+	})
+
+	t.Run("状態の変更は、別のイベントの同じ人に影響しない", func(t *testing.T) {
+		repo, seed := newRepo(t)
+		seed("e1")
+		seed("e2")
+		_ = repo.Create(ctx, apply("e1", "u1", t0))
+		_ = repo.Create(ctx, apply("e2", "u1", t0))
+		_ = repo.UpdateStatuses(ctx, "e1", []string{"u1"}, entity.StatusRejected, t0)
+		other, _ := repo.Find(ctx, "e2", "u1")
+		if other.Status != entity.StatusApplied {
+			t.Errorf("e2 は変わらないはず: %+v", other)
+		}
+	})
+
+	t.Run("対象に申し込んでいない人が 1 人でもいれば、ErrNotFound で、誰も変えない", func(t *testing.T) {
+		repo, seed := newRepo(t)
+		seed("e1")
+		_ = repo.Create(ctx, apply("e1", "u1", t0))
+		err := repo.UpdateStatuses(ctx, "e1", []string{"u1", "nobody"}, entity.StatusConfirmed, t0.Add(time.Hour))
+		if !errors.Is(err, domain.ErrNotFound) {
+			t.Errorf("ErrNotFound のはず: %v", err)
+		}
+		got, _ := repo.Find(ctx, "e1", "u1")
+		if got.Status != entity.StatusApplied {
+			t.Errorf("u1 も変わってはいけない: %+v", got)
+		}
+	})
 }

@@ -29,6 +29,8 @@ var errorTable = []struct {
 	{domain.ErrUnknownQuestion, http.StatusBadRequest, "UNKNOWN_QUESTION"},
 	{domain.ErrAnswerRequired, http.StatusBadRequest, "ANSWER_REQUIRED"},
 	{domain.ErrInvalidAnswer, http.StatusBadRequest, "INVALID_ANSWER"},
+	{domain.ErrInvalidStatus, http.StatusBadRequest, "INVALID_STATUS"},
+	{domain.ErrNoTargets, http.StatusBadRequest, "NO_TARGETS"},
 	{domain.ErrQuestionsLocked, http.StatusConflict, "QUESTIONS_LOCKED"},
 	{domain.ErrQuestionsChanged, http.StatusConflict, "QUESTIONS_CHANGED"},
 	{domain.ErrAlreadyApplied, http.StatusConflict, "ALREADY_APPLIED"},
