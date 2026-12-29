@@ -51,7 +51,7 @@ func TestRequireCircleAdmin_DB障害(t *testing.T) {
 		{"メンバーでない人は 403", middleware.RequireCircleAdmin(members), http.StatusForbidden},
 		{"メンバーの確認で DB が失敗すると 500", middleware.RequireCircleAdmin(brokenMembers{}), http.StatusInternalServerError},
 		{"サークル指定の確認で DB が失敗すると 500", middleware.RequireSystemAdminOrCircleAdminByParam(brokenMembers{}, "circleId"), http.StatusInternalServerError},
-		{"存在しないイベントは 403", middleware.RequireSystemAdminOrCircleAdminForEvent(memory.NewEventRepository(), members), http.StatusForbidden},
+		{"存在しないイベントは 404", middleware.RequireSystemAdminOrCircleAdminForEvent(memory.NewEventRepository(), members), http.StatusNotFound},
 		{"イベントの取得で DB が失敗すると 500", middleware.RequireSystemAdminOrCircleAdminForEvent(brokenEvents{}, members), http.StatusInternalServerError},
 	}
 	for _, tc := range cases {
