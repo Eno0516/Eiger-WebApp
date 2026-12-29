@@ -176,38 +176,6 @@ func RequireSystemAdminOrCircleAdmin(repo domainrepo.CircleMemberRepository) fun
 	return RequireSystemAdminOrCircleAdminByParam(repo, "id")
 }
 
-// RequireSystemAdminOrCircleAdminForEvent は system_admin、または
-// URLパラメータ "id"（イベントID）を eventRepo.FindByID で解決した CircleID に対する
-// circle_admin のみ通すミドルウェア。イベントが存在しない場合は他ルートと同様に
-// 403 を返す（存在有無を一般ユーザーに開示しない）。
-func RequireSystemAdminOrCircleAdminForEvent(eventRepo domainrepo.EventRepository, circleMemberRepo domainrepo.CircleMemberRepository) func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			claims, ok := ClaimsFromContext(r.Context())
-			if !ok {
-				writeUnauthorized(w)
-				return
-			}
-			if claims.IsSystemAdmin {
-				next.ServeHTTP(w, r)
-				return
-			}
-			eventID := chi.URLParam(r, "id")
-			ev, err := eventRepo.FindByID(r.Context(), eventID)
-			if err != nil {
-				writeForbidden(w)
-				return
-			}
-			member, err := circleMemberRepo.FindByCircleAndUser(r.Context(), ev.CircleID, claims.UserID)
-			if err != nil || member.Role != entity.CircleRoleAdmin {
-				writeForbidden(w)
-				return
-			}
-			next.ServeHTTP(w, r)
-		})
-	}
-}
-
 // ClaimsFromContext は context から JWT Claims を取り出すヘルパー。
 func ClaimsFromContext(ctx context.Context) (*jwt.Claims, bool) {
 	claims, ok := ctx.Value(ClaimsKey).(*jwt.Claims)

@@ -19,16 +19,11 @@ export type E2EUser =
   | 'circle_admin' // ctx.circleId のサークルの管理者
   | 'system_admin' // システム管理者（サークルの作成などができる）
 
-export type ParticipantStatus = 'applied' | 'confirmed' | 'rejected'
-
 type Seed = {
   user: (kind: E2EUser) => Promise<{ userId: string }>
   circle: () => Promise<{ circleId: string }>
   circleMember: (circleId: string, userId: string, role: 'visitor' | 'member' | 'admin') => Promise<void>
   event: (circleId: string) => Promise<{ eventId: string }>
-  participant: (eventId: string, userId: string, status: ParticipantStatus) => Promise<void>
-  /** イベントを確定済みにする（confirmed_at を入れる） */
-  confirmEvent: (eventId: string) => Promise<void>
 }
 
 type Fixtures = {
@@ -127,27 +122,19 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
           role,
         ])
       },
+      // イベントミニアプリ(miniapps/event)の表に入れる。ID はミニアプリと同じく、推測されにくい文字列。
       event: async (circleId) => {
         const row = await one(
-          `INSERT INTO events (circle_id, title, date, description, liff_url, line_group_url)
-           VALUES ($1, $2, CURRENT_DATE + 7, $3, $4, $5) RETURNING id`,
-          [circleId, 'E2E イベント', 'E2E テスト用のイベント', 'https://example.com/e2e-form', 'https://line.me/R/ti/g/e2e'],
+          `INSERT INTO event_events (id, circle_id, title, date, description)
+           VALUES (gen_random_uuid()::text, $1, $2, CURRENT_DATE + 7, $3) RETURNING id`,
+          [circleId, 'E2E イベント', 'E2E テスト用のイベント'],
         )
         return { eventId: row.id }
-      },
-      participant: async (eventId, userId, status) => {
-        await db.query(`INSERT INTO event_participants (event_id, user_id, status) VALUES ($1, $2, $3)`, [
-          eventId,
-          userId,
-          status,
-        ])
-      },
-      confirmEvent: async (eventId) => {
-        await db.query(`UPDATE events SET confirmed_at = now() WHERE id = $1`, [eventId])
       },
     })
 
     // 画面から作ったサークル（名前が "E2E " で始まる）もあわせて消す
+    await db.query(`DELETE FROM event_events WHERE circle_id = ANY($1::text[])`, [circleIds])
     await db.query(`DELETE FROM circles WHERE id = ANY($1::uuid[]) OR name LIKE 'E2E %'`, [circleIds])
     await db.query(`DELETE FROM users WHERE id = ANY($1::uuid[])`, [userIds])
   },

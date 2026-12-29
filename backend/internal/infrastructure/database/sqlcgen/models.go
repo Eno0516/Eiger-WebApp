@@ -26,28 +26,6 @@ type CircleMember struct {
 	JoinedAt pgtype.Timestamptz
 }
 
-type Event struct {
-	ID           pgtype.UUID
-	CircleID     pgtype.UUID
-	Title        string
-	Date         pgtype.Date
-	Description  string
-	FormID       *pgtype.UUID
-	LiffUrl      string
-	LineGroupUrl string
-	ConfirmedAt  *pgtype.Timestamptz
-	CreatedAt    pgtype.Timestamptz
-	UpdatedAt    pgtype.Timestamptz
-}
-
-type EventParticipant struct {
-	EventID   pgtype.UUID
-	UserID    pgtype.UUID
-	Status    string
-	CreatedAt pgtype.Timestamptz
-	UpdatedAt pgtype.Timestamptz
-}
-
 type User struct {
 	ID            pgtype.UUID
 	LineUserID    string

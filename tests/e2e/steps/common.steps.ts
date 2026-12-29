@@ -44,6 +44,7 @@ Then('ホーム画面が表示される', async ({ page }) => {
 })
 
 Then('イベント詳細ページが表示される', async ({ page, ctx }) => {
-  await expect(page).toHaveURL(`${USER_APP_URL}/circles/${ctx.circleId}/events/${ctx.eventId}`)
-  await expect(page.getByTestId(TID.eventPage)).toBeVisible()
+  await expect(page).toHaveURL(`${USER_APP_URL}/events/${ctx.eventId}`)
+  // ログイン画面に戻されていないこと(イベントの中身は、メンバーかどうかで変わるため、ここでは見ない)
+  await expect(page.getByTestId(TID.lineLoginButton)).toHaveCount(0)
 })

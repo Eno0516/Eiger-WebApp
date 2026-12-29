@@ -26,7 +26,6 @@ import (
 	"github.com/enoro/eiger-webapp/backend/internal/repository/postgres"
 	authuc "github.com/enoro/eiger-webapp/backend/internal/usecase/auth"
 	circleuc "github.com/enoro/eiger-webapp/backend/internal/usecase/circle"
-	eventuc "github.com/enoro/eiger-webapp/backend/internal/usecase/event"
 	useruс "github.com/enoro/eiger-webapp/backend/internal/usecase/user"
 	jwtpkg "github.com/enoro/eiger-webapp/backend/pkg/jwt"
 	"github.com/enoro/eiger-webapp/backend/pkg/lineauth"
@@ -75,8 +74,6 @@ func run() error {
 	circleRepo := postgres.NewCircleRepository(db)
 	circleMemberRepo := postgres.NewCircleMemberRepository(db)
 	circleLineGroupRepo := postgres.NewCircleLineGroupRepository(db)
-	eventRepo := postgres.NewEventRepository(db)
-	eventParticipantRepo := postgres.NewEventParticipantRepository(db)
 
 	// ── Infrastructure ───────────────────────────────────────────────────────
 	lineVerifier := lineauth.NewVerifier(cfg.LineChannelID)
@@ -123,25 +120,12 @@ func run() error {
 	approveMemberUC := circleuc.NewApproveMemberUseCase(circleMemberRepo, circleRepo, userRepo, notifier)
 	updateMemberRoleUC := authuc.NewUpdateCircleMemberRoleUseCase(circleMemberRepo)
 
-	// Event use cases
-	createEventUC := eventuc.NewCreateEventUseCase(eventRepo)
-	listEventsUC := eventuc.NewListEventsUseCase(eventRepo)
-	applyEventUC := eventuc.NewApplyEventUseCase(eventRepo, eventParticipantRepo)
-	updateParticipantStatusUC := eventuc.NewUpdateParticipantStatusUseCase(eventParticipantRepo)
-	bulkUpdateParticipantsUC := eventuc.NewBulkUpdateParticipantsUseCase(eventParticipantRepo)
-	confirmEventUC := eventuc.NewConfirmEventUseCase(eventRepo, eventParticipantRepo)
-
 	// ── Generated server (OpenAPI strict handler) ──────────────────────────────
 	circleController := controller.NewCircleController(
 		listCirclesUC, listMyCirclesUC, createCircleUC, deleteCircleUC, applyCircleUC,
 		getCircleMembersUC, approveMemberUC, updateMemberRoleUC,
 	)
-	eventController := controller.NewEventController(
-		eventRepo, eventParticipantRepo,
-		createEventUC, listEventsUC, applyEventUC,
-		updateParticipantStatusUC, bulkUpdateParticipantsUC, confirmEventUC,
-	)
-	server := controller.NewServer(getUserUC, updateDisplayNameUC, lineVerifyUC, getOrCreateUC, issueTokenUC, registerUC, logoutUC, circleController, eventController, log)
+	server := controller.NewServer(getUserUC, updateDisplayNameUC, lineVerifyUC, getOrCreateUC, issueTokenUC, registerUC, logoutUC, circleController, log)
 	userServer := gen.NewStrictHandlerWithOptions(server, nil, gen.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  controller.RequestErrorHandler,
 		ResponseErrorHandlerFunc: controller.ResponseErrorHandler,
@@ -180,7 +164,7 @@ func run() error {
 
 	// ── Router ───────────────────────────────────────────────────────────────
 	router := httphandler.NewRouter(
-		userServer, circleMemberRepo, eventRepo, jwtGen, tokenBlacklist,
+		userServer, circleMemberRepo, jwtGen, tokenBlacklist,
 		middleware.RequireRegistered(userRepo, userProfileRepo), log, mounts...,
 	)
 

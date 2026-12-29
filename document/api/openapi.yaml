@@ -35,20 +35,6 @@ paths:
     $ref: "./paths/circles/{id}/members/{userId}/approve.yaml"
   /circles/{id}/members/{userId}/role:
     $ref: "./paths/circles/{id}/members/{userId}/role.yaml"
-  /circles/{circleId}/events:
-    $ref: "./paths/circles/{circleId}/events/index.yaml"
-  /events/{id}/apply:
-    $ref: "./paths/events/{id}/apply.yaml"
-  /events/{id}/confirm:
-    $ref: "./paths/events/{id}/confirm.yaml"
-  /events/{id}/participants:
-    $ref: "./paths/events/{id}/participants/index.yaml"
-  /events/{id}/participants/{userId}:
-    $ref: "./paths/events/{id}/participants/{userId}.yaml"
-  /events/{id}/my-status:
-    $ref: "./paths/events/{id}/my-status.yaml"
-  /events/{id}/confirmed-members:
-    $ref: "./paths/events/{id}/confirmed-members.yaml"
 
 components:
   securitySchemes:
@@ -73,11 +59,3 @@ components:
       $ref: "./components/schemas/CircleMember.yaml"
     MyCircleMembership:
       $ref: "./components/schemas/MyCircleMembership.yaml"
-    Event:
-      $ref: "./components/schemas/Event.yaml"
-    EventParticipant:
-      $ref: "./components/schemas/EventParticipant.yaml"
-    MyEventParticipation:
-      $ref: "./components/schemas/MyEventParticipation.yaml"
-    ConfirmedMember:
-      $ref: "./components/schemas/ConfirmedMember.yaml"

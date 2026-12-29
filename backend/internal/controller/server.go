@@ -22,7 +22,6 @@ type Server struct {
 	user   *UserController
 	auth   *AuthController
 	circle *CircleController
-	event  *EventController
 }
 
 func NewServer(
@@ -34,14 +33,12 @@ func NewServer(
 	registerUC *authuc.RegisterUseCase,
 	logoutUC *authuc.LogoutUseCase,
 	circle *CircleController,
-	event *EventController,
 	log zerolog.Logger,
 ) *Server {
 	return &Server{
 		user:   NewUserController(getUC, updateDisplayNameUC),
 		auth:   NewAuthController(lineVerifyUC, getOrCreateUC, issueTokenUC, registerUC, logoutUC, log),
 		circle: circle,
-		event:  event,
 	}
 }
 
@@ -110,44 +107,6 @@ func (s *Server) ApproveMember(ctx context.Context, req gen.ApproveMemberRequest
 
 func (s *Server) UpdateCircleMemberRole(ctx context.Context, req gen.UpdateCircleMemberRoleRequestObject) (gen.UpdateCircleMemberRoleResponseObject, error) {
 	return s.circle.UpdateCircleMemberRole(ctx, req)
-}
-
-// --- events ---
-
-func (s *Server) ListEvents(ctx context.Context, req gen.ListEventsRequestObject) (gen.ListEventsResponseObject, error) {
-	return s.event.ListEvents(ctx, req)
-}
-
-func (s *Server) CreateEvent(ctx context.Context, req gen.CreateEventRequestObject) (gen.CreateEventResponseObject, error) {
-	return s.event.CreateEvent(ctx, req)
-}
-
-func (s *Server) ApplyEvent(ctx context.Context, req gen.ApplyEventRequestObject) (gen.ApplyEventResponseObject, error) {
-	return s.event.ApplyEvent(ctx, req)
-}
-
-func (s *Server) ConfirmEvent(ctx context.Context, req gen.ConfirmEventRequestObject) (gen.ConfirmEventResponseObject, error) {
-	return s.event.ConfirmEvent(ctx, req)
-}
-
-func (s *Server) BulkUpdateParticipants(ctx context.Context, req gen.BulkUpdateParticipantsRequestObject) (gen.BulkUpdateParticipantsResponseObject, error) {
-	return s.event.BulkUpdateParticipants(ctx, req)
-}
-
-func (s *Server) UpdateParticipantStatus(ctx context.Context, req gen.UpdateParticipantStatusRequestObject) (gen.UpdateParticipantStatusResponseObject, error) {
-	return s.event.UpdateParticipantStatus(ctx, req)
-}
-
-func (s *Server) ListEventParticipants(ctx context.Context, req gen.ListEventParticipantsRequestObject) (gen.ListEventParticipantsResponseObject, error) {
-	return s.event.ListEventParticipants(ctx, req)
-}
-
-func (s *Server) GetMyEventParticipation(ctx context.Context, req gen.GetMyEventParticipationRequestObject) (gen.GetMyEventParticipationResponseObject, error) {
-	return s.event.GetMyEventParticipation(ctx, req)
-}
-
-func (s *Server) ListConfirmedMembers(ctx context.Context, req gen.ListConfirmedMembersRequestObject) (gen.ListConfirmedMembersResponseObject, error) {
-	return s.event.ListConfirmedMembers(ctx, req)
 }
 
 // --- users ---
