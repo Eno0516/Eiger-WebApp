@@ -40,13 +40,17 @@ func Mounts(ctx context.Context, db *pgxpool.Pool, members domainrepo.CircleMemb
 		}
 	}
 	h := host{members: members, profiles: profiles}
-	var messenger car.Messenger
+	var (
+		messenger      car.Messenger
+		eventMessenger event.Messenger
+	)
 	if o.line != nil {
-		messenger = lineMessenger{users: o.line.users, pusher: o.line.pusher, log: o.line.log}
+		m := lineMessenger{users: o.line.users, pusher: o.line.pusher, log: o.line.log}
+		messenger, eventMessenger = m, m
 	}
 	return []httphandler.Mount{
 		{Name: "car", Handler: car.NewHandler(car.Deps{Members: h, Identity: h, Names: h, Grades: h, Messenger: messenger, DB: db})},
-		{Name: "event", Handler: event.NewHandler(event.Deps{Members: h, Identity: h, Names: h, DB: db})},
+		{Name: "event", Handler: event.NewHandler(event.Deps{Members: h, Identity: h, Names: h, Messenger: eventMessenger, DB: db})},
 	}, nil
 }
 

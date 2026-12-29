@@ -45,7 +45,7 @@ func newHandler(e *testutil.Env, dir membership.Directory) http.Handler {
 		Apply:                event.NewApply(e.Events, e.EventQuestions, e.Participations, dir, e.Clock),
 		UpdateAnswers:        event.NewUpdateAnswers(e.Events, e.EventQuestions, e.Participations, dir, e.Clock),
 		ListParticipants:     event.NewListParticipants(e.Events, e.Participations, dir, e.Nicknames),
-		DecideParticipants:   event.NewDecideParticipants(e.Events, e.Participations, dir, e.Clock),
+		DecideParticipants:   event.NewDecideParticipants(e.Events, e.Participations, dir, e.Clock, e.Messenger),
 	}, headerIdentity{})
 }
 

@@ -88,6 +88,16 @@ func (n FakeNicknames) DisplayNames(_ context.Context, memberIDs []string) (map[
 	return out, nil
 }
 
+// SentMessage は、FakeMessenger が記録した、1 件の送信。
+type SentMessage struct{ To, Text string }
+
+// FakeMessenger は、メッセージを送らずに記録する fake。
+type FakeMessenger struct{ Sent []SentMessage }
+
+func (m *FakeMessenger) Send(_ context.Context, memberID, text string) {
+	m.Sent = append(m.Sent, SentMessage{To: memberID, Text: text})
+}
+
 // Env は、usecase のテストの共通の準備。
 //   - サークル circle-1 に、管理者 admin-1 と、一般メンバー member-1 がいる(outsider はいない)
 //   - 現在時刻は 2026-12-01 09:00 UTC で固定
@@ -99,6 +109,7 @@ type Env struct {
 	Applications     *FakeApplications
 	Participations   *memory.ParticipationRepository
 	Nicknames        FakeNicknames
+	Messenger        *FakeMessenger
 	Clock            FixedClock
 	IDs              *SeqID
 }
@@ -115,6 +126,7 @@ func NewEnv() *Env {
 		Applications:     NewApplications(),
 		Participations:   memory.NewParticipationRepository(),
 		Nicknames:        FakeNicknames{Admin: "かんり", Member1: "めんばー"},
+		Messenger:        &FakeMessenger{},
 		Clock:            FixedClock{T: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)},
 		IDs:              &SeqID{},
 	}

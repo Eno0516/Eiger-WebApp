@@ -17,7 +17,7 @@ func (p *participationEnv) listParticipants() *event.ListParticipantsUseCase {
 }
 
 func (p *participationEnv) decide() *event.DecideParticipantsUseCase {
-	return event.NewDecideParticipants(p.Events, p.Participations, p.Members, p.Clock)
+	return event.NewDecideParticipants(p.Events, p.Participations, p.Members, p.Clock, p.Messenger)
 }
 
 // appliedBy は、member-1 と member-2 が、レンタルの有無を答えて申し込んだ状態にする。

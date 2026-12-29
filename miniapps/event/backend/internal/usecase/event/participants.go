@@ -80,15 +80,22 @@ type DecideParticipantsUseCase struct {
 	participations repository.ParticipationRepository
 	members        membership.Directory
 	clock          port.Clock
+	messenger      port.Messenger
 }
 
-func NewDecideParticipants(events repository.EventRepository, participations repository.ParticipationRepository, members membership.Directory, clock port.Clock) *DecideParticipantsUseCase {
-	return &DecideParticipantsUseCase{events: events, participations: participations, members: members, clock: clock}
+// messenger が nil の場合、通知は送らない。
+func NewDecideParticipants(events repository.EventRepository, participations repository.ParticipationRepository, members membership.Directory, clock port.Clock, messenger port.Messenger) *DecideParticipantsUseCase {
+	if messenger == nil {
+		messenger = port.NopMessenger{}
+	}
+	return &DecideParticipantsUseCase{events: events, participations: participations, members: members, clock: clock, messenger: messenger}
 }
 
 // Execute は、指定した人たちを、参加可か見送りにする(1 人でも複数人でも同じ)。
 // 決められるのは、そのイベントのサークルの管理者のみ。決めた後でも、別の結果に変えられる。
 // 一括の中に、申し込んでいない人が 1 人でもいれば、誰も変えずに ErrNotFound を返す(全員成功か、何も変えないか)。
+// 参加可に変わった人には、LINE グループの URL(設定されていれば)を、本人に送る。すでに参加可だった人には送り直さない。
+// 通知は付随で、送れなくても決定は成功のまま(Messenger は失敗を返さない)。
 func (uc *DecideParticipantsUseCase) Execute(ctx context.Context, in DecideParticipantsInput) error {
 	e, err := uc.events.FindByID(ctx, in.EventID)
 	if err != nil {
@@ -104,7 +111,42 @@ func (uc *DecideParticipantsUseCase) Execute(ctx context.Context, in DecideParti
 	if len(ids) == 0 {
 		return domain.ErrNoTargets
 	}
-	return uc.participations.UpdateStatuses(ctx, e.ID, ids, in.Status, uc.clock.Now())
+	newlyConfirmed, err := uc.notYetConfirmed(ctx, e.ID, ids, in.Status)
+	if err != nil {
+		return err
+	}
+	if err := uc.participations.UpdateStatuses(ctx, e.ID, ids, in.Status, uc.clock.Now()); err != nil {
+		return err
+	}
+	if e.LineGroupURL != nil {
+		for _, id := range newlyConfirmed {
+			uc.messenger.Send(ctx, id, confirmedMessage(e.Title, *e.LineGroupURL))
+		}
+	}
+	return nil
+}
+
+// notYetConfirmed は、参加可にする場合に、まだ参加可ではない人(=通知の対象)を、指定の順で返す。見送りの場合は空。
+// 申し込んでいない人がいれば ErrNotFound(更新も同じ結果になるが、通知の対象を決めるため、先に読む)。
+func (uc *DecideParticipantsUseCase) notYetConfirmed(ctx context.Context, eventID string, ids []string, status entity.ParticipationStatus) ([]string, error) {
+	if status != entity.StatusConfirmed {
+		return nil, nil
+	}
+	var out []string
+	for _, id := range ids {
+		p, err := uc.participations.Find(ctx, eventID, id)
+		if err != nil {
+			return nil, err
+		}
+		if p.Status != entity.StatusConfirmed {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
+func confirmedMessage(title, lineGroupURL string) string {
+	return "【" + title + "】の参加が決まりました。\n参加者の LINE グループはこちらです。\n" + lineGroupURL
 }
 
 func uniqueNonEmpty(ids []string) []string {
