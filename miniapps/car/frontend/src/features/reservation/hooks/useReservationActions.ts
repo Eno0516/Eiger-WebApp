@@ -10,13 +10,16 @@ export function useReservationActions(client: CarHttpClient, { onChanged }: { on
   const api = useMemo(() => createCarApi(client), [client])
   const [actionError, setActionError] = useState<string | null>(null)
 
-  const act = async (run: () => Promise<unknown>) => {
+  // 成功したかどうかを返す（呼び出し側が入力を閉じるかの判断に使う）。
+  const act = async (run: () => Promise<unknown>): Promise<boolean> => {
     setActionError(null)
     try {
       await run()
       await onChanged()
+      return true
     } catch (e) {
       setActionError(errorMessage(e))
+      return false
     }
   }
 

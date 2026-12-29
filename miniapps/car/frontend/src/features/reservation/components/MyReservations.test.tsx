@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -46,6 +46,28 @@ describe('MyReservations', () => {
     await userEvent.click(screen.getByRole('button', { name: '変更を確定する' }))
 
     expect(h.onReschedule).toHaveBeenCalledWith('r9', new Date(2026, 11, 18, 9, 30), new Date(2026, 11, 18, 11, 0))
+  })
+
+  it('日時の変更が成功したら、変更の入力を閉じて「日時を変更」に戻る', async () => {
+    const h = { ...handlers(), onReschedule: vi.fn().mockResolvedValue(true) }
+    render(<MyReservations cars={cars} reservations={[make({})]} {...h} />)
+
+    await userEvent.click(screen.getByRole('button', { name: '日時を変更' }))
+    await userEvent.click(screen.getByRole('button', { name: '変更を確定する' }))
+
+    expect(await screen.findByRole('button', { name: '日時を変更' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('変更後の開始')).not.toBeInTheDocument()
+  })
+
+  it('日時の変更が失敗したら、変更の入力は開いたままにして直せるようにする', async () => {
+    const h = { ...handlers(), onReschedule: vi.fn().mockResolvedValue(false) }
+    render(<MyReservations cars={cars} reservations={[make({})]} {...h} />)
+
+    await userEvent.click(screen.getByRole('button', { name: '日時を変更' }))
+    await userEvent.click(screen.getByRole('button', { name: '変更を確定する' }))
+
+    await waitFor(() => expect(h.onReschedule).toHaveBeenCalled())
+    expect(screen.getByLabelText('変更後の開始')).toBeInTheDocument()
   })
 
   it('終了が開始以前の日時には変更できず、onReschedule は呼ばれない', async () => {

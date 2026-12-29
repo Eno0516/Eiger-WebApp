@@ -4,6 +4,10 @@ import { describe, expect, it, vi } from 'vitest'
 import type { CarHttpClient } from '../types'
 import { useReservationActions } from './useReservationActions'
 
+// 日時の変更テストで共通に使う、正しい（終了が開始より後の）新しい日時。
+const newStart = new Date(2026, 11, 18, 10)
+const newEnd = new Date(2026, 11, 18, 12)
+
 function setup(post: CarHttpClient['post'] = vi.fn().mockResolvedValue({})) {
   const client: CarHttpClient = { get: vi.fn(), post }
   const onChanged = vi.fn()
@@ -32,16 +36,36 @@ describe('useReservationActions', () => {
 
   it('reschedule は、新しい日時を送って onChanged を呼ぶ', async () => {
     const { client, onChanged, result } = setup()
-    const start = new Date(2026, 11, 18, 10)
-    const end = new Date(2026, 11, 18, 12)
 
-    await act(() => result.current.reschedule('r1', start, end))
+    await act(() => result.current.reschedule('r1', newStart, newEnd))
 
     expect(client.post).toHaveBeenCalledWith('/reservations/r1/reschedule', {
-      start: start.toISOString(),
-      end: end.toISOString(),
+      start: newStart.toISOString(),
+      end: newEnd.toISOString(),
     })
     expect(onChanged).toHaveBeenCalledTimes(1)
+  })
+
+  it('reschedule は、成功したら true を返す（呼び出し側が入力を閉じる合図になる）', async () => {
+    const { result } = setup()
+
+    let ok: boolean | undefined
+    await act(async () => {
+      ok = await result.current.reschedule('r1', newStart, newEnd)
+    })
+
+    expect(ok).toBe(true)
+  })
+
+  it('reschedule は、失敗したら false を返す（入力は開いたままにできる）', async () => {
+    const { result } = setup(vi.fn().mockRejectedValue({ code: 'RESERVATION_CONFLICT', message: 'x' }))
+
+    let ok: boolean | undefined
+    await act(async () => {
+      ok = await result.current.reschedule('r1', newStart, newEnd)
+    })
+
+    expect(ok).toBe(false)
   })
 
   it('returnCar は、走行距離などを送って返却し、onChanged を呼ぶ', async () => {
