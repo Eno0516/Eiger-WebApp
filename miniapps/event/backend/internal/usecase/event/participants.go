@@ -92,7 +92,7 @@ func NewDecideParticipants(events repository.EventRepository, participations rep
 }
 
 // Execute は、指定した人たちを、参加可か見送りにする(1 人でも複数人でも同じ)。
-// 決められるのは、そのイベントのサークルの管理者のみ。決めた後でも、別の結果に変えられる。
+// 決められるのは、そのイベントのサークルの管理者のみ。決めた後でも、別の結果に変えられる(イベントの確定後は、変えられない)。
 // 一括の中に、申し込んでいない人が 1 人でもいれば、誰も変えずに ErrNotFound を返す(全員成功か、何も変えないか)。
 // 参加可に変わった人には、LINE グループの URL(設定されていれば)を、本人に送る。すでに参加可だった人には送り直さない。
 // 通知は付随で、送れなくても決定は成功のまま(Messenger は失敗を返さない)。
@@ -103,6 +103,9 @@ func (uc *DecideParticipantsUseCase) Execute(ctx context.Context, in DecideParti
 	}
 	if err := membership.RequireAdmin(ctx, uc.members, e.CircleID, in.MemberID); err != nil {
 		return err
+	}
+	if e.IsConfirmed() {
+		return domain.ErrEventConfirmed
 	}
 	if in.Status != entity.StatusConfirmed && in.Status != entity.StatusRejected {
 		return domain.ErrInvalidStatus

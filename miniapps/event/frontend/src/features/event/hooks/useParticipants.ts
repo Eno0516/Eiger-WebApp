@@ -43,5 +43,5 @@ export function useParticipants(eventId: string, client: EventHttpClient) {
     }
   }
 
-  return { participants, loadError, decideError, isDeciding, decide }
+  return { participants, loadError, decideError, isDeciding, decide, reload: load }
 }

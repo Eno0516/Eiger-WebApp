@@ -46,7 +46,7 @@ func NewApply(events repository.EventRepository, questions repository.EventQuest
 	return &ApplyUseCase{events: events, questions: questions, participations: participations, members: members, clock: clock}
 }
 
-// Execute は、参加を申し込む(申込中になる)。申し込めるのは、そのイベントのサークルのメンバーのみで、1 人 1 回まで。
+// Execute は、参加を申し込む(申込中になる)。申し込めるのは、そのイベントのサークルのメンバーのみで、1 人 1 回まで。確定後は申し込めない。
 // 回答は、質問に照らして検証する(必須の質問への回答が必要)。
 func (uc *ApplyUseCase) Execute(ctx context.Context, in ApplyInput) error {
 	e, err := uc.events.FindByID(ctx, in.EventID)
@@ -55,6 +55,9 @@ func (uc *ApplyUseCase) Execute(ctx context.Context, in ApplyInput) error {
 	}
 	if err := membership.RequireMember(ctx, uc.members, e.CircleID, in.MemberID); err != nil {
 		return err
+	}
+	if e.IsConfirmed() {
+		return domain.ErrEventConfirmed
 	}
 	questions, err := uc.questions.ListByEvent(ctx, e.ID)
 	if err != nil {
@@ -106,7 +109,7 @@ func NewUpdateAnswers(events repository.EventRepository, questions repository.Ev
 	return &UpdateAnswersUseCase{events: events, questions: questions, participations: participations, members: members, clock: clock}
 }
 
-// Execute は、自分の回答を置き換える。変えられるのは、申込中と参加可の人(見送りの人は変えられない)。状態は変わらない。
+// Execute は、自分の回答を置き換える。変えられるのは、申込中と参加可の人(見送りの人は変えられない)。状態は変わらない。確定後は変えられない。
 func (uc *UpdateAnswersUseCase) Execute(ctx context.Context, in UpdateAnswersInput) error {
 	e, err := uc.events.FindByID(ctx, in.EventID)
 	if err != nil {
@@ -114,6 +117,9 @@ func (uc *UpdateAnswersUseCase) Execute(ctx context.Context, in UpdateAnswersInp
 	}
 	if err := membership.RequireMember(ctx, uc.members, e.CircleID, in.MemberID); err != nil {
 		return err
+	}
+	if e.IsConfirmed() {
+		return domain.ErrEventConfirmed
 	}
 	p, err := uc.participations.Find(ctx, e.ID, in.MemberID)
 	if errors.Is(err, domain.ErrNotFound) {
@@ -165,6 +171,8 @@ type View struct {
 	Date        time.Time
 	Description string
 	State       ViewState
+	// Confirmed は、イベントが確定済みか(確定後は、申込や回答の変更ができない)。
+	Confirmed bool
 	// Questions と MyAnswers は、未申込・申込中・参加可の人にだけ入る(見送りの人には、結果だけを見せる)。
 	Questions []entity.Question
 	MyAnswers map[string][]string
@@ -198,7 +206,7 @@ func (uc *GetUseCase) Execute(ctx context.Context, in GetInput) (View, error) {
 	if err := membership.RequireMember(ctx, uc.members, e.CircleID, in.MemberID); err != nil {
 		return View{}, err
 	}
-	v := View{ID: e.ID, Title: e.Title, Date: e.Date, Description: e.Description, State: StateNotApplied}
+	v := View{ID: e.ID, Title: e.Title, Date: e.Date, Description: e.Description, State: StateNotApplied, Confirmed: e.IsConfirmed()}
 
 	p, err := uc.participations.Find(ctx, e.ID, in.MemberID)
 	if err != nil && !errors.Is(err, domain.ErrNotFound) {

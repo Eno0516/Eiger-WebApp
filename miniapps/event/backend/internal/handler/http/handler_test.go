@@ -44,6 +44,7 @@ func newHandler(e *testutil.Env, dir membership.Directory) http.Handler {
 		ListQuestions:        event.NewListQuestions(e.Events, e.EventQuestions, dir),
 		Apply:                event.NewApply(e.Events, e.EventQuestions, e.Participations, dir, e.Clock),
 		UpdateAnswers:        event.NewUpdateAnswers(e.Events, e.EventQuestions, e.Participations, dir, e.Clock),
+		Confirm:              event.NewConfirm(e.Events, dir, e.Clock),
 		ListParticipants:     event.NewListParticipants(e.Events, e.Participations, dir, e.Nicknames),
 		DecideParticipants:   event.NewDecideParticipants(e.Events, e.Participations, dir, e.Clock, e.Messenger),
 	}, headerIdentity{})
@@ -431,6 +432,51 @@ func TestParticipants(t *testing.T) {
 		status, b = call(t, h, "PUT", "/events/"+id+"/participants/status", testutil.Admin, `{"userIds":[],"status":"confirmed"}`)
 		if status != 400 || errorCode(b) != "NO_TARGETS" {
 			t.Errorf("400 NO_TARGETS のはず: %d %v", status, b)
+		}
+	})
+}
+
+func TestConfirm(t *testing.T) {
+	t.Run("管理者は確定でき(204)、イベントページに確定済みと出る", func(t *testing.T) {
+		e := testutil.NewEnv()
+		h := newHandler(e, e.Members)
+		id, _, _ := seed(t, e, h)
+		_, v := call(t, h, "GET", "/events/"+id, testutil.Member1, "")
+		if v["confirmed"] != false {
+			t.Errorf("確定前は false: %v", v["confirmed"])
+		}
+		if status, b := call(t, h, "POST", "/events/"+id+"/confirmation", testutil.Admin, ""); status != 204 {
+			t.Fatalf("204 のはず: %d %v", status, b)
+		}
+		_, v = call(t, h, "GET", "/events/"+id, testutil.Member1, "")
+		if v["confirmed"] != true {
+			t.Errorf("確定後は true: %v", v["confirmed"])
+		}
+	})
+
+	t.Run("管理者以外は 403、二重に確定すると 409", func(t *testing.T) {
+		e := testutil.NewEnv()
+		h := newHandler(e, e.Members)
+		id, _, _ := seed(t, e, h)
+		status, b := call(t, h, "POST", "/events/"+id+"/confirmation", testutil.Member1, "")
+		if status != 403 || errorCode(b) != "NOT_ADMIN" {
+			t.Errorf("403 NOT_ADMIN のはず: %d %v", status, b)
+		}
+		call(t, h, "POST", "/events/"+id+"/confirmation", testutil.Admin, "")
+		status, b = call(t, h, "POST", "/events/"+id+"/confirmation", testutil.Admin, "")
+		if status != 409 || errorCode(b) != "EVENT_CONFIRMED" {
+			t.Errorf("409 EVENT_CONFIRMED のはず: %d %v", status, b)
+		}
+	})
+
+	t.Run("確定後の申込は 409", func(t *testing.T) {
+		e := testutil.NewEnv()
+		h := newHandler(e, e.Members)
+		id, _, rental := seed(t, e, h)
+		call(t, h, "POST", "/events/"+id+"/confirmation", testutil.Admin, "")
+		status, b := call(t, h, "POST", "/events/"+id+"/application", testutil.Member1, `{"answers":{"`+rental+`":["あり"]}}`)
+		if status != 409 || errorCode(b) != "EVENT_CONFIRMED" {
+			t.Errorf("409 EVENT_CONFIRMED のはず: %d %v", status, b)
 		}
 	})
 }

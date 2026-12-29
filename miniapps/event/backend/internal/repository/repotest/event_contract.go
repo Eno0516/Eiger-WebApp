@@ -125,4 +125,58 @@ func RunEventRepositoryContract(t *testing.T, newRepo func(t *testing.T) reposit
 			t.Errorf("サークルは変わらないはず: %+v", other)
 		}
 	})
+
+	t.Run("確定すると、確定日時が付く", func(t *testing.T) {
+		repo := newRepo(t)
+		_ = repo.Save(ctx, event("e1", "c1", 24))
+		at := created.Add(time.Hour)
+		if err := repo.Confirm(ctx, "e1", at); err != nil {
+			t.Fatal(err)
+		}
+		got, _ := repo.FindByID(ctx, "e1")
+		if got.ConfirmedAt == nil || !got.ConfirmedAt.Equal(at) {
+			t.Errorf("確定日時が付くはず: %v", got.ConfirmedAt)
+		}
+	})
+
+	t.Run("確定していないイベントの確定日時は、未設定のまま", func(t *testing.T) {
+		repo := newRepo(t)
+		_ = repo.Save(ctx, event("e1", "c1", 24))
+		got, _ := repo.FindByID(ctx, "e1")
+		if got.ConfirmedAt != nil {
+			t.Errorf("未設定のはず: %v", got.ConfirmedAt)
+		}
+	})
+
+	t.Run("すでに確定したイベントは、もう一度確定できず、確定日時は変わらない", func(t *testing.T) {
+		repo := newRepo(t)
+		_ = repo.Save(ctx, event("e1", "c1", 24))
+		first := created.Add(time.Hour)
+		_ = repo.Confirm(ctx, "e1", first)
+		if err := repo.Confirm(ctx, "e1", first.Add(time.Hour)); !errors.Is(err, domain.ErrEventConfirmed) {
+			t.Errorf("ErrEventConfirmed のはず: %v", err)
+		}
+		got, _ := repo.FindByID(ctx, "e1")
+		if !got.ConfirmedAt.Equal(first) {
+			t.Errorf("確定日時は最初のまま: %v", got.ConfirmedAt)
+		}
+	})
+
+	t.Run("存在しないイベントは確定できない", func(t *testing.T) {
+		repo := newRepo(t)
+		if err := repo.Confirm(ctx, "none", created); !errors.Is(err, domain.ErrNotFound) {
+			t.Errorf("ErrNotFound のはず: %v", err)
+		}
+	})
+
+	t.Run("確定した後に保存し直しても、確定は取り消されない", func(t *testing.T) {
+		repo := newRepo(t)
+		_ = repo.Save(ctx, event("e1", "c1", 24))
+		_ = repo.Confirm(ctx, "e1", created.Add(time.Hour))
+		_ = repo.Save(ctx, event("e1", "c1", 25))
+		got, _ := repo.FindByID(ctx, "e1")
+		if got.ConfirmedAt == nil {
+			t.Error("確定のままのはず")
+		}
+	})
 }

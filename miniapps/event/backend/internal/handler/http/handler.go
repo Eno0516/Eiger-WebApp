@@ -28,6 +28,7 @@ type UseCases struct {
 	ListQuestions        *event.ListQuestionsUseCase
 	Apply                *event.ApplyUseCase
 	UpdateAnswers        *event.UpdateAnswersUseCase
+	Confirm              *event.ConfirmUseCase
 	ListParticipants     *event.ListParticipantsUseCase
 	DecideParticipants   *event.DecideParticipantsUseCase
 }
@@ -50,6 +51,7 @@ func New(uc UseCases, id Identity) http.Handler {
 	mux.HandleFunc("PUT /events/{eventID}/questions", h.authed(h.setQuestions))
 	mux.HandleFunc("POST /events/{eventID}/application", h.authed(h.apply))
 	mux.HandleFunc("PUT /events/{eventID}/application", h.authed(h.updateAnswers))
+	mux.HandleFunc("POST /events/{eventID}/confirmation", h.authed(h.confirm))
 	mux.HandleFunc("GET /events/{eventID}/participants", h.authed(h.listParticipants))
 	mux.HandleFunc("PUT /events/{eventID}/participants/status", h.authed(h.decideParticipants))
 	return mux
@@ -226,6 +228,14 @@ func (h *handler) decideParticipants(w http.ResponseWriter, r *http.Request, mem
 		EventID: r.PathValue("eventID"), MemberID: memberID, UserIDs: req.UserIDs, Status: entity.ParticipationStatus(req.Status),
 	})
 	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *handler) confirm(w http.ResponseWriter, r *http.Request, memberID string) {
+	if err := h.uc.Confirm.Execute(r.Context(), event.ConfirmInput{EventID: r.PathValue("eventID"), MemberID: memberID}); err != nil {
 		writeError(w, r, err)
 		return
 	}

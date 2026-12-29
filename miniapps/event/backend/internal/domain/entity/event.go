@@ -54,6 +54,11 @@ type Event struct {
 	ID       string
 	CircleID string
 	Content
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	// ConfirmedAt は、管理者がイベントを確定した日時。未確定なら nil。確定後は、申込・回答・参加者の更新・質問の変更ができない。
+	ConfirmedAt *time.Time
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
+
+// IsConfirmed は、確定済みかを返す。
+func (e Event) IsConfirmed() bool { return e.ConfirmedAt != nil }

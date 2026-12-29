@@ -58,6 +58,7 @@ export function useEventView(eventId: string, client: EventHttpClient) {
     submitError,
     isSubmitting,
     updated,
+    reload: load,
     apply: (answers: Answers) => submit(() => api.apply(eventId, answers), false),
     updateAnswers: (answers: Answers) => submit(() => api.updateAnswers(eventId, answers), true),
   }
