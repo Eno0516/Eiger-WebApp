@@ -46,7 +46,7 @@ func (uc *ApplyCircleUseCase) Execute(ctx context.Context, input ApplyCircleInpu
 		return err
 	}
 	if applicant == nil || !applicant.IsRegistered {
-		return apperrors.NewForbidden("registration is required to apply", nil)
+		return apperrors.Forbidden(apperrors.CodeRegistrationRequired, nil)
 	}
 	circle, err := uc.circleRepo.FindByID(ctx, input.CircleID)
 	if err != nil {
@@ -57,7 +57,7 @@ func (uc *ApplyCircleUseCase) Execute(ctx context.Context, input ApplyCircleInpu
 		return err
 	}
 	if existing != nil {
-		return apperrors.NewConflict("already applied or member", nil)
+		return apperrors.Conflict(apperrors.CodeAlreadyAppliedOrMember, nil)
 	}
 	member := &entity.CircleMember{
 		CircleID: input.CircleID,

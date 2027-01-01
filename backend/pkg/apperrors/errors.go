@@ -1,99 +1,121 @@
+// Package apperrors は、アプリの内部で使うエラー。何が起きたか(Kind と Code)を表し、
+// HTTP のステータスや利用者向けの文言は持たない(変換は handler が行う)。
 package apperrors
 
 import (
 	"errors"
-	"net/http"
+	"fmt"
+)
+
+// Kind は、何が起きたかの種類。分類(正常・異常)は Kind から決まる(document/errors/policy.md)。
+type Kind int
+
+const (
+	KindUnknown      Kind = iota // 包まれていないエラー(想定外)
+	KindInvalid                  // 正常: 入力や指定が誤っている
+	KindUnauthorized             // 正常: 本人確認ができない
+	KindForbidden                // 正常: 権限がない
+	KindNotFound                 // 正常: 対象がない
+	KindConflict                 // 正常: 今の状態と矛盾する
+	KindInternal                 // 異常: システム側が正しく動けない
+)
+
+// Code は、画面との約束になる変わらないエラーコード。
+type Code string
+
+const (
+	CodeBadRequest               Code = "BAD_REQUEST"
+	CodeValidationFailed         Code = "VALIDATION_FAILED"
+	CodeInvalidCircleID          Code = "INVALID_CIRCLE_ID"
+	CodeInvalidUserID            Code = "INVALID_USER_ID"
+	CodeInvalidEventID           Code = "INVALID_EVENT_ID"
+	CodeInvalidCircleRole        Code = "INVALID_CIRCLE_ROLE"
+	CodeInvalidParticipantStatus Code = "INVALID_PARTICIPANT_STATUS"
+	CodeNotVisitor               Code = "NOT_VISITOR"
+	CodeUnauthorized             Code = "UNAUTHORIZED"
+	CodeInvalidIDToken           Code = "INVALID_ID_TOKEN"
+	CodeForbidden                Code = "FORBIDDEN"
+	CodeRegistrationRequired     Code = "REGISTRATION_REQUIRED"
+	CodeNotRegisteredUser        Code = "NOT_REGISTERED_USER"
+	CodeNotCircleAdmin           Code = "NOT_CIRCLE_ADMIN"
+	CodeNotFound                 Code = "NOT_FOUND"
+	CodeEventNotFound            Code = "EVENT_NOT_FOUND"
+	CodeConflict                 Code = "CONFLICT"
+	CodeAlreadyRegistered        Code = "ALREADY_REGISTERED"
+	CodeAlreadyApplied           Code = "ALREADY_APPLIED"
+	CodeAlreadyAppliedOrMember   Code = "ALREADY_APPLIED_OR_MEMBER"
+	CodeApplicationHandled       Code = "APPLICATION_ALREADY_HANDLED"
+	CodeEventAlreadyConfirmed    Code = "EVENT_ALREADY_CONFIRMED"
+	CodeInternal                 Code = "INTERNAL"
 )
 
 // AppError はアプリケーション全体で使う構造化エラー。
-// HTTP ステータスコードとメッセージを保持し、エラーチェーンをサポートする。
 type AppError struct {
-	Code    int
-	Message string
-	Err     error
+	Kind Kind
+	Code Code
+	Err  error // 原因。利用者には返さず、ログにだけ出す。
 }
 
 func (e *AppError) Error() string {
 	if e.Err != nil {
 		return e.Err.Error()
 	}
-	return e.Message
+	return string(e.Code)
 }
 
 func (e *AppError) Unwrap() error {
 	return e.Err
 }
 
-// New は HTTP ステータスコードとメッセージを持つ AppError を生成する。
-// センチネルエラーの定義に使う。
-func New(code int, message string) *AppError {
-	return &AppError{Code: code, Message: message}
-}
-
-// Wrap は既存のエラーをラップして AppError を生成する。
-// 直接使用は非推奨。下記の型付きコンストラクタを使うこと。
-func Wrap(code int, message string, err error) *AppError {
-	return &AppError{Code: code, Message: message, Err: err}
-}
-
-// --- センチネルエラー ---
-// repository 層が DB エラーをこれらに変換する。
-// errors.Is() / errors.As() で比較する場合は Wrap 系を使うこと。
+// --- 決まったエラー ---
+// repository 層が、DB のエラーをこれらに変換する。errors.Is() で比較する。
 
 var (
-	ErrNotFound     = New(http.StatusNotFound, "not found")
-	ErrBadRequest   = New(http.StatusBadRequest, "bad request")
-	ErrConflict     = New(http.StatusConflict, "conflict")
-	ErrUnauthorized = New(http.StatusUnauthorized, "unauthorized")
-	ErrForbidden    = New(http.StatusForbidden, "forbidden")
-	ErrInternal     = New(http.StatusInternalServerError, "internal server error")
+	ErrNotFound = NotFound(CodeNotFound, nil)
+	ErrConflict = Conflict(CodeConflict, nil)
 )
 
 // --- 型付きコンストラクタ ---
-// usecase 層でエラーを生成するときはこれらを使い、raw な HTTP ステータスコードを書かない。
 
-func NewBadRequest(message string, err error) *AppError {
-	return &AppError{Code: http.StatusBadRequest, Message: message, Err: err}
+func Invalid(code Code, err error) *AppError {
+	return &AppError{Kind: KindInvalid, Code: code, Err: err}
 }
 
-func NewNotFound(message string, err error) *AppError {
-	return &AppError{Code: http.StatusNotFound, Message: message, Err: err}
+func Unauthorized(code Code, err error) *AppError {
+	return &AppError{Kind: KindUnauthorized, Code: code, Err: err}
 }
 
-func NewConflict(message string, err error) *AppError {
-	return &AppError{Code: http.StatusConflict, Message: message, Err: err}
+func Forbidden(code Code, err error) *AppError {
+	return &AppError{Kind: KindForbidden, Code: code, Err: err}
 }
 
-func NewUnauthorized(message string, err error) *AppError {
-	return &AppError{Code: http.StatusUnauthorized, Message: message, Err: err}
+func NotFound(code Code, err error) *AppError {
+	return &AppError{Kind: KindNotFound, Code: code, Err: err}
 }
 
-func NewForbidden(message string, err error) *AppError {
-	return &AppError{Code: http.StatusForbidden, Message: message, Err: err}
+func Conflict(code Code, err error) *AppError {
+	return &AppError{Kind: KindConflict, Code: code, Err: err}
 }
 
-func NewInternal(message string, err error) *AppError {
-	return &AppError{Code: http.StatusInternalServerError, Message: message, Err: err}
+// Internal は、システム側の失敗を包む。op は何をしていたか。
+func Internal(op string, err error) *AppError {
+	return &AppError{Kind: KindInternal, Code: CodeInternal, Err: fmt.Errorf("%s: %w", op, err)}
 }
 
-// HTTPStatusCode は err から HTTP ステータスコードを取得する。
-// AppError でなければ 500 を返す。
-// handler 層でのみ呼び出す。
-func HTTPStatusCode(err error) int {
+// KindOf は err の種類を返す。AppError でなければ KindUnknown。
+func KindOf(err error) Kind {
+	var appErr *AppError
+	if errors.As(err, &appErr) {
+		return appErr.Kind
+	}
+	return KindUnknown
+}
+
+// CodeOf は err のコードを返す。AppError でなければ CodeInternal。
+func CodeOf(err error) Code {
 	var appErr *AppError
 	if errors.As(err, &appErr) {
 		return appErr.Code
 	}
-	return http.StatusInternalServerError
-}
-
-// HTTPMessage は err から クライアントへ返すメッセージを取得する。
-// AppError でなければ "internal server error" を返す（内部エラーを隠蔽）。
-// handler 層でのみ呼び出す。
-func HTTPMessage(err error) string {
-	var appErr *AppError
-	if errors.As(err, &appErr) {
-		return appErr.Message
-	}
-	return "internal server error"
+	return CodeInternal
 }

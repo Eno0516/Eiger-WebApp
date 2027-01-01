@@ -133,7 +133,7 @@ func TestLineWebhook(t *testing.T) {
 
 		t.Run("admin でない人が押したら、承認できない旨を返信する（200）", func(t *testing.T) {
 			// Arrange
-			approver := &fakeApprover{err: apperrors.NewForbidden("only circle admins can approve", nil)}
+			approver := &fakeApprover{err: apperrors.Forbidden(apperrors.CodeNotCircleAdmin, nil)}
 			replier := &fakeReplier{}
 			h := httphandler.NewLineWebhookHandler(webhookSecret, approver, replier, zerolog.Nop())
 			body := postbackBody("U-stranger", data)
@@ -165,7 +165,7 @@ func TestLineWebhook(t *testing.T) {
 
 		t.Run("想定外のエラーでも 200 を返し、内部のエラー文は返信に含めない", func(t *testing.T) {
 			// Arrange
-			approver := &fakeApprover{err: apperrors.NewInternal("db", assert.AnError)}
+			approver := &fakeApprover{err: apperrors.Internal("db", assert.AnError)}
 			replier := &fakeReplier{}
 			h := httphandler.NewLineWebhookHandler(webhookSecret, approver, replier, zerolog.Nop())
 			body := postbackBody("U-admin", data)

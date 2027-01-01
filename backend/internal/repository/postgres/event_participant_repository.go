@@ -27,11 +27,11 @@ func NewEventParticipantRepository(db *pgxpool.Pool) *EventParticipantRepository
 func (r *EventParticipantRepository) Upsert(ctx context.Context, p *entity.EventParticipant) error {
 	eid, err := parseUUID(p.EventID)
 	if err != nil {
-		return apperrors.NewBadRequest("invalid event id", err)
+		return apperrors.Invalid(apperrors.CodeInvalidEventID, err)
 	}
 	uid, err := parseUUID(p.UserID)
 	if err != nil {
-		return apperrors.NewBadRequest("invalid user id", err)
+		return apperrors.Invalid(apperrors.CodeInvalidUserID, err)
 	}
 	_, err = r.q.UpsertEventParticipant(ctx, sqlcgen.UpsertEventParticipantParams{
 		EventID: eid,

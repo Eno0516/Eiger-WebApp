@@ -83,7 +83,7 @@ func TestUpdateDisplayNameUseCase_Execute(t *testing.T) {
 			// Assert
 			require.Error(t, err)
 			assert.Nil(t, out)
-			assert.Equal(t, 400, apperrors.HTTPStatusCode(err))
+			assert.Equal(t, apperrors.KindInvalid, apperrors.KindOf(err))
 			assert.Empty(t, profiles.created)
 			assert.Empty(t, profiles.updated)
 		})
@@ -100,7 +100,7 @@ func TestUpdateDisplayNameUseCase_Execute(t *testing.T) {
 				// Assert
 				require.Error(t, err, name)
 				assert.Nil(t, out)
-				assert.Equal(t, 400, apperrors.HTTPStatusCode(err), name)
+				assert.Equal(t, apperrors.KindInvalid, apperrors.KindOf(err), name)
 				assert.Empty(t, profiles.created)
 				assert.Empty(t, profiles.updated)
 			}

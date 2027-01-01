@@ -103,7 +103,7 @@ func TestConfirmEventUseCase_Execute(t *testing.T) {
 
 			// Assert
 			require.Error(t, err)
-			assert.Equal(t, 409, apperrors.HTTPStatusCode(err))
+			assert.Equal(t, apperrors.KindConflict, apperrors.KindOf(err))
 		})
 	})
 }

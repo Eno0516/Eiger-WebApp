@@ -40,7 +40,7 @@ func (uc *ApproveMemberUseCase) Execute(ctx context.Context, input ApproveMember
 		return err
 	}
 	if member.Role != entity.CircleRoleVisitor {
-		return apperrors.NewBadRequest("target user is not a visitor", nil)
+		return apperrors.Invalid(apperrors.CodeNotVisitor, nil)
 	}
 	member.Role = entity.CircleRoleMember
 	if err := uc.circleMemberRepo.Upsert(ctx, member); err != nil {

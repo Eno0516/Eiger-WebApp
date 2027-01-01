@@ -58,7 +58,7 @@ func TestApplyEventUseCase_Execute(t *testing.T) {
 			// Act / Assert
 			err := uc.Execute(context.Background(), ApplyEventInput{EventID: "event-1", UserID: "user-1"})
 			require.Error(t, err)
-			assert.Equal(t, 404, apperrors.HTTPStatusCode(err))
+			assert.Equal(t, apperrors.KindNotFound, apperrors.KindOf(err))
 		})
 
 		t.Run("申請済みの場合 ErrConflict が返る", func(t *testing.T) {
@@ -78,7 +78,7 @@ func TestApplyEventUseCase_Execute(t *testing.T) {
 			// Act / Assert
 			err := uc.Execute(context.Background(), ApplyEventInput{EventID: "event-1", UserID: "user-1"})
 			require.Error(t, err)
-			assert.Equal(t, 409, apperrors.HTTPStatusCode(err))
+			assert.Equal(t, apperrors.KindConflict, apperrors.KindOf(err))
 		})
 
 		t.Run("Upsert に失敗した場合エラーが返る", func(t *testing.T) {

@@ -43,7 +43,7 @@ func (r *UserProfileRepository) FindByUserID(ctx context.Context, userID string)
 func (r *UserProfileRepository) Create(ctx context.Context, profile *entity.UserProfile) (*entity.UserProfile, error) {
 	uid, err := parseUUID(profile.UserID)
 	if err != nil {
-		return nil, apperrors.NewBadRequest("invalid user id", err)
+		return nil, apperrors.Invalid(apperrors.CodeInvalidUserID, err)
 	}
 	row, err := r.q.CreateUserProfile(ctx, sqlcgen.CreateUserProfileParams{
 		UserID:      uid,

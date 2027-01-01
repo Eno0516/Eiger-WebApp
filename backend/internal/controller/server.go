@@ -45,22 +45,22 @@ func NewServer(
 	}
 }
 
-// NewResponseErrorHandler は、usecase が返した error を apperrors を通じて
+// NewResponseErrorHandler は、usecase が返した error を、変換の表を使って
 // ステータスコード・メッセージに変換し、{"error": "..."} 形式で返すハンドラを作る。
 // 5XX は原因をエラーレベルで、4XX は理由を情報レベルで記録する（document/errors/policy.md）。
 // gen.NewStrictHandlerWithOptions の StrictHTTPServerOptions に渡す。
 func NewResponseErrorHandler(log zerolog.Logger) func(http.ResponseWriter, *http.Request, error) {
 	return func(w http.ResponseWriter, r *http.Request, err error) {
-		status := apperrors.HTTPStatusCode(err)
+		status := statusOf(err)
 		event := log.Info()
 		if status >= http.StatusInternalServerError {
 			event = log.Error()
 		}
-		event.Err(err).Str("method", r.Method).Str("path", r.URL.Path).Int("status", status).Msg("request failed")
+		event.Err(err).Str("method", r.Method).Str("path", r.URL.Path).Int("status", status).Str("code", string(apperrors.CodeOf(err))).Msg("request failed")
 
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
-		json.NewEncoder(w).Encode(gen.Error{Error: apperrors.HTTPMessage(err)})
+		json.NewEncoder(w).Encode(gen.Error{Error: messageOf(err)})
 	}
 }
 

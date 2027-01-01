@@ -30,97 +30,59 @@ backend/
 
 ## エラーハンドリングパターン
 
-HTTP ステータスコードの決定は **usecase 層** で行い、**handler 層** がそれを読み取ってフロントへ返す。
+分類と扱いの基準は [document/errors/policy.md](../document/errors/policy.md)、実装の書き方は [document/errors/backend/error.md](../document/errors/backend/error.md) を参照する。
+
+内部のエラー（`pkg/apperrors`）は、何が起きたか（Kind と Code）を持つ。HTTP のステータスと利用者向けの文言は **handler 層** が表で決める。
 
 ### 各層の責務
 
 | 層 | やること | やらないこと |
 |---|---|---|
-| `domain/entity` | `errors.New()` でドメインエラーを定義する | HTTP コードを持たせる |
-| `repository` | DB エラーを `apperrors` センチネルに変換する | ビジネスロジックを書く |
-| `usecase` | `apperrors.NewXxx()` でエラーを生成・ラップする | raw な数値リテラル (`400` など) を書く |
-| `handler/controller` | `apperrors.HTTPStatusCode(err)` と `apperrors.HTTPMessage(err)` でレスポンスを返す | エラーの種類を自前で判定する |
+| `domain/entity` | `errors.New()` でドメインエラーを定義する | HTTP の都合を持たせる |
+| `repository` | 「対象がない」「重複」を `apperrors.ErrNotFound` / `ErrConflict` に変換し、それ以外はそのまま返す | ビジネスロジックを書く |
+| `usecase` | 意味を決めて、型付きコンストラクタで包む | ステータスや文言を決める |
+| `handler/controller` | 表（`internal/controller/error_response.go`）で変換して返し、記録する | `err.Error()` をクライアントへ返す |
+
+### コンストラクタ（`pkg/apperrors`）
+
+```go
+apperrors.Invalid(code, err)      // 400
+apperrors.Unauthorized(code, err) // 401
+apperrors.Forbidden(code, err)    // 403
+apperrors.NotFound(code, err)     // 404
+apperrors.Conflict(code, err)     // 409
+apperrors.Internal(op, err)       // 500（op は何をしていたか）
+
+apperrors.KindOf(err) // AppError でなければ KindUnknown（500）
+apperrors.CodeOf(err) // AppError でなければ CodeInternal
+```
 
 ### コード例
 
-**domain/entity** — 純粋な Go エラー（HTTP コード不要）
-
 ```go
-var (
-    ErrUserDisplayNameRequired  = errors.New("display name is required")
-    ErrUserLineUserIDRequired   = errors.New("line user id is required")
-)
-```
-
-**repository** — DB エラー → `apperrors` センチネルに変換
-
-```go
-func (r *UserRepository) FindByID(ctx context.Context, id string) (*entity.User, error) {
-    row, err := r.q.GetUserByID(ctx, id)
-    if errors.Is(err, pgx.ErrNoRows) {
-        return nil, apperrors.ErrNotFound   // センチネルをそのまま返す
-    }
-    if err != nil {
-        return nil, apperrors.NewInternal("get user", err)
-    }
-    return toEntity(row), nil
+// repository: 「対象がない」だけを決まったエラーにする
+if errors.Is(err, pgx.ErrNoRows) {
+    return nil, apperrors.ErrNotFound
 }
-```
 
-**usecase** — 型付きコンストラクタ (`NewXxx`) を使う。raw な数値リテラルは書かない。
-
-```go
-// バリデーションエラー → 400
+// usecase: 意味を決めて包む
 if err := user.Validate(); err != nil {
-    return nil, apperrors.NewBadRequest("validation failed", err)
+    return nil, apperrors.Invalid(apperrors.CodeValidationFailed, err)
 }
-
-// 重複エラー → 409
 if existing != nil {
-    return nil, apperrors.NewConflict("email already in use", nil)
+    return nil, apperrors.Conflict(apperrors.CodeAlreadyRegistered, nil)
 }
-
-// repository のエラーは fmt.Errorf でコンテキストを追加して上流へ伝播
-// （エラーチェーンが維持されるため HTTPStatusCode() は正しく動作する）
 if err := r.repo.Create(ctx, user); err != nil {
-    return nil, fmt.Errorf("create user: %w", err)
+    return nil, apperrors.Internal("create user", err)
 }
-```
-
-**handler/controller** — `apperrors` を通じてコードとメッセージを取得する
-
-```go
-out, err := h.createUC.Execute(r.Context(), input)
-if err != nil {
-    if apperrors.HTTPStatusCode(err) >= 500 {
-        h.log.Error().Err(err).Msg("internal error")
-    }
-    h.writeError(w, apperrors.HTTPStatusCode(err), apperrors.HTTPMessage(err))
-    return
-}
-```
-
-### 利用可能なコンストラクタ（`pkg/apperrors`）
-
-```go
-apperrors.NewBadRequest(message string, err error)   // 400
-apperrors.NewUnauthorized(message string, err error) // 401
-apperrors.NewForbidden(message string, err error)    // 403
-apperrors.NewNotFound(message string, err error)     // 404
-apperrors.NewConflict(message string, err error)     // 409
-apperrors.NewInternal(message string, err error)     // 500
-
-// handler 層での読み取り
-apperrors.HTTPStatusCode(err error) int    // AppError でなければ 500
-apperrors.HTTPMessage(err error) string    // AppError でなければ "internal server error"
 ```
 
 ### ルール
 
-1. `usecase` 層で raw な `http.StatusXxx` や数値リテラル（`400` など）を書かない
-2. `repository` 層は必ず pgx/DB エラーを `apperrors` センチネルに変換して返す
-3. `handler` 層は `err.Error()` を直接クライアントへ返さない（内部情報の漏洩防止）
-4. `fmt.Errorf("...: %w", err)` でラップしてもエラーチェーンが維持されるため問題ない
+1. `usecase` 層で `http.StatusXxx` や数値リテラル（`400` など）を書かない
+2. `handler` 層は `err.Error()` を直接クライアントへ返さない（内部情報の漏洩防止）
+3. コードを足すときは、`pkg/apperrors` の定数と `error_response.go` の文言の表の両方に足す。コードは画面との約束なので、後から変えない
+4. `fmt.Errorf("...: %w", err)` で包んでも、Kind と Code は取り出せる
 
 ---
 

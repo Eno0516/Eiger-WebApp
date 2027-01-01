@@ -67,7 +67,7 @@ func NewLineWebhookHandler(channelSecret string, approver LineApprover, replier 
 			out, err := approver.Execute(r.Context(), circleuc.ApproveFromLineInput{
 				ActorLineUserID: ev.Source.UserID, CircleID: circleID, ApplicantUserID: applicantID,
 			})
-			if err != nil && apperrors.HTTPStatusCode(err) >= 500 {
+			if err != nil && isFailure(err) {
 				log.Error().Err(err).Msg("line webhook: approve failed")
 			}
 			if ev.ReplyToken == "" {
@@ -82,6 +82,12 @@ func NewLineWebhookHandler(channelSecret string, approver LineApprover, replier 
 	return mux
 }
 
+// isFailure は、利用者の操作が原因ではない失敗(異常・想定外)かを返す。
+func isFailure(err error) bool {
+	kind := apperrors.KindOf(err)
+	return kind == apperrors.KindInternal || kind == apperrors.KindUnknown
+}
+
 // approvalReply は、承認の結果を押した人に伝える文面。内部のエラー文は載せない。
 func approvalReply(out *circleuc.ApproveFromLineOutput, err error) string {
 	switch {
@@ -89,9 +95,9 @@ func approvalReply(out *circleuc.ApproveFromLineOutput, err error) string {
 		return fmt.Sprintf("%s さんを「%s」のメンバーとして承認しました。", out.ApplicantName, out.CircleName)
 	case errors.Is(err, circleuc.ErrAlreadyHandled):
 		return "この申請は、すでに処理されています。"
-	case apperrors.HTTPStatusCode(err) == http.StatusForbidden:
+	case apperrors.KindOf(err) == apperrors.KindForbidden:
 		return "承認できるのは、そのサークルの admin だけです。"
-	case apperrors.HTTPStatusCode(err) == http.StatusNotFound:
+	case apperrors.KindOf(err) == apperrors.KindNotFound:
 		return "対象の申請が見つかりませんでした。"
 	default:
 		return "承認に失敗しました。しばらくしてからもう一度お試しください。"
