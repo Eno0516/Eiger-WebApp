@@ -25,7 +25,7 @@ func respond(err error) (*httptest.ResponseRecorder, string) {
 }
 
 func TestNewResponseErrorHandler(t *testing.T) {
-	t.Run("異常系", func(t *testing.T) {
+	t.Run("正常系", func(t *testing.T) {
 		t.Run("500になるエラーは、原因とリクエストがエラーレベルで記録される", func(t *testing.T) {
 			// Arrange
 			err := fmt.Errorf("create circle: %w", errors.New("connection refused"))
