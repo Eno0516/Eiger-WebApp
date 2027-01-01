@@ -45,13 +45,23 @@ func NewServer(
 	}
 }
 
-// ResponseErrorHandler は usecase が返した error を apperrors を通じて
-// ステータスコード・メッセージに変換し、{"error": "..."} 形式で返す。
+// NewResponseErrorHandler は、usecase が返した error を apperrors を通じて
+// ステータスコード・メッセージに変換し、{"error": "..."} 形式で返すハンドラを作る。
+// 5XX は原因をエラーレベルで、4XX は理由を情報レベルで記録する（document/errors/policy.md）。
 // gen.NewStrictHandlerWithOptions の StrictHTTPServerOptions に渡す。
-func ResponseErrorHandler(w http.ResponseWriter, r *http.Request, err error) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(apperrors.HTTPStatusCode(err))
-	json.NewEncoder(w).Encode(gen.Error{Error: apperrors.HTTPMessage(err)})
+func NewResponseErrorHandler(log zerolog.Logger) func(http.ResponseWriter, *http.Request, error) {
+	return func(w http.ResponseWriter, r *http.Request, err error) {
+		status := apperrors.HTTPStatusCode(err)
+		event := log.Info()
+		if status >= http.StatusInternalServerError {
+			event = log.Error()
+		}
+		event.Err(err).Str("method", r.Method).Str("path", r.URL.Path).Int("status", status).Msg("request failed")
+
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		json.NewEncoder(w).Encode(gen.Error{Error: apperrors.HTTPMessage(err)})
+	}
 }
 
 // RequestErrorHandler はリクエスト自体の不正（JSONボディのデコード失敗・パスパラメータの

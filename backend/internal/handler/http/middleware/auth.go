@@ -32,6 +32,12 @@ func writeForbidden(w http.ResponseWriter) {
 	json.NewEncoder(w).Encode(map[string]string{"error": "forbidden"}) //nolint:errcheck
 }
 
+func writeNotFound(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusNotFound)
+	json.NewEncoder(w).Encode(map[string]string{"error": "not found"}) //nolint:errcheck
+}
+
 func writeInternalError(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusInternalServerError)
@@ -68,6 +74,21 @@ func JWTAuth(jwtGen *jwt.Generator, blacklist domainrepo.TokenBlacklistRepositor
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
+}
+
+// writeLookupError は、権限の確認に使う取得が失敗したときの応答を書く。
+// 対象がないときは notFoundStatus、それ以外（DB の障害など）は原因を記録して 500。
+func writeLookupError(w http.ResponseWriter, err error, msg string, notFoundStatus int) {
+	if errors.Is(err, apperrors.ErrNotFound) {
+		if notFoundStatus == http.StatusNotFound {
+			writeNotFound(w)
+		} else {
+			writeForbidden(w)
+		}
+		return
+	}
+	log.Error().Err(err).Msg(msg)
+	writeInternalError(w)
 }
 
 // RequireSystemAdmin は is_system_admin = true のユーザーのみ通すミドルウェア。
@@ -136,7 +157,11 @@ func RequireCircleAdmin(repo domainrepo.CircleMemberRepository) func(http.Handle
 			}
 			circleID := chi.URLParam(r, "id")
 			member, err := repo.FindByCircleAndUser(r.Context(), circleID, claims.UserID)
-			if err != nil || member.Role != entity.CircleRoleAdmin {
+			if err != nil {
+				writeLookupError(w, err, "find circle member failed", http.StatusForbidden)
+				return
+			}
+			if member.Role != entity.CircleRoleAdmin {
 				writeForbidden(w)
 				return
 			}
@@ -161,7 +186,11 @@ func RequireSystemAdminOrCircleAdminByParam(repo domainrepo.CircleMemberReposito
 			}
 			circleID := chi.URLParam(r, paramName)
 			member, err := repo.FindByCircleAndUser(r.Context(), circleID, claims.UserID)
-			if err != nil || member.Role != entity.CircleRoleAdmin {
+			if err != nil {
+				writeLookupError(w, err, "find circle member failed", http.StatusForbidden)
+				return
+			}
+			if member.Role != entity.CircleRoleAdmin {
 				writeForbidden(w)
 				return
 			}
@@ -178,8 +207,8 @@ func RequireSystemAdminOrCircleAdmin(repo domainrepo.CircleMemberRepository) fun
 
 // RequireSystemAdminOrCircleAdminForEvent は system_admin、または
 // URLパラメータ "id"（イベントID）を eventRepo.FindByID で解決した CircleID に対する
-// circle_admin のみ通すミドルウェア。イベントが存在しない場合は他ルートと同様に
-// 403 を返す（存在有無を一般ユーザーに開示しない）。
+// circle_admin のみ通すミドルウェア。イベントが存在しない場合は 404、
+// メンバーでない・管理者でない場合は 403 を返す。
 func RequireSystemAdminOrCircleAdminForEvent(eventRepo domainrepo.EventRepository, circleMemberRepo domainrepo.CircleMemberRepository) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -195,11 +224,15 @@ func RequireSystemAdminOrCircleAdminForEvent(eventRepo domainrepo.EventRepositor
 			eventID := chi.URLParam(r, "id")
 			ev, err := eventRepo.FindByID(r.Context(), eventID)
 			if err != nil {
-				writeForbidden(w)
+				writeLookupError(w, err, "find event failed", http.StatusNotFound)
 				return
 			}
 			member, err := circleMemberRepo.FindByCircleAndUser(r.Context(), ev.CircleID, claims.UserID)
-			if err != nil || member.Role != entity.CircleRoleAdmin {
+			if err != nil {
+				writeLookupError(w, err, "find circle member failed", http.StatusForbidden)
+				return
+			}
+			if member.Role != entity.CircleRoleAdmin {
 				writeForbidden(w)
 				return
 			}

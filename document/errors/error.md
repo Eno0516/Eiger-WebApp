@@ -37,5 +37,6 @@ HTTP レスポンス  { "error": "..." }  status: 4xx / 5xx
 
 | 対象 | ファイル |
 |---|---|
+| 分類と扱いの基準 | [policy.md](policy.md) |
 | バックエンド（Go） | [backend/error.md](backend/error.md) |
 | フロントエンド（TypeScript） | [frontend/error.md](frontend/error.md) |
