@@ -35,7 +35,7 @@ func (uc *ConfirmEventUseCase) Execute(ctx context.Context, input ConfirmEventIn
 		return err
 	}
 	if ev.IsConfirmed() {
-		return apperrors.NewConflict("event already confirmed", nil)
+		return apperrors.Conflict(apperrors.CodeEventAlreadyConfirmed, nil)
 	}
 
 	// confirmed_at を記録

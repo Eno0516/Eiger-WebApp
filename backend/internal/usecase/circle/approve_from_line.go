@@ -10,7 +10,7 @@ import (
 )
 
 // ErrAlreadyHandled は、申請がすでに処理済み（承認済みなど）であることを表す。
-var ErrAlreadyHandled = apperrors.NewConflict("application already handled", nil)
+var ErrAlreadyHandled = apperrors.Conflict(apperrors.CodeApplicationHandled, nil)
 
 type ApproveFromLineInput struct {
 	ActorLineUserID string // ボタンを押した人の LINE ユーザー ID
@@ -49,7 +49,7 @@ func NewApproveFromLineUseCase(
 func (uc *ApproveFromLineUseCase) Execute(ctx context.Context, in ApproveFromLineInput) (*ApproveFromLineOutput, error) {
 	actor, err := uc.userRepo.FindByLineUserID(ctx, in.ActorLineUserID)
 	if errors.Is(err, apperrors.ErrNotFound) {
-		return nil, apperrors.NewForbidden("not a registered user", nil)
+		return nil, apperrors.Forbidden(apperrors.CodeNotRegisteredUser, nil)
 	}
 	if err != nil {
 		return nil, err
@@ -60,7 +60,7 @@ func (uc *ApproveFromLineUseCase) Execute(ctx context.Context, in ApproveFromLin
 			return nil, err
 		}
 		if m == nil || m.Role != entity.CircleRoleAdmin {
-			return nil, apperrors.NewForbidden("only circle admins can approve", nil)
+			return nil, apperrors.Forbidden(apperrors.CodeNotCircleAdmin, nil)
 		}
 	}
 	circle, err := uc.circleRepo.FindByID(ctx, in.CircleID)

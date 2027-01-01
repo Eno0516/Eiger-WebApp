@@ -33,7 +33,7 @@ func NewLineVerifyUseCase(verifier LINEIDTokenVerifier) *LineVerifyUseCase {
 func (uc *LineVerifyUseCase) Execute(ctx context.Context, input LineVerifyInput) (*LineVerifyOutput, error) {
 	lineUserID, err := uc.verifier.Verify(ctx, input.IDToken)
 	if err != nil {
-		return nil, apperrors.NewUnauthorized("invalid id token", err)
+		return nil, apperrors.Unauthorized(apperrors.CodeInvalidIDToken, err)
 	}
 	return &LineVerifyOutput{LineUserID: lineUserID}, nil
 }

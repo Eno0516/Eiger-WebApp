@@ -41,7 +41,7 @@ func (uc *CreateEventUseCase) Execute(ctx context.Context, input CreateEventInpu
 		LineGroupURL: input.LineGroupURL,
 	}
 	if err := ev.Validate(); err != nil {
-		return nil, apperrors.NewBadRequest("validation failed", err)
+		return nil, apperrors.Invalid(apperrors.CodeValidationFailed, err)
 	}
 	if err := uc.eventRepo.Create(ctx, ev); err != nil {
 		return nil, fmt.Errorf("create event: %w", err)

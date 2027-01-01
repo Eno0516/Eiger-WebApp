@@ -68,7 +68,7 @@ func TestLineAuthAPI(t *testing.T) {
 			// Arrange
 			srv := newTestServer(t, apiTestConfig{
 				userRepo:     &mockLineAuthUserRepo{},
-				lineVerifier: &mockVerifier{err: apperrors.NewUnauthorized("invalid token", nil)},
+				lineVerifier: &mockVerifier{err: apperrors.Unauthorized(apperrors.CodeInvalidIDToken, nil)},
 				jwtGenUC:     &mockJWTGen{},
 			})
 			defer srv.Close()

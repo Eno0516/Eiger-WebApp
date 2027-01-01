@@ -2,6 +2,7 @@ package lineauth
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/enoro/eiger-webapp/backend/pkg/apperrors"
@@ -18,7 +19,7 @@ func NewMockVerifier() *MockVerifier { return &MockVerifier{} }
 func (MockVerifier) Verify(_ context.Context, idToken string) (string, error) {
 	name, ok := strings.CutPrefix(idToken, mockTokenPrefix)
 	if !ok || name == "" {
-		return "", apperrors.NewUnauthorized("invalid mock id token", nil)
+		return "", apperrors.Unauthorized(apperrors.CodeInvalidIDToken, errors.New("invalid mock id token"))
 	}
 	return "dev-" + name, nil
 }

@@ -28,7 +28,7 @@ func NewUpdateParticipantStatusUseCase(repo domainrepo.EventParticipantRepositor
 // Execute は対象ユーザーのステータスを更新する。
 func (uc *UpdateParticipantStatusUseCase) Execute(ctx context.Context, input UpdateParticipantStatusInput) error {
 	if err := entity.ValidateParticipantStatus(input.Status); err != nil {
-		return apperrors.NewBadRequest("invalid status", err)
+		return apperrors.Invalid(apperrors.CodeInvalidParticipantStatus, err)
 	}
 	p := &entity.EventParticipant{
 		EventID: input.EventID,

@@ -27,11 +27,11 @@ func NewCircleMemberRepository(db *pgxpool.Pool) *CircleMemberRepository {
 func (r *CircleMemberRepository) Upsert(ctx context.Context, member *entity.CircleMember) error {
 	cid, err := parseUUID(member.CircleID)
 	if err != nil {
-		return apperrors.NewBadRequest("invalid circle id", err)
+		return apperrors.Invalid(apperrors.CodeInvalidCircleID, err)
 	}
 	uid, err := parseUUID(member.UserID)
 	if err != nil {
-		return apperrors.NewBadRequest("invalid user id", err)
+		return apperrors.Invalid(apperrors.CodeInvalidUserID, err)
 	}
 	_, err = r.q.UpsertCircleMember(ctx, sqlcgen.UpsertCircleMemberParams{
 		CircleID: cid,

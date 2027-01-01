@@ -34,7 +34,7 @@ func (uc *BulkUpdateParticipantsUseCase) Execute(ctx context.Context, input Bulk
 	participants := make([]*entity.EventParticipant, 0, len(input.Participant))
 	for _, u := range input.Participant {
 		if err := entity.ValidateParticipantStatus(u.Status); err != nil {
-			return apperrors.NewBadRequest("invalid status", err)
+			return apperrors.Invalid(apperrors.CodeInvalidParticipantStatus, err)
 		}
 		participants = append(participants, &entity.EventParticipant{
 			EventID: input.EventID,
