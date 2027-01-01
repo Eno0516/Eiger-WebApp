@@ -24,28 +24,45 @@ func respond(err error) (*httptest.ResponseRecorder, string) {
 	return rec, logs.String()
 }
 
-func TestResponseErrorHandler(t *testing.T) {
-	t.Run("500 になるエラーは、原因とリクエストがエラーレベルで記録される", func(t *testing.T) {
-		rec, logs := respond(fmt.Errorf("create circle: %w", errors.New("connection refused")))
+func TestNewResponseErrorHandler(t *testing.T) {
+	t.Run("異常系", func(t *testing.T) {
+		t.Run("500になるエラーは、原因とリクエストがエラーレベルで記録される", func(t *testing.T) {
+			// Arrange
+			err := fmt.Errorf("create circle: %w", errors.New("connection refused"))
 
-		assert.Equal(t, http.StatusInternalServerError, rec.Code)
-		assert.Contains(t, logs, `"level":"error"`)
-		assert.Contains(t, logs, "create circle: connection refused")
-		assert.Contains(t, logs, `"method":"POST"`)
-		assert.Contains(t, logs, `"path":"/api/v1/circles"`)
-	})
+			// Act
+			rec, logs := respond(err)
 
-	t.Run("500 の応答には、内部の詳細を含めない", func(t *testing.T) {
-		rec, _ := respond(apperrors.NewInternal("update user", errors.New("connection refused")))
+			// Assert
+			assert.Equal(t, http.StatusInternalServerError, rec.Code)
+			assert.Contains(t, logs, `"level":"error"`)
+			assert.Contains(t, logs, "create circle: connection refused")
+			assert.Contains(t, logs, `"method":"POST"`)
+			assert.Contains(t, logs, `"path":"/api/v1/circles"`)
+		})
 
-		assert.NotContains(t, rec.Body.String(), "connection refused")
-	})
+		t.Run("500の応答には、内部の詳細を含めない", func(t *testing.T) {
+			// Arrange
+			err := apperrors.NewInternal("update user", errors.New("connection refused"))
 
-	t.Run("4XX になるエラーは、情報レベルで記録される", func(t *testing.T) {
-		rec, logs := respond(apperrors.NewConflict("already applied", nil))
+			// Act
+			rec, _ := respond(err)
 
-		assert.Equal(t, http.StatusConflict, rec.Code)
-		assert.Contains(t, logs, `"level":"info"`)
-		assert.Contains(t, logs, "already applied")
+			// Assert
+			assert.NotContains(t, rec.Body.String(), "connection refused")
+		})
+
+		t.Run("4XXになるエラーは、情報レベルで記録される", func(t *testing.T) {
+			// Arrange
+			err := apperrors.NewConflict("already applied", nil)
+
+			// Act
+			rec, logs := respond(err)
+
+			// Assert
+			assert.Equal(t, http.StatusConflict, rec.Code)
+			assert.Contains(t, logs, `"level":"info"`)
+			assert.Contains(t, logs, "already applied")
+		})
 	})
 }

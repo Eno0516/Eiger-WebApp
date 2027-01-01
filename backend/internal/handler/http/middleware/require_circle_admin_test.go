@@ -7,7 +7,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/enoro/eiger-webapp/backend/internal/domain/entity"
 	domainrepo "github.com/enoro/eiger-webapp/backend/internal/domain/repository"
@@ -31,32 +33,130 @@ func (brokenEvents) FindByID(context.Context, string) (*entity.Event, error) {
 	return nil, errors.New("connection refused")
 }
 
-func statusThrough(guard func(http.Handler) http.Handler) int {
+// ユーザー u1 がサークル c1 の管理者であるリポジトリを返す。
+func membersWithAdmin(t *testing.T) *memory.CircleMemberRepository {
+	t.Helper()
+	members := memory.NewCircleMemberRepository()
+	require.NoError(t, members.Upsert(context.Background(), &entity.CircleMember{CircleID: "c1", UserID: "u1", Role: entity.CircleRoleAdmin}))
+	return members
+}
+
+// ユーザー u1 が、URL パラメータを指定して guard を通ったときのステータスを返す。
+func statusThrough(guard func(http.Handler) http.Handler, paramName, paramValue string) int {
 	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	req = req.WithContext(context.WithValue(req.Context(), middleware.ClaimsKey, &jwt.Claims{UserID: "u1"}))
+	params := chi.NewRouteContext()
+	params.URLParams.Add(paramName, paramValue)
+	ctx := context.WithValue(context.Background(), chi.RouteCtxKey, params)
+	ctx = context.WithValue(ctx, middleware.ClaimsKey, &jwt.Claims{UserID: "u1"})
 	rec := httptest.NewRecorder()
-	guard(next).ServeHTTP(rec, req)
+	guard(next).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil).WithContext(ctx))
 	return rec.Code
 }
 
-func TestRequireCircleAdmin_DB障害(t *testing.T) {
-	members := memory.NewCircleMemberRepository()
+func TestRequireCircleAdmin(t *testing.T) {
+	t.Run("正常系", func(t *testing.T) {
+		t.Run("サークルの管理者は通る", func(t *testing.T) {
+			// Arrange
+			guard := middleware.RequireCircleAdmin(membersWithAdmin(t))
 
-	cases := []struct {
-		name  string
-		guard func(http.Handler) http.Handler
-		want  int
-	}{
-		{"メンバーでない人は 403", middleware.RequireCircleAdmin(members), http.StatusForbidden},
-		{"メンバーの確認で DB が失敗すると 500", middleware.RequireCircleAdmin(brokenMembers{}), http.StatusInternalServerError},
-		{"サークル指定の確認で DB が失敗すると 500", middleware.RequireSystemAdminOrCircleAdminByParam(brokenMembers{}, "circleId"), http.StatusInternalServerError},
-		{"存在しないイベントは 404", middleware.RequireSystemAdminOrCircleAdminForEvent(memory.NewEventRepository(), members), http.StatusNotFound},
-		{"イベントの取得で DB が失敗すると 500", middleware.RequireSystemAdminOrCircleAdminForEvent(brokenEvents{}, members), http.StatusInternalServerError},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			assert.Equal(t, tc.want, statusThrough(tc.guard))
+			// Act
+			status := statusThrough(guard, "id", "c1")
+
+			// Assert
+			assert.Equal(t, http.StatusOK, status)
 		})
-	}
+	})
+
+	t.Run("異常系", func(t *testing.T) {
+		t.Run("メンバーでない人は403", func(t *testing.T) {
+			// Arrange
+			guard := middleware.RequireCircleAdmin(memory.NewCircleMemberRepository())
+
+			// Act
+			status := statusThrough(guard, "id", "c1")
+
+			// Assert
+			assert.Equal(t, http.StatusForbidden, status)
+		})
+
+		t.Run("メンバーの確認でDBが失敗すると500", func(t *testing.T) {
+			// Arrange
+			guard := middleware.RequireCircleAdmin(brokenMembers{})
+
+			// Act
+			status := statusThrough(guard, "id", "c1")
+
+			// Assert
+			assert.Equal(t, http.StatusInternalServerError, status)
+		})
+	})
+}
+
+func TestRequireSystemAdminOrCircleAdminByParam(t *testing.T) {
+	t.Run("正常系", func(t *testing.T) {
+		t.Run("指定されたサークルの管理者は通る", func(t *testing.T) {
+			// Arrange
+			guard := middleware.RequireSystemAdminOrCircleAdminByParam(membersWithAdmin(t), "circleId")
+
+			// Act
+			status := statusThrough(guard, "circleId", "c1")
+
+			// Assert
+			assert.Equal(t, http.StatusOK, status)
+		})
+	})
+
+	t.Run("異常系", func(t *testing.T) {
+		t.Run("メンバーの確認でDBが失敗すると500", func(t *testing.T) {
+			// Arrange
+			guard := middleware.RequireSystemAdminOrCircleAdminByParam(brokenMembers{}, "circleId")
+
+			// Act
+			status := statusThrough(guard, "circleId", "c1")
+
+			// Assert
+			assert.Equal(t, http.StatusInternalServerError, status)
+		})
+	})
+}
+
+func TestRequireSystemAdminOrCircleAdminForEvent(t *testing.T) {
+	t.Run("正常系", func(t *testing.T) {
+		t.Run("イベントのサークルの管理者は通る", func(t *testing.T) {
+			// Arrange
+			events := memory.NewEventRepository()
+			require.NoError(t, events.Create(context.Background(), &entity.Event{ID: "e1", CircleID: "c1"}))
+			guard := middleware.RequireSystemAdminOrCircleAdminForEvent(events, membersWithAdmin(t))
+
+			// Act
+			status := statusThrough(guard, "id", "e1")
+
+			// Assert
+			assert.Equal(t, http.StatusOK, status)
+		})
+	})
+
+	t.Run("異常系", func(t *testing.T) {
+		t.Run("イベントが存在しないと404", func(t *testing.T) {
+			// Arrange
+			guard := middleware.RequireSystemAdminOrCircleAdminForEvent(memory.NewEventRepository(), memory.NewCircleMemberRepository())
+
+			// Act
+			status := statusThrough(guard, "id", "e1")
+
+			// Assert
+			assert.Equal(t, http.StatusNotFound, status)
+		})
+
+		t.Run("イベントの取得でDBが失敗すると500", func(t *testing.T) {
+			// Arrange
+			guard := middleware.RequireSystemAdminOrCircleAdminForEvent(brokenEvents{}, memory.NewCircleMemberRepository())
+
+			// Act
+			status := statusThrough(guard, "id", "e1")
+
+			// Assert
+			assert.Equal(t, http.StatusInternalServerError, status)
+		})
+	})
 }
