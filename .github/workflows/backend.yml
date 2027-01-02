@@ -61,6 +61,7 @@ jobs:
         module:
           - backend
           - miniapps/car/backend
+          - miniapps/event/backend
 
     # PostgreSQL を使うテスト(マイグレーション・repository の契約・排他制約)を、スキップせずに流す。
     # テストは、この接続先に専用の DB を作って、終わったら捨てる。
@@ -80,6 +81,7 @@ jobs:
     env:
       TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres?sslmode=disable
       CAR_TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres?sslmode=disable
+      EVENT_TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres?sslmode=disable
 
     defaults:
       run:

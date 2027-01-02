@@ -77,3 +77,38 @@ func TestHost_ミニアプリに渡す学年(t *testing.T) {
 		}
 	})
 }
+
+// TestHost_ミニアプリに渡す管理者判定: イベントの作成など、管理者だけができる操作に使う(host.IsAdmin)。
+func TestHost_ミニアプリに渡す管理者判定(t *testing.T) {
+	ctx := context.Background()
+	members := memrepo.NewCircleMemberRepository()
+	for _, m := range []entity.CircleMember{
+		{CircleID: "c1", UserID: "admin", Role: entity.CircleRoleAdmin},
+		{CircleID: "c1", UserID: "member", Role: entity.CircleRoleMember},
+		{CircleID: "c1", UserID: "applicant", Role: entity.CircleRoleVisitor},
+	} {
+		m := m
+		if err := members.Upsert(ctx, &m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h := host{members: members}
+
+	for _, tc := range []struct {
+		name, circle, user string
+		want               bool
+	}{
+		{"サークルの管理者は管理者", "c1", "admin", true},
+		{"一般メンバーは管理者ではない", "c1", "member", false},
+		{"参加申請中の人は管理者ではない", "c1", "applicant", false},
+		{"サークルに属さない人は、エラーにせず管理者ではない", "c1", "stranger", false},
+		{"別のサークルの管理者は、このサークルの管理者ではない", "c2", "admin", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := h.IsAdmin(ctx, tc.circle, tc.user)
+			if err != nil || got != tc.want {
+				t.Errorf("%v のはず: %v %v", tc.want, got, err)
+			}
+		})
+	}
+}
