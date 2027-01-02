@@ -2,7 +2,7 @@
 
 ## 基本方針
 
-- エラーは**構造化**して持ち回り、HTTP ステータスコードとクライアント向けメッセージを一元管理する
+- エラーは**構造化**して持ち回る（何が起きたか）。HTTP ステータスコードとクライアント向けメッセージへの変換は handler の表で一元管理する
 - 内部エラー文字列はクライアントへ露出させない
 - 詳細は各レイヤーのドキュメントを参照
 
@@ -16,10 +16,10 @@
      │  apperrors センチネルに変換
      ▼
 [backend: usecase]
-     │  apperrors.NewXxx() でステータスを付与
+     │  apperrors で Kind と Code を付与
      ▼
 [backend: handler]
-     │  HTTPStatusCode / HTTPMessage でレスポンス化
+     │  Kind と Code を表で変換してレスポンス化
      ▼
 HTTP レスポンス  { "error": "..." }  status: 4xx / 5xx
      ▼
@@ -37,5 +37,6 @@ HTTP レスポンス  { "error": "..." }  status: 4xx / 5xx
 
 | 対象 | ファイル |
 |---|---|
+| 分類と扱いの基準 | [policy.md](policy.md) |
 | バックエンド（Go） | [backend/error.md](backend/error.md) |
 | フロントエンド（TypeScript） | [frontend/error.md](frontend/error.md) |

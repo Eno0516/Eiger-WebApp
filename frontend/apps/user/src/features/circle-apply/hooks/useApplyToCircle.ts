@@ -3,6 +3,10 @@ import liff from '@line/liff'
 import { useApplyCircle } from '@eiger/gen'
 import { useErrorNotification } from '@eiger/shared/errors'
 
+// 開発用: make dev のときだけ LINE・GAS との連携を省き、申請画面の UI を確認できるようにする。
+// import.meta.env.DEV を併せて見るため、本番ビルドでは効かない。
+const isDevLineMock = () => import.meta.env.DEV && import.meta.env.VITE_DEV_LINE_MOCK === 'true'
+
 export type CircleApplyInput = {
   /** 本名（GAS → Circle Sheet にのみ送る） */
   realName: string
@@ -61,8 +65,10 @@ export function useApplyToCircle(circleId: string) {
   const submit = async (input: CircleApplyInput): Promise<boolean> => {
     setIsSubmitting(true)
     try {
-      await ensureFriend()
-      await writeToCircleSheet(input)
+      if (!isDevLineMock()) {
+        await ensureFriend()
+        await writeToCircleSheet(input)
+      }
       await mutateAsync({ id: circleId })
       return true
     } catch (err) {

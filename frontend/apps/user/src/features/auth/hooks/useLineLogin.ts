@@ -6,6 +6,11 @@ import { useAuth } from '@eiger/shared/hooks'
 const LIFF_ID = import.meta.env.VITE_LIFF_ID as string
 const LOGIN_ERROR_MESSAGE = 'LINE ログインに失敗しました。もう一度お試しください。'
 
+// 開発用: make dev のときだけ LINE 認証をモックにして、LINE なしで画面を確認できるようにする。
+// import.meta.env.DEV を併せて見るため、本番ビルドではモックにならない。
+const isDevLineMock = () => import.meta.env.DEV && import.meta.env.VITE_DEV_LINE_MOCK === 'true'
+const DEV_MOCK_ID_TOKEN = 'dev:user'
+
 export type LineLoginResult = {
   /** 初回ログイン（未登録ユーザー）かどうか */
   isNewUser: boolean
@@ -23,6 +28,12 @@ export function useLineLogin() {
    */
   const loginWithLine = async (): Promise<LineLoginResult | null> => {
     try {
+      if (isDevLineMock()) {
+        const data = await lineAuth({ id_token: DEV_MOCK_ID_TOKEN })
+        login(data.token)
+        return { isNewUser: data.is_new_user }
+      }
+
       await liff.init({ liffId: LIFF_ID })
 
       if (!liff.isLoggedIn()) {

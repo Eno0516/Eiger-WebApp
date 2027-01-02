@@ -78,7 +78,11 @@ func run() error {
 	eventParticipantRepo := postgres.NewEventParticipantRepository(db)
 
 	// ── Infrastructure ───────────────────────────────────────────────────────
-	lineVerifier := lineauth.NewVerifier(cfg.LineChannelID)
+	var lineVerifier authuc.LINEIDTokenVerifier = lineauth.NewVerifier(cfg.LineChannelID)
+	if cfg.DevLineAuthMock {
+		log.Warn().Msg("DEV_LINE_AUTH_MOCK is enabled; LINE ID token verification is mocked (development only)")
+		lineVerifier = lineauth.NewMockVerifier()
+	}
 	jwtGen := jwtpkg.NewGenerator(cfg.JWTSecretKey, 0)
 	if cfg.GoogleServiceAccount != "" && cfg.SignupSpreadsheetID != "" {
 		credentialsJSON, err := base64.StdEncoding.DecodeString(cfg.GoogleServiceAccount)
@@ -143,7 +147,7 @@ func run() error {
 	server := controller.NewServer(getUserUC, updateDisplayNameUC, lineVerifyUC, getOrCreateUC, issueTokenUC, registerUC, logoutUC, circleController, eventController, log)
 	userServer := gen.NewStrictHandlerWithOptions(server, nil, gen.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  controller.RequestErrorHandler,
-		ResponseErrorHandlerFunc: controller.ResponseErrorHandler,
+		ResponseErrorHandlerFunc: controller.NewResponseErrorHandler(log),
 	})
 
 	// ── Mini apps ────────────────────────────────────────────────────────────

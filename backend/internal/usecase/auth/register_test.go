@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/rs/zerolog"
@@ -159,7 +160,7 @@ func TestRegisterUseCase_Execute(t *testing.T) {
 
 			// Assert
 			require.Error(t, err)
-			assert.Equal(t, 409, apperrors.HTTPStatusCode(err))
+			assert.Equal(t, apperrors.KindConflict, apperrors.KindOf(err))
 		})
 
 		t.Run("ユーザーが存在しない場合 ErrNotFound が返る", func(t *testing.T) {
@@ -192,7 +193,7 @@ func TestRegisterUseCase_Execute(t *testing.T) {
 
 			// Assert
 			require.Error(t, err)
-			assert.Equal(t, 400, apperrors.HTTPStatusCode(err))
+			assert.Equal(t, apperrors.KindInvalid, apperrors.KindOf(err))
 		})
 
 		t.Run("必須項目が規則に合わない場合 400 が返り、プロフィールを作らない", func(t *testing.T) {
@@ -220,7 +221,7 @@ func TestRegisterUseCase_Execute(t *testing.T) {
 
 					// Assert
 					require.Error(t, err)
-					assert.Equal(t, 400, apperrors.HTTPStatusCode(err))
+					assert.Equal(t, apperrors.KindInvalid, apperrors.KindOf(err))
 					assert.Nil(t, profileRepo.createdProfile)
 					after, _ := userRepo.FindByID(context.Background(), u.ID)
 					assert.False(t, after.IsRegistered)
@@ -232,7 +233,7 @@ func TestRegisterUseCase_Execute(t *testing.T) {
 			// Arrange
 			userRepo := memory.NewUserRepository()
 			u := seedUser(t, userRepo, &entity.User{LineUserID: "line-user-4"})
-			profileRepo := &mockUserProfileRepo{createErr: apperrors.NewInternal("db error", nil)}
+			profileRepo := &mockUserProfileRepo{createErr: apperrors.Internal("db error", errors.New("boom"))}
 			uc := newTestRegisterUseCase(userRepo, profileRepo)
 			input := RegisterInput{
 				UserID: u.ID, DisplayName: "じろう", University: "○○大学", Faculty: "経済学部", Grade: "B4",
@@ -243,7 +244,7 @@ func TestRegisterUseCase_Execute(t *testing.T) {
 
 			// Assert
 			require.Error(t, err)
-			assert.Equal(t, 500, apperrors.HTTPStatusCode(err))
+			assert.Equal(t, apperrors.KindInternal, apperrors.KindOf(err))
 		})
 	})
 }

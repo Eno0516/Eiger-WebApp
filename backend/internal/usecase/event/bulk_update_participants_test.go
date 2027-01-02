@@ -60,7 +60,7 @@ func TestBulkUpdateParticipantsUseCase_Execute(t *testing.T) {
 				},
 			})
 			require.Error(t, err)
-			assert.Equal(t, 400, apperrors.HTTPStatusCode(err))
+			assert.Equal(t, apperrors.KindInvalid, apperrors.KindOf(err))
 		})
 
 		t.Run("BulkUpsert に失敗した場合エラーが返る", func(t *testing.T) {

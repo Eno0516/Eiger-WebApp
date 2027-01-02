@@ -30,7 +30,7 @@ func NewApplyEventUseCase(eventRepo domainrepo.EventRepository, participantRepo 
 func (uc *ApplyEventUseCase) Execute(ctx context.Context, input ApplyEventInput) error {
 	if _, err := uc.eventRepo.FindByID(ctx, input.EventID); err != nil {
 		if isNotFound(err) {
-			return apperrors.NewNotFound("event not found", err)
+			return apperrors.NotFound(apperrors.CodeEventNotFound, err)
 		}
 		return err
 	}
@@ -39,7 +39,7 @@ func (uc *ApplyEventUseCase) Execute(ctx context.Context, input ApplyEventInput)
 		return err
 	}
 	if existing != nil {
-		return apperrors.NewConflict("already applied", nil)
+		return apperrors.Conflict(apperrors.CodeAlreadyApplied, nil)
 	}
 	p := &entity.EventParticipant{
 		EventID: input.EventID,
@@ -53,5 +53,5 @@ func (uc *ApplyEventUseCase) Execute(ctx context.Context, input ApplyEventInput)
 }
 
 func isNotFound(err error) bool {
-	return apperrors.HTTPStatusCode(err) == 404
+	return apperrors.KindOf(err) == apperrors.KindNotFound
 }

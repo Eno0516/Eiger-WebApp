@@ -184,7 +184,7 @@ func newTestServer(t *testing.T, cfg apiTestConfig) *httptest.Server {
 	server := controller.NewServer(getUserUC, updateDisplayNameUC, lineVerifyUC, getOrCreateUC, issueTokenUC, registerUC, logoutUC, circleController, eventController, log)
 	userServer := gen.NewStrictHandlerWithOptions(server, nil, gen.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  controller.RequestErrorHandler,
-		ResponseErrorHandlerFunc: controller.ResponseErrorHandler,
+		ResponseErrorHandlerFunc: controller.NewResponseErrorHandler(log),
 	})
 
 	requireRegistered := func(next http.Handler) http.Handler { return next }

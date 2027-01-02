@@ -34,7 +34,7 @@ func (uc *CreateCircleUseCase) Execute(ctx context.Context, input CreateCircleIn
 		SpreadsheetID:      input.SpreadsheetID,
 	}
 	if err := circle.Validate(); err != nil {
-		return nil, apperrors.NewBadRequest("validation failed", err)
+		return nil, apperrors.Invalid(apperrors.CodeValidationFailed, err)
 	}
 	if err := uc.circleRepo.Create(ctx, circle); err != nil {
 		return nil, fmt.Errorf("create circle: %w", err)

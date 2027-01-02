@@ -84,7 +84,7 @@ func TestApproveFromLineUseCase_Execute(t *testing.T) {
 
 		// Assert
 		require.Error(t, err)
-		assert.Equal(t, 403, apperrors.HTTPStatusCode(err))
+		assert.Equal(t, apperrors.KindForbidden, apperrors.KindOf(err))
 		assert.Empty(t, upserted)
 	})
 
@@ -98,7 +98,7 @@ func TestApproveFromLineUseCase_Execute(t *testing.T) {
 
 		// Assert
 		require.Error(t, err)
-		assert.Equal(t, 403, apperrors.HTTPStatusCode(err))
+		assert.Equal(t, apperrors.KindForbidden, apperrors.KindOf(err))
 		assert.Empty(t, upserted)
 	})
 
@@ -112,7 +112,7 @@ func TestApproveFromLineUseCase_Execute(t *testing.T) {
 
 		// Assert
 		require.Error(t, err)
-		assert.Equal(t, 403, apperrors.HTTPStatusCode(err))
+		assert.Equal(t, apperrors.KindForbidden, apperrors.KindOf(err))
 		assert.Empty(t, upserted)
 	})
 

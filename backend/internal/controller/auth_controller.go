@@ -68,12 +68,12 @@ func (c *AuthController) LineAuth(ctx context.Context, req gen.LineAuthRequestOb
 func (c *AuthController) Logout(ctx context.Context, req gen.LogoutRequestObject) (gen.LogoutResponseObject, error) {
 	claims, ok := middleware.ClaimsFromContext(ctx)
 	if !ok {
-		return nil, apperrors.NewUnauthorized("unauthorized", nil)
+		return nil, apperrors.Unauthorized(apperrors.CodeUnauthorized, nil)
 	}
 	ttl := time.Until(claims.ExpiresAt.Time)
 	if err := c.logoutUC.Execute(ctx, authuc.LogoutInput{JTI: claims.ID, TTL: ttl}); err != nil {
 		c.log.Error().Err(err).Msg("logout failed")
-		return nil, apperrors.NewInternal("logout failed", err)
+		return nil, apperrors.Internal("logout failed", err)
 	}
 	return gen.Logout200JSONResponse{Message: "logged out"}, nil
 }

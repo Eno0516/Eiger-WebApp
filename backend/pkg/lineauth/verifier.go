@@ -3,6 +3,7 @@ package lineauth
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -28,7 +29,7 @@ func (v *Verifier) Verify(ctx context.Context, idToken string) (string, error) {
 		"client_id": {v.channelID},
 	})
 	if err != nil {
-		return "", apperrors.NewUnauthorized("LINE ID token verification request failed", err)
+		return "", apperrors.Unauthorized(apperrors.CodeInvalidIDToken, fmt.Errorf("LINE ID token verification request failed: %w", err))
 	}
 	defer resp.Body.Close()
 
@@ -38,18 +39,17 @@ func (v *Verifier) Verify(ctx context.Context, idToken string) (string, error) {
 			ErrorDescription string `json:"error_description"`
 		}
 		_ = json.NewDecoder(resp.Body).Decode(&errBody)
-		return "", apperrors.NewUnauthorized(
-			fmt.Sprintf("LINE token verification failed: %s", errBody.ErrorDescription), nil)
+		return "", apperrors.Unauthorized(apperrors.CodeInvalidIDToken, fmt.Errorf("LINE token verification failed: %s", errBody.ErrorDescription))
 	}
 
 	var result struct {
 		Sub string `json:"sub"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return "", apperrors.NewUnauthorized("failed to decode LINE verify response", err)
+		return "", apperrors.Unauthorized(apperrors.CodeInvalidIDToken, fmt.Errorf("failed to decode LINE verify response: %w", err))
 	}
 	if result.Sub == "" {
-		return "", apperrors.NewUnauthorized("LINE token missing sub claim", nil)
+		return "", apperrors.Unauthorized(apperrors.CodeInvalidIDToken, errors.New("LINE token missing sub claim"))
 	}
 	return result.Sub, nil
 }

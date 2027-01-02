@@ -1,149 +1,57 @@
 # バックエンド エラーハンドリング設計
 
+分類と扱いの基準は [../policy.md](../policy.md) を参照する。ここでは本体（`backend/`）の実装の書き方を定める。
+車の予約（ミニアプリ）は、domain のエラーを handler の表で変換する。
+
 ## 基本方針
 
-- HTTP ステータスコードの決定責務は **usecase 層** が持つ
-- **handler 層** は usecase が返したエラーからステータスとメッセージを読み取るだけ
-- クライアントへは `apperrors.HTTPMessage()` 経由の**整形済みメッセージ**のみを返し、内部エラー文字列を露出させない
-
----
+- 内部のエラー（`pkg/apperrors`）は、何が起きたか（Kind と Code）を持つ。HTTP のステータスや利用者向けの文言は持たない
+- handler が、Kind をステータスに、Code を文言に、表で変換する（`internal/controller/error_response.go`）
+- 原因のエラーは利用者に返さず、ログにだけ出す
 
 ## 各層の責務
 
 | 層 | エラーに対してやること | やってはいけないこと |
 |---|---|---|
-| `domain/entity` | `errors.New()` でドメインエラーを定義する | HTTP ステータスコードを持たせる |
-| `repository` | DB エラーを `apperrors` センチネルに変換して返す | ビジネスロジックを書く |
-| `usecase` | `apperrors.NewXxx()` でエラーを生成・ラップしてステータスを付与する | raw な数値リテラル (`400` 等) や `http.StatusXxx` を直書きする |
-| `handler / controller` | `apperrors.HTTPStatusCode(err)` と `apperrors.HTTPMessage(err)` でレスポンスを組み立てる | エラーの種類を自前で判定する / `err.Error()` をそのままクライアントへ返す |
+| `domain/entity` | `errors.New()` でドメインのエラーを定義する | HTTP の都合を持たせる |
+| `repository` | 「対象がない」「重複」は `apperrors.ErrNotFound` / `ErrConflict` にする。それ以外はそのまま返す | 利用者向けの判断をする |
+| `usecase` | 意味を決めて、型付きのコンストラクタで包む | ステータスや文言を決める |
+| `handler / controller` | 表で変換して返し、記録する | `err.Error()` をそのまま返す |
 
----
+usecase がすべての失敗を包むようにする作業は、途中（issue #115）。
 
-## エラー伝播フロー
+## 種類とコンストラクタ
 
-```
-[DB / 外部API]
-     │  pgx.ErrNoRows など生のエラー
-     ▼
-[repository]
-     │  apperrors.ErrNotFound / apperrors.NewInternal(...) に変換
-     ▼
-[usecase]
-     │  apperrors.NewBadRequest / NewConflict / NewNotFound ...
-     │  またはそのまま fmt.Errorf("...: %w", err) でラップして伝播
-     ▼
-[handler / controller]
-     │  apperrors.HTTPStatusCode(err) → HTTP ステータス
-     │  apperrors.HTTPMessage(err)    → クライアント向けメッセージ
-     ▼
-[フロントエンド]
-     { "error": "email already in use" }  HTTP 409
-```
+| Kind | コンストラクタ | ステータス |
+|---|---|---|
+| `KindInvalid` | `apperrors.Invalid(code, err)` | 400 |
+| `KindUnauthorized` | `apperrors.Unauthorized(code, err)` | 401 |
+| `KindForbidden` | `apperrors.Forbidden(code, err)` | 403 |
+| `KindNotFound` | `apperrors.NotFound(code, err)` | 404 |
+| `KindConflict` | `apperrors.Conflict(code, err)` | 409 |
+| `KindInternal` | `apperrors.Internal(何をしていたか, err)` | 500 |
+| `KindUnknown`（包まれていないエラー） | なし | 500 |
 
-> `fmt.Errorf("create user: %w", appErr)` でラップしても `errors.As()` がチェーンを辿るため、`HTTPStatusCode()` / `HTTPMessage()` は正しく動作する。
+判定には `apperrors.KindOf(err)` と `apperrors.CodeOf(err)` を使う。`fmt.Errorf("...: %w", err)` で文脈を足しても取り出せる。
 
----
+## コードを足すとき
+
+1. `pkg/apperrors/errors.go` に定数を足す。コードは画面との約束なので、後から変えない
+2. `internal/controller/error_response.go` の表に文言を足す
 
 ## コード例
 
-### domain/entity — 純粋な Go エラー
-
 ```go
-var (
-    ErrUserDisplayNameRequired  = errors.New("display name is required")
-    ErrUserLineUserIDRequired   = errors.New("line user id is required")
-)
-```
-
-### repository — DB エラーをセンチネルに変換
-
-```go
-func (r *UserRepository) FindByID(ctx context.Context, id string) (*entity.User, error) {
-    row, err := r.q.GetUserByID(ctx, id)
-    if errors.Is(err, pgx.ErrNoRows) {
-        return nil, apperrors.ErrNotFound             // センチネルをそのまま返す
-    }
-    if err != nil {
-        return nil, apperrors.NewInternal("get user", err)
-    }
-    return toEntity(row), nil
-}
-```
-
-### usecase — 型付きコンストラクタでステータスを付与
-
-```go
-// バリデーション失敗 → 400
-if err := user.Validate(); err != nil {
-    return nil, apperrors.NewBadRequest("validation failed", err)
+// repository: 「対象がない」だけを決まったエラーにする
+if errors.Is(err, pgx.ErrNoRows) {
+    return nil, apperrors.ErrNotFound
 }
 
-// 重複 → 409
+// usecase: 意味を決めて包む
 if existing != nil {
-    return nil, apperrors.NewConflict("email already in use", nil)
+    return nil, apperrors.Conflict(apperrors.CodeAlreadyApplied, nil)
 }
-
-// repository エラーはコンテキストを追加してそのまま伝播
-if err := uc.repo.Create(ctx, user); err != nil {
-    return nil, fmt.Errorf("create user: %w", err)
+if err := uc.repo.Create(ctx, p); err != nil {
+    return nil, apperrors.Internal("create participant", err)
 }
 ```
-
-### handler — 読み取るだけ
-
-```go
-out, err := h.createUC.Execute(r.Context(), input)
-if err != nil {
-    if apperrors.HTTPStatusCode(err) >= 500 {
-        h.log.Error().Err(err).Msg("internal error") // 5xx はサーバーログに残す
-    }
-    h.writeError(w, apperrors.HTTPStatusCode(err), apperrors.HTTPMessage(err))
-    return
-}
-```
-
----
-
-## apperrors パッケージ API（`pkg/apperrors`）
-
-### センチネルエラー
-
-repository 層が DB エラーをこれらに変換する。`errors.Is()` で比較可能。
-
-| 変数 | ステータス |
-|---|---|
-| `apperrors.ErrNotFound` | 404 |
-| `apperrors.ErrBadRequest` | 400 |
-| `apperrors.ErrConflict` | 409 |
-| `apperrors.ErrUnauthorized` | 401 |
-| `apperrors.ErrForbidden` | 403 |
-| `apperrors.ErrInternal` | 500 |
-
-### 型付きコンストラクタ
-
-usecase 層でエラーを生成するときに使う。
-
-```go
-apperrors.NewBadRequest(message string, err error)   // 400
-apperrors.NewUnauthorized(message string, err error) // 401
-apperrors.NewForbidden(message string, err error)    // 403
-apperrors.NewNotFound(message string, err error)     // 404
-apperrors.NewConflict(message string, err error)     // 409
-apperrors.NewInternal(message string, err error)     // 500
-```
-
-### handler 向けユーティリティ
-
-```go
-apperrors.HTTPStatusCode(err error) int    // AppError でなければ 500 を返す
-apperrors.HTTPMessage(err error) string    // AppError でなければ "internal server error" を返す
-```
-
----
-
-## ルール（チェックリスト）
-
-- [ ] `usecase` に raw な数値リテラル (`400`, `409` ...) や `http.StatusXxx` を書いていない
-- [ ] `repository` は pgx/DB エラーを必ず `apperrors` に変換してから返している
-- [ ] `handler` は `err.Error()` をそのままクライアントへ返していない
-- [ ] `handler` は 5xx エラーをサーバーログに記録している

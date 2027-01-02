@@ -65,7 +65,7 @@ func TestApplyCircleUseCase_Execute(t *testing.T) {
 
 			// Assert
 			require.Error(t, err)
-			assert.Equal(t, 403, apperrors.HTTPStatusCode(err))
+			assert.Equal(t, apperrors.KindForbidden, apperrors.KindOf(err))
 			assert.Zero(t, upserted)
 		})
 
@@ -101,7 +101,7 @@ func TestApplyCircleUseCase_Execute(t *testing.T) {
 			// Act / Assert
 			err := uc.Execute(context.Background(), ApplyCircleInput{CircleID: "circle-1", UserID: "user-1"})
 			require.Error(t, err)
-			assert.Equal(t, 409, apperrors.HTTPStatusCode(err))
+			assert.Equal(t, apperrors.KindConflict, apperrors.KindOf(err))
 		})
 
 		t.Run("Upsert に失敗した場合エラーが返る", func(t *testing.T) {

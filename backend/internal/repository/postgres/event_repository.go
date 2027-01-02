@@ -29,7 +29,7 @@ func NewEventRepository(db *pgxpool.Pool) *EventRepository {
 func (r *EventRepository) Create(ctx context.Context, event *entity.Event) error {
 	cid, err := parseUUID(event.CircleID)
 	if err != nil {
-		return apperrors.NewBadRequest("invalid circle id", err)
+		return apperrors.Invalid(apperrors.CodeInvalidCircleID, err)
 	}
 	_, err = r.q.CreateEvent(ctx, sqlcgen.CreateEventParams{
 		CircleID:     cid,

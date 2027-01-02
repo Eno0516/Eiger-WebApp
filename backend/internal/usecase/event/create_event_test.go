@@ -69,7 +69,7 @@ func TestCreateEventUseCase_Execute(t *testing.T) {
 
 			// Assert
 			require.Error(t, err)
-			assert.Equal(t, 400, apperrors.HTTPStatusCode(err))
+			assert.Equal(t, apperrors.KindInvalid, apperrors.KindOf(err))
 		})
 
 		t.Run("日付がゼロ値の場合 ErrBadRequest が返る", func(t *testing.T) {
@@ -86,7 +86,7 @@ func TestCreateEventUseCase_Execute(t *testing.T) {
 
 			// Assert
 			require.Error(t, err)
-			assert.Equal(t, 400, apperrors.HTTPStatusCode(err))
+			assert.Equal(t, apperrors.KindInvalid, apperrors.KindOf(err))
 		})
 	})
 }

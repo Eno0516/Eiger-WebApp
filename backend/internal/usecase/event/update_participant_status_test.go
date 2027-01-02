@@ -56,7 +56,7 @@ func TestUpdateParticipantStatusUseCase_Execute(t *testing.T) {
 				Status:  entity.ParticipantStatus("invalid"),
 			})
 			require.Error(t, err)
-			assert.Equal(t, 400, apperrors.HTTPStatusCode(err))
+			assert.Equal(t, apperrors.KindInvalid, apperrors.KindOf(err))
 		})
 
 		t.Run("Upsert に失敗した場合エラーが返る", func(t *testing.T) {

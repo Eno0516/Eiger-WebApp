@@ -26,7 +26,7 @@ func NewUpdateCircleMemberRoleUseCase(repo domainrepo.CircleMemberRepository) *U
 // Execute は対象ユーザーのサークル内ロールを更新する。
 func (uc *UpdateCircleMemberRoleUseCase) Execute(ctx context.Context, input UpdateCircleMemberRoleInput) error {
 	if err := entity.ValidateCircleRole(input.NewRole); err != nil {
-		return apperrors.NewBadRequest("invalid circle role", err)
+		return apperrors.Invalid(apperrors.CodeInvalidCircleRole, err)
 	}
 	member, err := uc.circleMemberRepo.FindByCircleAndUser(ctx, input.CircleID, input.TargetUserID)
 	if err != nil {
